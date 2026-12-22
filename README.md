@@ -131,7 +131,7 @@ class's abilities but the Kitsune's sprite and one fox tail.
 
 Another secret look for any hero: on the hero select screen, hold the selected
 class's splash art for 6 seconds and the run starts with that class's abilities
-but the Oni's sprite.
+but the Oni's sprite. Her own splash art fades in while you hold.
 
 ## Limitations
 

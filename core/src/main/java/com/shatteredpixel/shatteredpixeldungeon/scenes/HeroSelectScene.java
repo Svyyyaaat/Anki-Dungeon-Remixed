@@ -135,8 +135,11 @@ public class HeroSelectScene extends PixelScene {
 		PixelScene.align(background);
 		add(background);
 
+		OniSplash oniSplash = new OniSplash();
+		add(oniSplash);
+
 		//Cram Dungeon: tapping the splash art 9 times starts the run with the Kitsune's look,
-		//holding it for 6 seconds starts it with the Oni's.
+		//holding it for 6 seconds starts it with the Oni's, while her splash art fades in over it.
 		//Added before the buttons, so it only gets the taps that miss them.
 		add(new PointerArea(0, 0, Camera.main.width, Camera.main.height){
 			private int taps;
@@ -158,9 +161,14 @@ public class HeroSelectScene extends PixelScene {
 			public void update() {
 				super.update();
 				HeroClass cl = GamesInProgress.selectedClass;
-				if (held < 0 || cl == null || !cl.isUnlocked()) return;
+				if (held < 0 || cl == null || !cl.isUnlocked()) {
+					oniSplash.show(oniSplash.am - 2*Game.elapsed);
+					return;
+				}
 
 				held += Game.elapsed;
+				//if it is still fading out from an earlier hold, carry on from there
+				oniSplash.show(Math.max(oniSplash.am, Oni.splashAlpha(held)));
 				if (held >= Oni.HOLD) {
 					held = -1;
 					Oni.selected = true;
@@ -472,6 +480,40 @@ public class HeroSelectScene extends PixelScene {
 			btnOptions.icon().hardlight(2f, 1.33f, 0.5f);
 		} else {
 			btnOptions.icon().resetColor();
+		}
+	}
+
+	//Cram Dungeon: the Oni's splash art, right on top of the class's
+	private class OniSplash extends Image {
+
+		private boolean loaded; //or at least tried to
+
+		{
+			alpha(0);
+			visible = false;
+		}
+
+		void show(float alpha){
+			alpha(GameMath.gate(0, alpha, 1));
+			//only loaded once it is needed
+			if (am > 0 && !loaded) {
+				loaded = true;
+				try {
+					texture(Oni.SPLASH);
+				} catch (Exception e){
+					Game.reportException(e);
+				}
+			}
+			visible = am > 0 && texture != null;
+		}
+
+		@Override
+		public void draw() {
+			//the background moves in landscape
+			x = background.x;
+			y = background.y;
+			scale.set(background.scale);
+			super.draw();
 		}
 	}
 

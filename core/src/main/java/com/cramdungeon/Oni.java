@@ -1,6 +1,7 @@
 package com.cramdungeon;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.watabou.utils.GameMath;
 
 /**
  * The Oni: a secret look for any hero. Holding the class's splash art on the hero
@@ -14,6 +15,9 @@ public final class Oni {
 
     public static final String SPRITES = "sprites/oni.png";
 
+    /** Her splash art, the size of the class ones. A png, as jpg would smudge its pixels. */
+    public static final String SPLASH = "splashes/oni.png";
+
     /**
      * Her hair and horns reach outside the 12x15 hero frame, so they are a layer behind her.
      * Its cells are laid out like the Kitsune's tails, but there is one for each hero frame
@@ -25,6 +29,16 @@ public final class Oni {
     public static boolean selected;
 
     private Oni() {
+    }
+
+    /**
+     * How much of her splash art shows over the class's after holding it for {@code held}
+     * seconds. A tap or a short press shows nothing, and the whole picture is there for a
+     * moment before the run starts.
+     */
+    public static float splashAlpha(float held) {
+        float t = GameMath.gate(0, (held - 0.75f) / (HOLD - 1.5f), 1);
+        return t * t * (3 - 2 * t);
     }
 
     public static boolean is(Hero hero) {
