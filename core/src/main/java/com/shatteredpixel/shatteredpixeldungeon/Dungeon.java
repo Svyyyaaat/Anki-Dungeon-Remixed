@@ -286,6 +286,7 @@ public class Dungeon {
 		
 		GamesInProgress.selectedClass.initHero( hero );
 		com.cramdungeon.Kitsune.startRun( hero, GamesInProgress.selectedClass );
+		com.cramdungeon.Oni.startRun( hero );
 	}
 
 	public static boolean isChallenged( int mask ) {

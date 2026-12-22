@@ -220,6 +220,8 @@ public class Hero extends Char {
 	//Cram Dungeon: the Kitsune, a secret look for any class (com.cramdungeon.Kitsune)
 	public boolean kitsune;
 	public int tails = 1;
+	//Cram Dungeon: the Oni, another secret look for any class (com.cramdungeon.Oni)
+	public boolean oni;
 	public HeroSubClass subClass = HeroSubClass.NONE;
 	public ArmorAbility armorAbility = null;
 	public ArrayList<LinkedHashMap<Talent, Integer>> talents = new ArrayList<>();
@@ -313,6 +315,7 @@ public class Hero extends Char {
 	private static final String HTBOOST     = "htboost";
 	private static final String KITSUNE     = "cram_kitsune";
 	private static final String TAILS       = "cram_tails";
+	private static final String ONI         = "cram_oni";
 	
 	@Override
 	public void storeInBundle( Bundle bundle ) {
@@ -338,6 +341,7 @@ public class Hero extends Char {
 
 		bundle.put( KITSUNE, kitsune );
 		bundle.put( TAILS, tails );
+		bundle.put( ONI, oni );
 
 		belongings.storeInBundle( bundle );
 	}
@@ -355,6 +359,7 @@ public class Hero extends Char {
 		heroClass = bundle.getEnum( CLASS, HeroClass.class );
 		kitsune = bundle.getBoolean( KITSUNE );
 		tails = bundle.contains( TAILS ) ? bundle.getInt( TAILS ) : 1;
+		oni = bundle.getBoolean( ONI );
 		subClass = bundle.getEnum( SUBCLASS, HeroSubClass.class );
 		armorAbility = (ArmorAbility)bundle.get( ABILITY );
 		Talent.restoreTalentsFromBundle( bundle, this );

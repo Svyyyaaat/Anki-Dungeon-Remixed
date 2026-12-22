@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
 import com.cramdungeon.Kitsune;
+import com.cramdungeon.Oni;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -105,6 +106,7 @@ public class HeroSelectScene extends PixelScene {
 		super.create();
 
 		Dungeon.hero = null;
+		Oni.selected = false;
 
 		Badges.loadGlobal();
 		Journal.loadGlobal();
@@ -447,6 +449,7 @@ public class HeroSelectScene extends PixelScene {
 	}
 
 	private void setSelectedHero(HeroClass cl){
+		if (cl != GamesInProgress.selectedClass) Oni.selected = false;
 		GamesInProgress.selectedClass = cl;
 		GamesInProgress.randomizedClass = false;
 
@@ -600,6 +603,7 @@ public class HeroSelectScene extends PixelScene {
 	private class HeroBtn extends StyledButton {
 
 		private HeroClass cl;
+		private boolean showsOni;
 
 		private static final int MIN_WIDTH = 20;
 		private static final int HEIGHT = 24;
@@ -616,6 +620,13 @@ public class HeroSelectScene extends PixelScene {
 		@Override
 		public void update() {
 			super.update();
+			boolean oni = Oni.selected && cl == GamesInProgress.selectedClass;
+			if (oni != showsOni){
+				showsOni = oni;
+				float alpha = icon.alpha();
+				icon(oni ? new Oni.Portrait() : new Image(cl.spritesheet(), 0, 90, 12, 15));
+				icon.alpha(alpha);
+			}
 			if (cl != GamesInProgress.selectedClass){
 				if (!cl.isUnlocked()){
 					icon.brightness(0.1f);
@@ -625,6 +636,18 @@ public class HeroSelectScene extends PixelScene {
 			} else {
 				icon.brightness(1f);
 			}
+		}
+
+		//Cram Dungeon: holding a portrait swaps this class's look for the Oni's, or back.
+		//The portrait shows which one the run will start with.
+		@Override
+		protected boolean onLongClick() {
+			if (!cl.isUnlocked()) return false;
+
+			if (GamesInProgress.selectedClass != cl) setSelectedHero(cl);
+			Oni.selected = !Oni.selected;
+			if (Oni.selected) Sample.INSTANCE.play(Assets.Sounds.CHARMS);
+			return true;
 		}
 
 		@Override

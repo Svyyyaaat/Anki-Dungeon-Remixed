@@ -30,6 +30,7 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.gltextures.SmartTexture;
 import com.watabou.gltextures.TextureCache;
 import com.cramdungeon.Kitsune;
+import com.cramdungeon.Oni;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
@@ -52,6 +53,9 @@ public class HeroSprite extends CharSprite {
 
 	//Cram Dungeon: the Kitsune's tails, drawn behind her
 	private Image tails;
+	//Cram Dungeon: the Oni's hair and horns, drawn behind her
+	private Image hair;
+	private boolean disguised;
 
 	public HeroSprite() {
 		super();
@@ -59,6 +63,8 @@ public class HeroSprite extends CharSprite {
 		texture( spritesheet( Dungeon.hero ) );
 		if (Kitsune.is( Dungeon.hero )) {
 			tails = new Image( Kitsune.TAILS );
+		} else if (Oni.is( Dungeon.hero )) {
+			hair = new Image( Oni.HAIR );
 		}
 		updateArmor();
 		
@@ -71,7 +77,9 @@ public class HeroSprite extends CharSprite {
 	}
 
 	public void disguise(HeroClass cls){
-		texture( cls.spritesheet() );
+		//a disguise is never the hero's own class, that is how it gets taken off
+		disguised = cls != Dungeon.hero.heroClass;
+		texture( disguised ? cls.spritesheet() : spritesheet( Dungeon.hero ) );
 		updateArmor();
 	}
 	
@@ -169,7 +177,9 @@ public class HeroSprite extends CharSprite {
 	}
 	
 	private static Object spritesheet( Hero hero ) {
-		return Kitsune.is( hero ) ? Kitsune.SPRITES : hero.heroClass.spritesheet();
+		if (Kitsune.is( hero )) return Kitsune.SPRITES;
+		if (Oni.is( hero ))     return Oni.SPRITES;
+		return hero.heroClass.spritesheet();
 	}
 
 	@Override
@@ -179,6 +189,10 @@ public class HeroSprite extends CharSprite {
 			drawShadow();
 			drawTails( ((Hero) ch).tails );
 			drawWithoutShadow();
+		} else if (hair != null && !disguised && frame != null) {
+			drawShadow();
+			drawBehind( hair, frameIndex(), 0, 0 );
+			drawWithoutShadow();
 		} else {
 			super.draw();
 		}
@@ -186,24 +200,34 @@ public class HeroSprite extends CharSprite {
 
 	private void drawTails( int count ) {
 		if (frame == null) return;
-		int index = Math.round( frame.left * texture.width / FRAME_WIDTH );
-		int[] off = Kitsune.frameOffset( index );
+		int[] off = Kitsune.frameOffset( frameIndex() );
 		if (off == null) return;
 
-		int n = Math.min( count, Kitsune.MAX_TAILS );
-		tails.frame( tails.texture.uvRect( (n - 1) * Kitsune.TAIL_W, 0, n * Kitsune.TAIL_W, Kitsune.TAIL_H ) );
-		tails.scale.set( scale );
-		tails.flipHorizontal = flipHorizontal;
-		if (flipHorizontal) {
-			tails.x = x - (Kitsune.TAIL_W - Kitsune.HERO_X - FRAME_WIDTH + off[0]) * scale.x;
+		drawBehind( tails, Math.min( count, Kitsune.MAX_TAILS ) - 1, off[0], off[1] );
+	}
+
+	private int frameIndex() {
+		return Math.round( frame.left * texture.width / FRAME_WIDTH );
+	}
+
+	//draws one cell of a Kitsune.TAIL_W x TAIL_H layer lined up with the hero
+	private void drawBehind( Image layer, int cell, int offX, int offY ) {
+		//after a turn the hero keeps facing the old way until the next animation frame,
+		// so follow the way the hero is drawn right now, not flipHorizontal
+		boolean flipped = vertices[2] > vertices[6];
+		layer.flipHorizontal = flipped;
+		layer.frame( layer.texture.uvRect( cell * Kitsune.TAIL_W, 0, (cell + 1) * Kitsune.TAIL_W, Kitsune.TAIL_H ) );
+		layer.scale.set( scale );
+		if (flipped) {
+			layer.x = x - (Kitsune.TAIL_W - Kitsune.HERO_X - FRAME_WIDTH + offX) * scale.x;
 		} else {
-			tails.x = x - (Kitsune.HERO_X - off[0]) * scale.x;
+			layer.x = x - (Kitsune.HERO_X - offX) * scale.x;
 		}
-		tails.y = y - (Kitsune.HERO_Y - off[1]) * scale.y;
-		tails.rm = rm; tails.gm = gm; tails.bm = bm; tails.am = am;
-		tails.ra = ra; tails.ga = ga; tails.ba = ba; tails.aa = aa;
-		tails.camera = camera();
-		tails.draw();
+		layer.y = y - (Kitsune.HERO_Y - offY) * scale.y;
+		layer.rm = rm; layer.gm = gm; layer.bm = bm; layer.am = am;
+		layer.ra = ra; layer.ga = ga; layer.ba = ba; layer.aa = aa;
+		layer.camera = camera();
+		layer.draw();
 	}
 
 	public void sprint( float speed ) {
@@ -220,9 +244,9 @@ public class HeroSprite extends CharSprite {
 	}
 
 	public static Image avatar( Hero hero ){
-		if (Kitsune.is( hero ) && hero.buff(HeroDisguise.class) == null){
+		if ((Kitsune.is( hero ) || Oni.is( hero )) && hero.buff(HeroDisguise.class) == null){
 			RectF patch = tiers().get( hero.tier() );
-			Image avatar = new Image( Kitsune.SPRITES );
+			Image avatar = new Image( spritesheet( hero ) );
 			RectF frame = avatar.texture.uvRect( 1, 0, FRAME_WIDTH, FRAME_HEIGHT );
 			frame.shift( patch.left, patch.top );
 			avatar.frame( frame );
