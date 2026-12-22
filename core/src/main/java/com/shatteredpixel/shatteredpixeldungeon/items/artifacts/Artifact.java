@@ -192,6 +192,9 @@ public class Artifact extends KindofMisc {
 		} else if (!isIdentified() && cursedKnown && !isEquipped( Dungeon.hero)) {
 			return super.info() + "\n\n" + Messages.get(Artifact.class, "not_cursed");
 			
+		} else if (keptCurse) {
+			return super.info() + "\n\n" + Messages.get(OniHooks.class, "kept_artifact");
+			
 		} else {
 			return super.info();
 			

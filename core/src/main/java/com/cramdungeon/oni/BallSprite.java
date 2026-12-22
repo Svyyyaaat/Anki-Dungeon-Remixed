@@ -12,6 +12,7 @@ public class BallSprite extends ItemSprite {
     private static final float HOP = 0.35f;
     private static final float HEIGHT = 8f;
 
+    private int cell;
     private PointF from;
     private PointF to;
     private float time;
@@ -21,30 +22,35 @@ public class BallSprite extends ItemSprite {
     }
 
     public void lie(int cell) {
+        this.cell = cell;
         to = null;
         angle = 0;
         place(cell);
-        look(cell);
+        look();
     }
 
     /** Bounces over to another tile. */
     public void hop(int fromCell, int toCell) {
+        cell = toCell;
         originToCenter();
         from = worldToCamera(fromCell);
         to = worldToCamera(toCell);
         time = 0;
         point(from);
-        look(toCell);
+        look();
     }
 
     //only where she has been or can see
-    private void look(int cell) {
-        visible = Dungeon.level.heroFOV[cell] || Dungeon.level.visited[cell] || Dungeon.level.mapped[cell];
+    private void look() {
+        visible = Dungeon.level != null && cell < Dungeon.level.length()
+                && (Dungeon.level.heroFOV[cell] || Dungeon.level.visited[cell] || Dungeon.level.mapped[cell]);
     }
 
     @Override
     public void update() {
         super.update();
+        //she may see it later
+        if (!visible) look();
         if (to == null) return;
 
         time = Math.min(time + Game.elapsed / HOP, 1f);

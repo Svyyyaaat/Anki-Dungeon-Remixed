@@ -195,7 +195,7 @@ public class Ring extends KindofMisc {
 		}
 
 		if (cursed && isEquipped( Dungeon.hero )) {
-			desc += "\n\n" + Messages.get(Ring.class, "cursed_worn");
+			desc += "\n\n" + OniHooks.cursedWorn(this, Ring.class);
 			
 		} else if (cursed && cursedKnown) {
 			desc += "\n\n" + Messages.get(Ring.class, "curse_known");
@@ -205,7 +205,7 @@ public class Ring extends KindofMisc {
 			
 		}
 		
-		if (isKnown()) {
+		if (isKnown() && !(cursed && OniHooks.keepsCurses(Dungeon.hero) && isEquipped(Dungeon.hero))) {
 			desc += "\n\n" + statsInfo();
 		}
 		

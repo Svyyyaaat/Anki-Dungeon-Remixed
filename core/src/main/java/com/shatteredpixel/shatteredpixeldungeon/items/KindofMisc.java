@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
@@ -159,7 +160,7 @@ public abstract class KindofMisc extends EquipableItem {
 			cursedKnown = true;
 			if (cursed) {
 				equipCursed( hero );
-				GLog.n( Messages.get(this, "equip_cursed", this) );
+				GLog.n( OniHooks.equipCursed( hero, Messages.get(this, "equip_cursed", this) ) );
 			}
 
 			hero.spendAndNext( timeToEquip(hero) );

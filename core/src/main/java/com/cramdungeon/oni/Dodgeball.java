@@ -91,6 +91,11 @@ public class Dodgeball extends ArmorAbility {
                     }));
         }
 
+        private int hits(Char ch) {
+            Integer before = hits.get(ch);
+            return before == null ? 0 : before;
+        }
+
         private MissileSprite missile() {
             return (MissileSprite) hero.sprite.parent.recycle(MissileSprite.class);
         }
@@ -101,7 +106,7 @@ public class Dodgeball extends ArmorAbility {
 
         private void hit(Char enemy, boolean right) {
             left--;
-            hits.merge(enemy, 1, Integer::sum);
+            hits.put(enemy, hits(enemy) + 1);
             last = enemy;
             at = enemy.pos;
             Sample.INSTANCE.play(Assets.Sounds.HIT, 1f, Random.Float(0.87f, 1.15f));
@@ -130,7 +135,7 @@ public class Dodgeball extends ArmorAbility {
             for (Mob mob : Dungeon.level.mobs) {
                 int distance = Dungeon.level.distance(at, mob.pos);
                 if (!BallCurse.canHit(mob) || distance > RANGE || !BallBuff.reaches(at, mob.pos)) continue;
-                long score = 1000L * hits.getOrDefault(mob, 0) + (mob == last ? 100 : 0) + distance;
+                long score = 1000L * hits(mob) + (mob == last ? 100 : 0) + distance;
                 if (score < bestScore) best.clear();
                 if (score <= bestScore) {
                     bestScore = score;

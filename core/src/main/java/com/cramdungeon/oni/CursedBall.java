@@ -19,6 +19,7 @@ import com.watabou.utils.Bundle;
 import com.watabou.utils.Random;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -55,7 +56,7 @@ public class CursedBall extends Item {
         CursedBall ball = new CursedBall();
         ball.curses.add(BallCurse.FIRE);
 
-        ArrayList<BallCurse> others = new ArrayList<>(List.of(BallCurse.values()));
+        ArrayList<BallCurse> others = new ArrayList<>(Arrays.asList(BallCurse.values()));
         others.remove(BallCurse.FIRE);
         //the same seed gives the same curse
         Random.pushGenerator(Dungeon.seed + 21);

@@ -9,8 +9,16 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfAccuracy;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfArcana;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEnergy;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEvasion;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfForce;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfFuror;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfHaste;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfMight;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfTenacity;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfWealth;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 
@@ -127,7 +135,21 @@ public final class Keeper {
 
     /** What a cursed ring does to the tagged enemy. */
     public static String jewelry(Ring ring) {
+        final int levels = ring.levelKnown ? strength(ring) : 2;
+        final double times;
+        if (ring instanceof RingOfFuror) times = 1 - Math.pow(1.0905, -levels);
+        else if (ring instanceof RingOfMight) times = 1 - Math.pow(1.05, -levels);
+        else if (ring instanceof RingOfAccuracy || ring instanceof RingOfEvasion) times = 1 - Math.pow(1.125, -levels);
+        else if (ring instanceof RingOfHaste || ring instanceof RingOfEnergy) times = 1 - Math.pow(1.175, -levels);
+        else if (ring instanceof RingOfForce) times = 1 - Math.pow(0.85, levels);
+        else if (ring instanceof RingOfTenacity) times = Math.pow(0.85, -levels) - 1;
+        else if (ring instanceof RingOfArcana) times = Math.pow(1.1, levels) - 1;
+        else if (ring instanceof RingOfWealth) times = Math.min(1, 0.25 + 0.1 * levels);
+        else times = Math.pow(1.15, levels) - 1;
+
+        String percent = Math.round(100 * times) + "%";
+        if (!ring.levelKnown) percent = Messages.get(Keeper.class, "at_least", percent);
         String name = ring.getClass().getSimpleName().replace("RingOf", "").toLowerCase(Locale.ENGLISH);
-        return Messages.get(Keeper.class, name);
+        return Messages.get(Keeper.class, name, percent);
     }
 }

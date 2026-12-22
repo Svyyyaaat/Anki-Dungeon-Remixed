@@ -252,7 +252,7 @@ public class Armor extends EquipableItem {
 			cursedKnown = true;
 			if (cursed) {
 				equipCursed( hero );
-				GLog.n( Messages.get(Armor.class, "equip_cursed") );
+				GLog.n( OniHooks.equipCursed( hero, Messages.get(Armor.class, "equip_cursed") ) );
 			}
 			
 			((HeroSprite)hero.sprite).updateArmor();
@@ -624,7 +624,7 @@ public class Armor extends EquipableItem {
 		}
 		
 		if (cursed && isEquipped( Dungeon.hero )) {
-			info += "\n\n" + Messages.get(Armor.class, "cursed_worn");
+			info += "\n\n" + OniHooks.cursedWorn(this, Armor.class);
 		} else if (cursedKnown && cursed) {
 			info += "\n\n" + Messages.get(Armor.class, "cursed");
 		} else if (!isIdentified() && cursedKnown){

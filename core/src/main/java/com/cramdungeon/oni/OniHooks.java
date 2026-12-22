@@ -14,10 +14,13 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.PrismaticImage;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.ShadowParticle;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfAccuracy;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfElements;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEvasion;
@@ -230,14 +233,31 @@ public final class OniHooks {
 
     // --- what she wears
 
-    /** Whether the curses of what {@code owner} wears leave them alone. */
+    /** Whether the curses of what {@code owner} wears leave them alone. Her images fight with what she wears. */
     public static boolean keepsCurses(Char owner) {
-        return Keeper.is(owner);
+        return Keeper.is(owner)
+                || (owner instanceof MirrorImage || owner instanceof PrismaticImage) && Keeper.is(Dungeon.hero);
     }
 
     /** Whether Curse Infusion adds no levels to what the hero wears. */
     public static boolean noInfusionLevels() {
         return Keeper.is(Dungeon.hero);
+    }
+
+    /** What the description of something cursed she's wearing says, instead of that she can't take it off. */
+    public static String cursedWorn(Item item, Class<?> type) {
+        if (!is(Dungeon.hero)) return Messages.get(type, "cursed_worn");
+        if (!Keeper.is(Dungeon.hero)) return Messages.get(OniHooks.class, "cursed_worn");
+        if (item instanceof Ring) {
+            return Messages.get(OniHooks.class, "kept_ring")
+                    + (((Ring) item).isKnown() ? "\n" + Keeper.jewelry((Ring) item) : " ???");
+        }
+        return Messages.get(OniHooks.class, "kept_worn");
+    }
+
+    /** What happens when a hero puts on something cursed. {@code usual} is that they can't take it off again. */
+    public static String equipCursed(Hero hero, String usual) {
+        return is(hero) ? Messages.get(OniHooks.class, "equip_cursed") : usual;
     }
 
     /** She put something on. */

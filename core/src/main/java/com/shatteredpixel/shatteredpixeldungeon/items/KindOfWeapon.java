@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -135,7 +136,7 @@ abstract public class KindOfWeapon extends EquipableItem {
 			cursedKnown = true;
 			if (cursed) {
 				equipCursed( hero );
-				GLog.n( Messages.get(KindOfWeapon.class, "equip_cursed") );
+				GLog.n( OniHooks.equipCursed( hero, Messages.get(KindOfWeapon.class, "equip_cursed") ) );
 			}
 
 			hero.spendAndNext( timeToEquip(hero) );
@@ -182,7 +183,7 @@ abstract public class KindOfWeapon extends EquipableItem {
 			cursedKnown = true;
 			if (cursed) {
 				equipCursed( hero );
-				GLog.n( Messages.get(KindOfWeapon.class, "equip_cursed") );
+				GLog.n( OniHooks.equipCursed( hero, Messages.get(KindOfWeapon.class, "equip_cursed") ) );
 			}
 
 			hero.spendAndNext( timeToEquip(hero) );

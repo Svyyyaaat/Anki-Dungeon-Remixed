@@ -36,6 +36,7 @@ import com.watabou.utils.Random;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.TreeSet;
@@ -346,7 +347,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         busy = true;
         try {
             tag(enemy);
-            setOff(enemy, enemy.pos, hero().pos, List.of(curse), true, true, 1f);
+            setOff(enemy, enemy.pos, hero().pos, Collections.singletonList(curse), true, true, 1f);
         } finally {
             busy = false;
         }
@@ -544,7 +545,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
             busy = true;
             try {
                 tag(ch);
-                setOff(ch, ch.pos, pos >= 0 ? pos : ch.pos, List.of(curse), true, true, 1f);
+                setOff(ch, ch.pos, pos >= 0 ? pos : ch.pos, Collections.singletonList(curse), true, true, 1f);
             } finally {
                 busy = false;
             }
@@ -619,7 +620,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
             answers = 0;
             busy = true;
             try {
-                setOff(enemy, enemy.pos, hero.pos, List.of(curse), true, true, Keeper.infused(item) ? 1.5f : 1f);
+                setOff(enemy, enemy.pos, hero.pos, Collections.singletonList(curse), true, true, Keeper.infused(item) ? 1.5f : 1f);
             } finally {
                 busy = false;
             }
