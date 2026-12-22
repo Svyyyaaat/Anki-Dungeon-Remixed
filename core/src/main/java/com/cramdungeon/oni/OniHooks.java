@@ -90,12 +90,17 @@ public final class OniHooks {
     public static boolean tookTurn(Actor actor) {
         if (!(actor instanceof Mob)) return false;
         Mob mob = (Mob) actor;
-        if (mob.paralysed > 0 || !mob.isAlive() || mob.alignment != Char.Alignment.ENEMY) return false;
+        if (mob.paralysed > 0 || !mob.isAlive()) return false;
 
         for (Distracted distracted : mob.buffs(Distracted.class)) {
-            distracted.turn(mob);
-            return true;
+            if (Distracted.works(mob)) {
+                distracted.turn(mob);
+                return true;
+            }
+            //by now it's on her side, or on its throne
+            distracted.detach();
         }
+        if (mob.alignment != Char.Alignment.ENEMY) return false;
         BallBuff ball = BallBuff.of(Dungeon.hero);
         if (ball != null && ball.distracts(mob)) {
             mob.useTurn();
@@ -104,9 +109,14 @@ public final class OniHooks {
         return false;
     }
 
-    /** A mob didn't get to act because something stops it. */
-    public static void skippedTurn(Char ch) {
-        Stopped.skipped(ch);
+    /** Whether something keeps {@code actor} from acting this turn. */
+    public static boolean stopped(Actor actor) {
+        return actor instanceof Mob && ((Mob) actor).paralysed > 0;
+    }
+
+    /** And now that turn is over. */
+    public static void skippedTurn(Actor actor) {
+        Stopped.skipped((Char) actor);
     }
 
     /** Someone arrived on a tile. */

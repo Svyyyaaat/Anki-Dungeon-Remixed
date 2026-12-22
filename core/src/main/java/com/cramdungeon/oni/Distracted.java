@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
@@ -32,9 +33,13 @@ public abstract class Distracted extends Buff {
     }
 
     static void distract(Char ch, Class<? extends Distracted> how, int turns) {
-        if (turns <= 0 || !ch.isAlive()) return;
+        if (turns <= 0 || !ch.isAlive() || !works(ch)) return;
         Distracted distracted = Buff.affect(ch, how);
         if (distracted.target != null) distracted.turns = Math.max(distracted.turns, turns);
+    }
+
+    static boolean works(Char ch) {
+        return ch.alignment == Char.Alignment.ENEMY && !Char.hasProp(ch, Char.Property.IMMOVABLE);
     }
 
     /** {@code mob} spends one of its turns on this. */
@@ -112,10 +117,13 @@ public abstract class Distracted extends Buff {
                 ArrayList<Integer> steps = new ArrayList<>();
                 for (int i : PathFinder.NEIGHBOURS8) {
                     int cell = mob.pos + i;
-                    if (Dungeon.level.adjacent(cell, hero.pos) && mob.canStand(cell)) steps.add(cell);
+                    if (Dungeon.level.adjacent(cell, hero.pos) && mob.canStand(cell)
+                            && (Dungeon.level.water[cell] || !(mob instanceof Piranha))) {
+                        steps.add(cell);
+                    }
                 }
                 Integer step = Random.element(steps);
-                if (step != null) mob.stepTo(step);
+                if (step != null) mob.walk(step, true);
             }
 
             if (mob.isAlive() && Random.Float() < 0.1f * hero.pointsInTalent(Talent.CLUMSY)) {

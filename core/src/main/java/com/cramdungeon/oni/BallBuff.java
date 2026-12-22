@@ -131,6 +131,11 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         return pos >= 0 && depth == Dungeon.depth && branch == Dungeon.branch;
     }
 
+    /** Tengu rebuilds the floor in the middle of the fight. */
+    private boolean walledIn() {
+        return here() && !Dungeon.level.passable[pos] && !Dungeon.level.avoid[pos];
+    }
+
     public String whereabouts() {
         return Messages.get(this, here() ? "here" : pos == LOST ? "lost" : "elsewhere", turnsLeft());
     }
@@ -557,7 +562,8 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     boolean distracts(Mob mob) {
         final int points = hero().pointsInTalent(Talent.WANNA_PLAY);
         if (points == 0 || !live || !here() || mob.state != mob.HUNTING || !BallCurse.canHit(mob)
-                || Dungeon.level.distance(mob.pos, pos) > 1 || mob.buff(Blindness.class) != null) {
+                || Dungeon.level.distance(mob.pos, pos) > 1 || mob.buff(Blindness.class) != null
+                || Stopped.unstoppable(mob)) {
             return false;
         }
         float chance = 0.15f * points;
@@ -632,7 +638,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     @Override
     public boolean act() {
         thrown = false;
-        if (away() && --wait <= 0) {
+        if (away() && (--wait <= 0 || walledIn())) {
             back(false);
         }
         wearAndTear();

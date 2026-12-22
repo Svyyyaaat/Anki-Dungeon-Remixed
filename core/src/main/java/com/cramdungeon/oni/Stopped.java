@@ -3,6 +3,10 @@ package com.cramdungeon.oni;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalSpire;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.watabou.noosa.Image;
@@ -18,12 +22,18 @@ public abstract class Stopped extends Paralysis {
 
     /** Stops {@code ch} for its next {@code turns} turns. Not added to a stop that is already on. */
     static void stop(Char ch, Class<? extends Stopped> how, int turns) {
-        if (turns <= 0 || !ch.isAlive()) return;
+        if (turns <= 0 || !ch.isAlive() || unstoppable(ch)) return;
         Stopped stop = Buff.affect(ch, how);
         if (stop.target == null) return;
         stop.turns = Math.max(stop.turns, turns);
         //just in case it never gets to act
         stop.postpone(3 * turns + 3);
+    }
+
+    /** Being paralysed doesn't matter to these: Yog, pylons, spires, and the Dwarf King on his throne. */
+    static boolean unstoppable(Char ch) {
+        return ch instanceof YogDzewa || ch instanceof Pylon || ch instanceof CrystalSpire
+                || ch instanceof DwarfKing && Char.hasProp(ch, Char.Property.IMMOVABLE);
     }
 
     /** {@code ch} just skipped a turn. */

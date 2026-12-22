@@ -283,7 +283,6 @@ public abstract class Mob extends Char {
 		if (paralysed > 0) {
 			enemySeen = false;
 			processSwarmIntel(false);
-			OniHooks.skippedTurn(this);
 			spend( TICK );
 			return true;
 		}
@@ -818,15 +817,14 @@ public abstract class Mob extends Char {
 		return cellIsPathable(cell);
 	}
 
-	public void stepTo( int cell ) {
-		int oldPos = pos;
-		move( cell );
-		moveSprite( oldPos, pos );
-	}
-
 	public void walk( int cell, boolean closer ) {
 		int oldPos = pos;
-		if (closer ? getCloser(cell) : getFurther(cell)) moveSprite( oldPos, pos );
+		//some keep their distance while they're hunting
+		AiState oldState = state;
+		state = WANDERING;
+		boolean walked = closer ? getCloser(cell) : getFurther(cell);
+		if (state == WANDERING) state = oldState;
+		if (walked) moveSprite( oldPos, pos );
 	}
 	
 	protected boolean doAttack( Char enemy ) {

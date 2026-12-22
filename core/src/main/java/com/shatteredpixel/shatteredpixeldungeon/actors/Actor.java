@@ -312,7 +312,9 @@ public abstract class Actor implements Bundlable {
 					doNext = false;
 					current = null;
 				} else {
+					boolean stopped = OniHooks.stopped(acting);
 					doNext = OniHooks.tookTurn(acting) || acting.act();
+					if (stopped) OniHooks.skippedTurn(acting);
 					if (doNext && (Dungeon.hero == null || !Dungeon.hero.isAlive())) {
 						doNext = false;
 						current = null;
