@@ -129,9 +129,9 @@ class's abilities but the Kitsune's sprite and one fox tail.
 
 ## Oni (secret)
 
-Another secret look for any hero: on the hero select screen, hold an unlocked
-class's portrait for 6 seconds and the run starts with that class's abilities but
-the Oni's sprite.
+Another secret look for any hero: on the hero select screen, hold the selected
+class's splash art for 6 seconds and the run starts with that class's abilities
+but the Oni's sprite.
 
 ## Limitations
 

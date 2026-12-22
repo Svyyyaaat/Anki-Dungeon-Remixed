@@ -3,13 +3,13 @@ package com.cramdungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 
 /**
- * The Oni: a secret look for any hero. Holding a class's portrait on the hero select
- * screen for {@link #HOLD} seconds starts the run with her sprite; the class itself
- * plays unchanged.
+ * The Oni: a secret look for any hero. Holding the class's splash art on the hero
+ * select screen for {@link #HOLD} seconds starts the run with her sprite; the class
+ * itself plays unchanged.
  */
 public final class Oni {
 
-    /** Seconds a portrait has to be held. */
+    /** Seconds the splash art has to be held. */
     public static final float HOLD = 6f;
 
     public static final String SPRITES = "sprites/oni.png";

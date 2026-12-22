@@ -135,12 +135,40 @@ public class HeroSelectScene extends PixelScene {
 		PixelScene.align(background);
 		add(background);
 
-		//Cram Dungeon: tapping the splash art 9 times starts the run with the Kitsune's look.
+		//Cram Dungeon: tapping the splash art 9 times starts the run with the Kitsune's look,
+		//holding it for 6 seconds starts it with the Oni's.
 		//Added before the buttons, so it only gets the taps that miss them.
 		add(new PointerArea(0, 0, Camera.main.width, Camera.main.height){
 			private int taps;
 			private float lastTap;
 			private HeroClass tappedClass;
+			private float held = -1; //seconds, or -1 when not held
+
+			@Override
+			protected void onPointerDown(PointerEvent event) {
+				held = 0;
+			}
+
+			@Override
+			protected void onPointerUp(PointerEvent event) {
+				held = -1;
+			}
+
+			@Override
+			public void update() {
+				super.update();
+				HeroClass cl = GamesInProgress.selectedClass;
+				if (held < 0 || cl == null || !cl.isUnlocked()) return;
+
+				held += Game.elapsed;
+				if (held >= Oni.HOLD) {
+					held = -1;
+					Oni.selected = true;
+					Sample.INSTANCE.play(Assets.Sounds.CHARMS);
+					if (SPDSettings.vibration()) Game.vibrate(50);
+					startRun();
+				}
+			}
 
 			@Override
 			protected void onClick(PointerEvent event) {
@@ -601,7 +629,6 @@ public class HeroSelectScene extends PixelScene {
 	private class HeroBtn extends StyledButton {
 
 		private HeroClass cl;
-		private float held = -1; //seconds, or -1 when not held
 
 		private static final int MIN_WIDTH = 20;
 		private static final int HEIGHT = 24;
@@ -618,7 +645,6 @@ public class HeroSelectScene extends PixelScene {
 		@Override
 		public void update() {
 			super.update();
-			updateHold();
 			if (cl != GamesInProgress.selectedClass){
 				if (!cl.isUnlocked()){
 					icon.brightness(0.1f);
@@ -628,35 +654,6 @@ public class HeroSelectScene extends PixelScene {
 			} else {
 				icon.brightness(1f);
 			}
-		}
-
-		//Cram Dungeon: holding a portrait for 6 seconds starts the run with the Oni's look.
-		//Button's own long click is too short for this and the same for every button.
-		private void updateHold(){
-			if (held < 0 || !cl.isUnlocked()) return;
-
-			uiAlpha = 2f; //the buttons turn off when they fade out, which would end the hold
-			held += Game.elapsed;
-			if (held >= Oni.HOLD){
-				held = -1;
-				setSelectedHero(cl);
-				Oni.selected = true;
-				Sample.INSTANCE.play(Assets.Sounds.CHARMS);
-				if (SPDSettings.vibration()) Game.vibrate(50);
-				startRun();
-			}
-		}
-
-		@Override
-		protected void onPointerDown() {
-			super.onPointerDown();
-			held = 0;
-		}
-
-		@Override
-		protected void onPointerUp() {
-			super.onPointerUp();
-			held = -1;
 		}
 
 		@Override
