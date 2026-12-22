@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.watabou.noosa.Image;
 import com.watabou.utils.Bundle;
@@ -22,7 +23,7 @@ public abstract class Stopped extends Paralysis {
 
     /** Stops {@code ch} for its next {@code turns} turns. Not added to a stop that is already on. */
     static void stop(Char ch, Class<? extends Stopped> how, int turns) {
-        if (turns <= 0 || !ch.isAlive() || unstoppable(ch)) return;
+        if (turns <= 0 || !BallCurse.there(ch) || unstoppable(ch)) return;
         Stopped stop = Buff.affect(ch, how);
         if (stop.target == null) return;
         stop.turns = Math.max(stop.turns, turns);
@@ -45,7 +46,8 @@ public abstract class Stopped extends Paralysis {
 
     @Override
     public void fx(boolean on) {
-        //they are kept busy, not frozen
+        //they are kept busy, not frozen, unless something else froze them that ended before this
+        if (!on && target.paralysed <= 1) target.sprite.remove(CharSprite.State.PARALYSED);
     }
 
     @Override

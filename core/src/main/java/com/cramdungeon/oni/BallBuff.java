@@ -146,20 +146,25 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         }
     }
 
-    /** The tagged enemy, if it's alive and on this floor. */
+    /** The tagged enemy, if it's alive, on this floor and still an enemy. */
     public Char tagged() {
         if (tagged == 0) return null;
         Actor actor = Actor.findById(tagged);
-        return actor instanceof Char && actor != target && ((Char) actor).isAlive() ? (Char) actor : null;
+        return actor instanceof Char && BallCurse.canHit((Char) actor) ? (Char) actor : null;
+    }
+
+    /** Whether it's the tagged one, also if it just died. */
+    boolean isTagged(Char ch) {
+        return tagged != 0 && ch.id() == tagged;
     }
 
     private void tag(Char enemy) {
         Char before = tagged();
-        if (before == enemy) return;
+        if (before == enemy && enemy.buff(Tagged.class) != null) return;
         if (before != null) Buff.detach(before, Tagged.class);
         if (enemy.isAlive()) {
             tagged = enemy.id();
-            Buff.affect(enemy, Tagged.class);
+            if (BallCurse.there(enemy)) Buff.affect(enemy, Tagged.class);
         } else {
             tagged = 0;
         }
@@ -182,7 +187,8 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
 
         final Char enemy = Actor.findChar(cell);
         if (!BallCurse.canHit(enemy)) {
-            land(cell, enemy == null);
+            //thrown at a wall right in front of her it just stays in her hand
+            land(cell, enemy == null || enemy == hero);
             refresh();
             return;
         }
@@ -212,14 +218,14 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
                 last.addAll(curses);
                 if (comfort != null) comfort.used();
                 ThrowBonus.Misread misread = hero.buff(ThrowBonus.Misread.class);
-                if (misread != null && enemy.isAlive()) {
+                if (misread != null && BallCurse.there(enemy)) {
                     misread.used();
                     BallCurse extra = any(enemy, curses);
                     if (extra != null) curses.add(extra);
                 }
 
                 tag(enemy);
-                if (curses.isEmpty() && enemy.isAlive()) {
+                if (curses.isEmpty() && BallCurse.there(enemy)) {
                     enemy.sprite.showStatus(CharSprite.NEUTRAL, Messages.get(this, "again"));
                 }
                 setOff(enemy, cell, hero.pos, curses, right, false, 1f);
@@ -228,6 +234,8 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         } finally {
             busy = false;
         }
+        //if there was nowhere to roll to and she swapped places with the enemy, she's standing on it
+        walked();
         refresh();
     }
 
@@ -279,7 +287,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         AnkiCombat.flat(() -> {
             for (BallCurse curse : new TreeSet<>(curses)) {
                 if (!hero.isAlive()) return;
-                if (enemy.isAlive()) {
+                if (BallCurse.there(enemy)) {
                     if (CurseMarks.left(enemy, curse) > 0) continue;
                     CurseMarks.mark(enemy, curse, CurseMarks.TURNS / Keeper.energy(enemy));
                     enemy.sprite.showStatus(CharSprite.WARNING, curse.title());
@@ -328,7 +336,8 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         busy = true;
         try {
             if (right || !curses.contains(BallCurse.POLARIZED)) {
-                float damage = Random.NormalIntRange(CursedBall.min(), CursedBall.max()) * times * OniHooks.strength(hero, enemy);
+                float damage = Random.NormalIntRange(CursedBall.min(), CursedBall.max()) * times
+                        * OniHooks.strength(hero, enemy, true);
                 int armor = Math.round(enemy.drRoll() * OniHooks.armor(enemy));
                 enemy.damage(Math.max(0, OniHooks.streak(hero, BallCurse.round(damage)) - armor), hero);
             }
@@ -545,7 +554,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         stepped = true;
         //once it's done moving
         OniHooks.later(() -> {
-            BallCurse curse = ch.isAlive() ? next(ball, ch) : null;
+            BallCurse curse = BallCurse.there(ch) ? next(ball, ch) : null;
             if (curse == null) return;
             busy = true;
             try {
@@ -618,7 +627,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         if (enemy == null || Dungeon.level.distance(hero.pos, enemy.pos) > REACH) return;
 
         for (int i = 0; i < 2; i++) {
-            Item item = armorIsNext ? hero.belongings.armor : hero.belongings.weapon;
+            Item item = armorIsNext ? hero.belongings.armor() : hero.belongings.weapon();
             armorIsNext = !armorIsNext;
             BallCurse curse = BallCurse.of(item);
             if (curse == null || CurseMarks.left(enemy, curse) > 0) continue;
@@ -641,6 +650,9 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         if (away() && (--wait <= 0 || walledIn())) {
             back(false);
         }
+        //it was gone for a while and lost its mark: ghouls get up again, Tengu changes rooms
+        Char enemy = tagged();
+        if (enemy != null && enemy.buff(Tagged.class) == null) Buff.affect(enemy, Tagged.class);
         wearAndTear();
         refresh();
         spend(TICK);

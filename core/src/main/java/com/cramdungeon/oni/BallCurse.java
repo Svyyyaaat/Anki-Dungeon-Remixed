@@ -98,7 +98,7 @@ public enum BallCurse {
     SACRIFICIAL(Sacrificial.class) {
         @Override
         void strike(Strike s) {
-            if (!s.enemy.isAlive()) return;
+            if (!s.there()) return;
             CellEmitter.get(s.pos).burst(ShadowParticle.CURSE, 6);
             Sample.INSTANCE.play(Assets.Sounds.CURSED);
             float times = 0.75f + 0.95f * s.enemy.HP / s.enemy.HT;
@@ -151,7 +151,7 @@ public enum BallCurse {
             for (Char ch : s.everyone()) {
                 StrongAcid.on(ch, round(5 * s.power));
             }
-            if (s.onHer()) {
+            if (s.onHer() && s.hero.buff(Ooze.class) == null) {
                 Ooze ooze = Buff.affect(s.hero, Ooze.class);
                 if (ooze.target != null) ooze.set(2f);
             }
@@ -229,9 +229,9 @@ public enum BallCurse {
             Sample.INSTANCE.play(Assets.Sounds.BLAST, 0.6f, 1.3f);
             s.hurt(0.25f);
             for (Mob mob : Dungeon.level.mobs.toArray(new Mob[0])) {
-                boolean sees = mob == s.enemy
-                        || mob.fieldOfView != null && mob.fieldOfView.length == Dungeon.level.length() && mob.fieldOfView[s.pos];
-                if (sees && isEnemy(mob) && mob.isAlive()) {
+                boolean sees = mob == s.enemy ? s.there() : canFind(mob)
+                        && mob.fieldOfView != null && mob.fieldOfView.length == Dungeon.level.length() && mob.fieldOfView[s.pos];
+                if (sees) {
                     Buff.prolong(mob, Blindness.class, s.turns(mob, 5));
                     Buff.prolong(mob, Daze.class, s.turns(mob, 5));
                 }
@@ -249,7 +249,7 @@ public enum BallCurse {
         void strike(Strike s) {
             Sample.INSTANCE.play(Assets.Sounds.DEBUFF);
             s.hurt(0.3f);
-            if (s.enemy.isAlive()) Buff.prolong(s.enemy, Astray.class, s.turns(s.enemy, Astray.TURNS));
+            if (s.there()) Buff.prolong(s.enemy, Astray.class, s.turns(s.enemy, Astray.TURNS));
         }
 
         @Override
@@ -263,7 +263,7 @@ public enum BallCurse {
         void strike(Strike s) {
             Sample.INSTANCE.play(Assets.Sounds.DEGRADE);
             s.hurt(0.5f);
-            if (s.enemy.isAlive()) Buff.prolong(s.enemy, Slow.class, s.turns(s.enemy, 7));
+            if (s.there()) Buff.prolong(s.enemy, Slow.class, s.turns(s.enemy, 7));
         }
 
         @Override
@@ -278,7 +278,7 @@ public enum BallCurse {
             CellEmitter.center(s.pos).start(Speck.factory(Speck.SCREAM), 0.3f, 3);
             Sample.INSTANCE.play(Assets.Sounds.ALERT, 1f, 1.4f);
             s.hurt(0.35f);
-            if (!s.enemy.isAlive()) return;
+            if (!s.there()) return;
             int turns = s.stop(s.enemy, 2);
             Stopped.stop(s.enemy, Stopped.Screaming.class, turns);
             Buff.prolong(s.enemy, StoneOfAggression.Aggression.class, turns + 1);
@@ -317,7 +317,7 @@ public enum BallCurse {
         void strike(Strike s) {
             CellEmitter.get(s.pos).burst(LeafParticle.GENERAL, 12);
             Sample.INSTANCE.play(Assets.Sounds.PLANT);
-            if (!s.enemy.isAlive()) return;
+            if (!s.there()) return;
             if (!s.right) {
                 int healing = Math.min(Math.max(1, s.enemy.HT / 5), s.enemy.HT - s.enemy.HP);
                 if (healing > 0) {
@@ -341,13 +341,13 @@ public enum BallCurse {
                     break;
                 case 2:
                     s.hurt(0.3f);
-                    if (!s.enemy.isAlive()) break;
+                    if (!s.there()) break;
                     Buff.prolong(s.enemy, Slow.class, s.turns(s.enemy, 6));
                     Buff.prolong(s.enemy, Daze.class, s.turns(s.enemy, 5));
                     break;
                 case 3:
                     s.hurt(0.3f);
-                    if (!s.enemy.isAlive()) break;
+                    if (!s.there()) break;
                     Buff.prolong(s.enemy, Blindness.class, s.turns(s.enemy, 5));
                     Buff.prolong(s.enemy, Slow.class, s.turns(s.enemy, 5));
                     Buff.prolong(s.enemy, Daze.class, s.turns(s.enemy, 5));
@@ -382,7 +382,7 @@ public enum BallCurse {
                     OniCopy.appear(s.hero, cell, s.power);
                     copies++;
                 }
-            } else if (s.enemy.isAlive() && s.enemy instanceof Mob && !s.boss(s.enemy)
+            } else if (s.there() && s.enemy instanceof Mob && !s.boss(s.enemy)
                     && !Char.hasProp(s.enemy, Char.Property.MINIBOSS) && !Char.hasProp(s.enemy, Char.Property.IMMOVABLE)
                     && !(s.enemy instanceof Mimic) && !(s.enemy instanceof Statue) && !(s.enemy instanceof NPC)) {
                 ArrayList<Integer> cells = freeCells(s.pos, Char.hasProp(s.enemy, Char.Property.LARGE));
@@ -404,7 +404,7 @@ public enum BallCurse {
         @Override
         void strike(Strike s) {
             s.hurt(0.4f);
-            if (!s.enemy.isAlive()) return;
+            if (!s.there()) return;
             if (!s.remote && canSwap(s.hero, s.enemy)) {
                 int hers = s.hero.pos;
                 int its = s.enemy.pos;
@@ -413,11 +413,11 @@ public enum BallCurse {
                 Dungeon.observe();
                 GameScene.updateFog();
             }
-            if (s.enemy.isAlive()) Stopped.stop(s.enemy, Stopped.Stunned.class, s.stop(s.enemy, 2));
+            if (s.there()) Stopped.stop(s.enemy, Stopped.Stunned.class, s.stop(s.enemy, 2));
         }
 
         private boolean canSwap(Hero hero, Char enemy) {
-            return hero.isAlive() && Actor.findChar(enemy.pos) == enemy
+            return hero.isAlive()
                     && !hero.rooted && !enemy.rooted
                     && !Char.hasProp(enemy, Char.Property.IMMOVABLE) && !(enemy instanceof Piranha)
                     && (!Char.hasProp(enemy, Char.Property.LARGE) || Dungeon.level.openSpace[hero.pos])
@@ -436,7 +436,7 @@ public enum BallCurse {
             WandOfBlastWave.BlastWave.blast(s.pos);
             Sample.INSTANCE.play(Assets.Sounds.PUFF);
             s.hurt(0.95f);
-            if (!s.enemy.isAlive() || s.from == s.enemy.pos) return;
+            if (!s.there() || s.from == s.enemy.pos) return;
             Ballistica aim = new Ballistica(s.from, s.enemy.pos, Ballistica.STOP_TARGET);
             Ballistica away = new Ballistica(aim.collisionPos, aim.path.get(aim.path.size() - 1), Ballistica.PROJECTILE);
             WandOfBlastWave.throwChar(s.enemy, away, round(4 * s.power), false, true, HARM);
@@ -452,7 +452,7 @@ public enum BallCurse {
         @Override
         void strike(Strike s) {
             s.hurt(0.9f);
-            if (!s.enemy.isAlive()) return;
+            if (!s.there()) return;
             int before = s.enemy.pos;
             if (!s.boss(s.enemy) && !Char.hasProp(s.enemy, Char.Property.IMMOVABLE) && !Dungeon.bossLevel()
                     && ScrollOfTeleportation.teleportChar(s.enemy)) {
@@ -476,19 +476,39 @@ public enum BallCurse {
     WONDROUS(Wondrous.class) {
         @Override
         void strike(Strike s) {
-            if (!s.enemy.isAlive() || s.enemy.pos == s.hero.pos) return;
+            if (!s.there() || s.enemy.pos == s.hero.pos) return;
             s.enemy.sprite.emitter().burst(RainbowParticle.BURST, 25);
             Item ball = s.hero.belongings.getItem(CursedBall.class);
             if (ball == null) return;
             Ballistica aim = new Ballistica(s.hero.pos, s.enemy.pos, Ballistica.STOP_TARGET);
-            CursedWand.randomValidEffect(ball, s.hero, aim, s.right).effect(ball, s.hero, aim, s.right);
+            //only good things if she didn't throw it, and none that reach her
+            boolean good = s.right || s.remote;
+            CursedWand.CursedEffect effect;
+            do {
+                effect = CursedWand.randomValidEffect(ball, s.hero, aim, good);
+            } while (s.remote && reachesHer(effect));
+            effect.effect(ball, s.hero, aim, good);
+        }
+
+        /** Even the good version of these hits her when she's close, moves or roots her, or opens a window. */
+        private boolean reachesHer(CursedWand.CursedEffect effect) {
+            return effect instanceof CursedWand.SpawnRegrowth
+                    || effect instanceof CursedWand.ForestFire
+                    || effect instanceof CursedWand.RandomGas
+                    || effect instanceof CursedWand.RandomAreaEffect
+                    || effect instanceof CursedWand.Explosion
+                    || effect instanceof CursedWand.Geyser
+                    || effect instanceof CursedWand.InterFloorTeleport
+                    || effect instanceof CursedWand.Petrify
+                    || effect instanceof CursedWand.AbortRetryFail
+                    || effect instanceof CursedWand.RandomTransmogrify;
         }
     },
 
     FRIENDLY(Friendly.class) {
         @Override
         void strike(Strike s) {
-            if (!s.enemy.isAlive()) return;
+            if (!s.there()) return;
             CellEmitter.center(s.pos).start(Speck.factory(Speck.HEART), 0.2f, 5);
             Sample.INSTANCE.play(Assets.Sounds.CHARMS);
             Charm charm = Buff.prolong(s.enemy, Charm.class, s.turns(s.enemy, 6));
@@ -605,9 +625,18 @@ public enum BallCurse {
                 && (isEnemy(ch) || ch instanceof Mimic && ch.alignment == Char.Alignment.NEUTRAL);
     }
 
-    /** The same for what finds its own way to someone: that doesn't give away a mimic. */
+    /** The same for what finds its own way to someone: that doesn't give away a mimic or wake a statue. */
     static boolean canFind(Char ch) {
-        return canHit(ch) && isEnemy(ch);
+        return canHit(ch) && isEnemy(ch)
+                && !(ch instanceof Statue && ((Statue) ch).state == ((Statue) ch).PASSIVE);
+    }
+
+    /**
+     * Whether it can still feel something. A ghoul that was knocked down or Tengu between two
+     * rooms isn't dead, but not on the level either.
+     */
+    static boolean there(Char ch) {
+        return ch.isAlive() && Actor.findChar(ch.pos) == ch;
     }
 
     /** Tiles next to {@code pos} where someone could stand. */
@@ -657,6 +686,10 @@ public enum BallCurse {
             this.power = power;
         }
 
+        boolean there() {
+            return BallCurse.there(enemy);
+        }
+
         void hurt(float times) {
             hurt(enemy, times, HARM);
         }
@@ -666,20 +699,20 @@ public enum BallCurse {
         }
 
         void hurt(Char ch, float times, Object source) {
-            if (!ch.isAlive()) return;
+            if (!BallCurse.there(ch)) return;
             float damage = times * hit() * power;
             ch.damage(Random.NormalIntRange(Math.round(0.75f * damage), Math.round(1.25f * damage)), source);
         }
 
         void burn(int turns) {
-            if (!enemy.isAlive()) return;
+            if (!there()) return;
             Burning burning = Buff.affect(enemy, Burning.class);
             if (burning.target != null) burning.reignite(enemy, turns * power);
         }
 
         /** For {@code times} H in total. */
         void bleed(float times) {
-            if (!enemy.isAlive()) return;
+            if (!there()) return;
             //each turn it's between half and all of what it was, that adds up to three times the start
             Buff.affect(enemy, Bleeding.class).set(times * hit() * power / 3f, BallCurse.class);
         }
@@ -708,10 +741,10 @@ public enum BallCurse {
             return all;
         }
 
-        /** The one that was hit, if it's still alive, and those next to it. */
+        /** The one that was hit, if it's still there, and those next to it. */
         ArrayList<Char> everyone() {
             ArrayList<Char> all = neighbours();
-            if (enemy.isAlive()) all.add(0, enemy);
+            if (there()) all.add(0, enemy);
             return all;
         }
 

@@ -33,7 +33,7 @@ public abstract class Distracted extends Buff {
     }
 
     static void distract(Char ch, Class<? extends Distracted> how, int turns) {
-        if (turns <= 0 || !ch.isAlive() || !works(ch)) return;
+        if (turns <= 0 || !BallCurse.there(ch) || !works(ch)) return;
         Distracted distracted = Buff.affect(ch, how);
         if (distracted.target != null) distracted.turns = Math.max(distracted.turns, turns);
     }

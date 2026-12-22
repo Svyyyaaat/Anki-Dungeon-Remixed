@@ -161,9 +161,10 @@ public class StrawDoll extends ArmorAbility {
             this.hits = hits;
         }
 
+        /** Null if it's dead, or on her side by now. */
         private Char enemy() {
             Actor actor = Actor.findById(enemy);
-            return actor instanceof Char && ((Char) actor).isAlive() ? (Char) actor : null;
+            return actor instanceof Char && BallCurse.canHit((Char) actor) ? (Char) actor : null;
         }
 
         /** Makes everyone go for it. */
@@ -225,7 +226,7 @@ public class StrawDoll extends ArmorAbility {
                 final int damage = BallCurse.round(dmg * times);
                 //not in the middle of someone's attack
                 OniHooks.later(() -> {
-                    if (!victim.isAlive()) return;
+                    if (!BallCurse.there(victim)) return;
                     CellEmitter.get(victim.pos).burst(ShadowParticle.CURSE, 4);
                     AnkiCombat.flat(() -> victim.damage(damage, BallCurse.HARM));
                 });

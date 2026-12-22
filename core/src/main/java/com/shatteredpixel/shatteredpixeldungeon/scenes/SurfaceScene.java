@@ -417,10 +417,15 @@ public class SurfaceScene extends PixelScene {
 		private static final int HEIGHT	= 32;
 		
 		public Avatar( HeroClass cl ) {
-			super( Oni.is( Dungeon.hero ) ? Oni.AVATAR : Assets.Sprites.AVATARS );
-			if (!Oni.is( Dungeon.hero )) {
+			super( oni( cl ) ? Oni.AVATAR : Assets.Sprites.AVATARS );
+			if (!oni( cl )) {
 				frame( new TextureFilm( texture, WIDTH, HEIGHT ).get( cl.ordinal() ) );
 			}
+		}
+
+		//she isn't on the sheet of the others, whatever she looks like in the dungeon
+		private static boolean oni( HeroClass cl ) {
+			return cl == HeroClass.ONI || Oni.is( Dungeon.hero );
 		}
 	}
 	

@@ -123,20 +123,23 @@ public class KagomeKagome extends ArmorAbility {
                 return true;
             }
 
-            detach();
             for (Char dancer : circle) {
                 Buff.detach(dancer, Distracted.Dancing.class);
                 Stopped.stop(dancer, Stopped.Dizzy.class, half(dancer, 1 + hero.pointsInTalent(Talent.DIZZY)));
             }
-            if (circle.isEmpty() || !hero.isAlive()) return true;
+            if (circle.isEmpty() || !hero.isAlive()) {
+                detach();
+                return true;
+            }
 
-            //the turn goes on once she has guessed
+            //the turn goes on once she has guessed, and if the app gets closed before that she still can
             AnkiCheck.request(CheckKind.GUESS, result -> {
+                detach();
                 boolean right = OniHooks.right(result.skipped ? null : result);
                 OniHooks.answered(right);
                 BallBuff ball = BallBuff.of(hero);
                 Char behind = Random.element(circle);
-                if (right && ball != null && behind.isAlive()) {
+                if (right && ball != null && BallCurse.there(behind)) {
                     hero.sprite.showStatus(CharSprite.POSITIVE, Messages.get(this, "right"));
                     hero.sprite.turnTo(hero.pos, behind.pos);
                     ball.guessed(behind);

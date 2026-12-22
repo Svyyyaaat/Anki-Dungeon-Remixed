@@ -51,9 +51,10 @@ public final class Keeper {
                 || item instanceof Armor && ((Armor) item).curseInfusionBonus;
     }
 
+    /** Without what she lost for now by dying. */
     private static Item[] worn(Hero hero) {
-        return new Item[]{hero.belongings.weapon, hero.belongings.armor,
-                hero.belongings.artifact, hero.belongings.misc, hero.belongings.ring};
+        return new Item[]{hero.belongings.weapon(), hero.belongings.armor(),
+                hero.belongings.artifact(), hero.belongings.misc(), hero.belongings.ring()};
     }
 
     public static int cursedThings(Hero hero) {
@@ -76,7 +77,7 @@ public final class Keeper {
     /** How much of her cursed rings {@code enemy} gets. */
     private static float share(Hero hero, Char enemy) {
         BallBuff ball = BallBuff.of(hero);
-        if (ball != null && ball.tagged() == enemy) return 1f;
+        if (ball != null && ball.isTagged(enemy)) return 1f;
         switch (hero.pointsInTalent(Talent.SHARE_THE_MISERY)) {
             case 0:
                 return 0;

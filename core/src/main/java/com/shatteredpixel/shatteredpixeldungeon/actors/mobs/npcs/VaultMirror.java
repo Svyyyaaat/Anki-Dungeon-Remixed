@@ -28,7 +28,6 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.items.BrokenSeal;
-import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
@@ -98,11 +97,9 @@ public class VaultMirror extends NPC {
 					break;
 				case ONI:
 					//there is only one ball, so she finds something nasty to wear
-					reward = Generator.randomWeapon(4, true);
-					reward.level(3);
-					((Weapon) reward).enchant(Weapon.Enchantment.randomCurse());
-					((Weapon) reward).cursed = true;
-					reward.identify(false);
+					reward = new MirrorSword().upgrade(3).identify(false);
+					((MeleeWeapon)reward).enchant(Weapon.Enchantment.randomCurse());
+					reward.cursed = true;
 					break;
 			}
 		Random.popGenerator();

@@ -163,10 +163,13 @@ public final class OniHooks {
 
     /** Multiplier for what a weapon of {@code attacker} does. */
     public static float strength(Char attacker, Char defender) {
+        return strength(attacker, defender,
+                attacker == Dungeon.hero && Dungeon.hero.belongings.attackingWeapon() instanceof MissileWeapon);
+    }
+
+    static float strength(Char attacker, Char defender, boolean thrown) {
         float times = Keeper.ring(attacker, RingOfMight.class, 1 / 1.05f);
-        if (attacker == Dungeon.hero && Dungeon.hero.belongings.attackingWeapon() instanceof MissileWeapon) {
-            times *= Keeper.ring(defender, RingOfSharpshooting.class, 1.15f);
-        }
+        if (thrown) times *= Keeper.ring(defender, RingOfSharpshooting.class, 1.15f);
         return times;
     }
 
@@ -237,7 +240,7 @@ public final class OniHooks {
         final int damage = BallCurse.round(lost * 0.25f * points);
         if (damage <= 0) return;
         later(() -> {
-            if (attacker.isAlive()) AnkiCombat.flat(() -> attacker.damage(damage, BallCurse.HARM));
+            if (BallCurse.there(attacker)) AnkiCombat.flat(() -> attacker.damage(damage, BallCurse.HARM));
         });
     }
 
