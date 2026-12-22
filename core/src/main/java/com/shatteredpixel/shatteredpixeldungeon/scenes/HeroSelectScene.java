@@ -106,7 +106,6 @@ public class HeroSelectScene extends PixelScene {
 		super.create();
 
 		Dungeon.hero = null;
-		Oni.selected = false;
 
 		Badges.loadGlobal();
 		Journal.loadGlobal();
@@ -449,7 +448,6 @@ public class HeroSelectScene extends PixelScene {
 	}
 
 	private void setSelectedHero(HeroClass cl){
-		if (cl != GamesInProgress.selectedClass) Oni.selected = false;
 		GamesInProgress.selectedClass = cl;
 		GamesInProgress.randomizedClass = false;
 
@@ -603,7 +601,7 @@ public class HeroSelectScene extends PixelScene {
 	private class HeroBtn extends StyledButton {
 
 		private HeroClass cl;
-		private boolean showsOni;
+		private float held = -1; //seconds, or -1 when not held
 
 		private static final int MIN_WIDTH = 20;
 		private static final int HEIGHT = 24;
@@ -620,13 +618,7 @@ public class HeroSelectScene extends PixelScene {
 		@Override
 		public void update() {
 			super.update();
-			boolean oni = Oni.selected && cl == GamesInProgress.selectedClass;
-			if (oni != showsOni){
-				showsOni = oni;
-				float alpha = icon.alpha();
-				icon(oni ? new Oni.Portrait() : new Image(cl.spritesheet(), 0, 90, 12, 15));
-				icon.alpha(alpha);
-			}
+			updateHold();
 			if (cl != GamesInProgress.selectedClass){
 				if (!cl.isUnlocked()){
 					icon.brightness(0.1f);
@@ -638,16 +630,33 @@ public class HeroSelectScene extends PixelScene {
 			}
 		}
 
-		//Cram Dungeon: holding a portrait swaps this class's look for the Oni's, or back.
-		//The portrait shows which one the run will start with.
-		@Override
-		protected boolean onLongClick() {
-			if (!cl.isUnlocked()) return false;
+		//Cram Dungeon: holding a portrait for 6 seconds starts the run with the Oni's look.
+		//Button's own long click is too short for this and the same for every button.
+		private void updateHold(){
+			if (held < 0 || !cl.isUnlocked()) return;
 
-			if (GamesInProgress.selectedClass != cl) setSelectedHero(cl);
-			Oni.selected = !Oni.selected;
-			if (Oni.selected) Sample.INSTANCE.play(Assets.Sounds.CHARMS);
-			return true;
+			uiAlpha = 2f; //the buttons turn off when they fade out, which would end the hold
+			held += Game.elapsed;
+			if (held >= Oni.HOLD){
+				held = -1;
+				setSelectedHero(cl);
+				Oni.selected = true;
+				Sample.INSTANCE.play(Assets.Sounds.CHARMS);
+				if (SPDSettings.vibration()) Game.vibrate(50);
+				startRun();
+			}
+		}
+
+		@Override
+		protected void onPointerDown() {
+			super.onPointerDown();
+			held = 0;
+		}
+
+		@Override
+		protected void onPointerUp() {
+			super.onPointerUp();
+			held = -1;
 		}
 
 		@Override

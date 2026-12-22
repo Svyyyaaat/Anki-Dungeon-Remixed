@@ -130,8 +130,8 @@ class's abilities but the Kitsune's sprite and one fox tail.
 ## Oni (secret)
 
 Another secret look for any hero: on the hero select screen, hold an unlocked
-class's portrait until it turns into the Oni, then start the run as usual. The
-class plays the same. Hold the portrait again to go back to the normal look.
+class's portrait for 6 seconds and the run starts with that class's abilities but
+the Oni's sprite.
 
 ## Limitations
 
