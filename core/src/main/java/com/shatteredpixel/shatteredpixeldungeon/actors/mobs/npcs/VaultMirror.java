@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs;
 
+import com.cramdungeon.oni.CursedBall;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -34,7 +35,6 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
@@ -96,10 +96,7 @@ public class VaultMirror extends NPC {
 					((HolyTome) reward).directCharge(8);
 					break;
 				case ONI:
-					//there is only one ball, so she finds something nasty to wear
-					reward = new MirrorSword().upgrade(3).identify(false);
-					((MeleeWeapon)reward).enchant(Weapon.Enchantment.randomCurse());
-					reward.cursed = true;
+					reward = CursedBall.fromMirror();
 					break;
 			}
 		Random.popGenerator();

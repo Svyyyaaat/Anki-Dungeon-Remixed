@@ -534,6 +534,17 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         refresh();
     }
 
+    /**
+     * Everything she carries was taken away or given back, the ball too. The one that's still
+     * lying somewhere isn't the one she has now.
+     */
+    void packed() {
+        pos = IN_HAND;
+        wait = 0;
+        abroad = live = sure = thrown = kick = false;
+        hide();
+    }
+
     /** Quick bite: half the wait, or none. */
     void hurry(boolean atOnce) {
         if (!away()) return;

@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.journal;
 
+import com.cramdungeon.oni.OniCopy;
+import com.cramdungeon.oni.StrawDoll;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.PowerOfMany;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.huntress.SpiritHawk;
@@ -249,7 +251,8 @@ public enum Bestiary {
 		ALLY.addEntities(MirrorImage.class, PrismaticImage.class,
 				DriedRose.GhostHero.class,
 				WandOfWarding.Ward.class, WandOfWarding.Ward.WardSentry.class, WandOfLivingEarth.EarthGuardian.class,
-				ShadowClone.ShadowAlly.class, SmokeBomb.NinjaLog.class, SpiritHawk.HawkAlly.class, PowerOfMany.LightAlly.class);
+				ShadowClone.ShadowAlly.class, SmokeBomb.NinjaLog.class, SpiritHawk.HawkAlly.class, PowerOfMany.LightAlly.class,
+				StrawDoll.Doll.class);
 
 		TRAP.addEntities(WornDartTrap.class, PoisonDartTrap.class, DisintegrationTrap.class, GatewayTrap.class,
 				ChillingTrap.class, BurningTrap.class, ShockingTrap.class, AlarmTrap.class, GrippingTrap.class, TeleportationTrap.class, OozeTrap.class,
@@ -271,6 +274,8 @@ public enum Bestiary {
 	private static final HashMap<Class<?>, Class<?>> classConversions = new HashMap<>();
 	static {
 		classConversions.put(CorpseDust.DustWraith.class,       Wraith.class);
+
+		classConversions.put(OniCopy.class,                     MirrorImage.class);
 
 		classConversions.put(Necromancer.NecroSkeleton.class,   Skeleton.class);
 

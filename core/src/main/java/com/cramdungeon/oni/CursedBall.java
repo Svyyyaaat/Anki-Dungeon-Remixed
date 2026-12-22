@@ -64,6 +64,16 @@ public class CursedBall extends Item {
         return ball;
     }
 
+    /** The one in the vault's mirror looks just like hers, but it's another one, with other curses. */
+    public static CursedBall fromMirror() {
+        CursedBall ball = new CursedBall();
+        ArrayList<BallCurse> all = new ArrayList<>(Arrays.asList(BallCurse.values()));
+        while (!ball.full()) {
+            ball.curses.add(all.remove(Random.Int(all.size())));
+        }
+        return ball;
+    }
+
     public List<BallCurse> curses() {
         return Collections.unmodifiableList(curses);
     }

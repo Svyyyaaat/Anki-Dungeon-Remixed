@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.quest;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -326,6 +327,7 @@ public class EscapeCrystal extends Item {
 		updateQuickslot();
 		Dungeon.gold = Dungeon.energy = 0;
 		hero.belongings.clear();
+		OniHooks.packed( hero );
 	}
 
 	public void restoreHeroBelongings( Hero hero, Item preserve ){
@@ -341,6 +343,7 @@ public class EscapeCrystal extends Item {
 		updateQuickslot();
 
 		Dungeon.hero.belongings.restoreFromBundle(storedItems.getBundle(BELONGINGS));
+		OniHooks.packed( hero );
 
 		Dungeon.gold = storedItems.getInt(GOLD);
 		Dungeon.energy = storedItems.getInt(ENERGY);

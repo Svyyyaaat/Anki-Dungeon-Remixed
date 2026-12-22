@@ -386,6 +386,12 @@ public final class OniHooks {
     }
 
     /** She got to a floor, or the talent for that. */
+    /** For the vault everything a hero has is put away, and given back later. */
+    public static void packed(Hero hero) {
+        BallBuff ball = BallBuff.of(hero);
+        if (ball != null) ball.packed();
+    }
+
     public static void arrived() {
         BallBuff ball = BallBuff.of(Dungeon.hero);
         if (ball != null) ball.sniff();

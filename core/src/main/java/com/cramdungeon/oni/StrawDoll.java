@@ -252,8 +252,13 @@ public class StrawDoll extends ArmorAbility {
 
         @Override
         public String description() {
-            Char victim = enemy();
-            return Messages.get(this, "desc", victim == null ? "?" : victim.name(), hits);
+            String text = super.description();
+            //in the journal it isn't made of anyone
+            if (enemy != 0) {
+                Char victim = enemy();
+                text += "\n\n" + Messages.get(this, "made_of", victim == null ? "?" : victim.name(), hits);
+            }
+            return text;
         }
 
         private static final String ENEMY = "enemy_id";
