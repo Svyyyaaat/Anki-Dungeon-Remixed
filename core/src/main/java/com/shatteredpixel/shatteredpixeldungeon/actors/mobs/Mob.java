@@ -25,6 +25,7 @@ import com.cramdungeon.AnkiCheck;
 import com.cramdungeon.AnkiStealth;
 import com.cramdungeon.CheckKind;
 import com.cramdungeon.AnkiCombat;
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -282,6 +283,7 @@ public abstract class Mob extends Char {
 		if (paralysed > 0) {
 			enemySeen = false;
 			processSwarmIntel(false);
+			OniHooks.skippedTurn(this);
 			spend( TICK );
 			return true;
 		}
@@ -794,7 +796,29 @@ public abstract class Mob extends Char {
 	public float attackDelay() {
 		float delay = 1f;
 		if ( buff(Adrenaline.class) != null) delay /= 1.5f;
-		return delay;
+		return delay * OniHooks.attackDelay(this);
+	}
+
+	//Cram Dungeon: how the Oni's tricks move a mob and use up its turn. It's awake and can still dodge
+
+	public void useTurn() {
+		enemySeen = true;
+		spend( TICK );
+	}
+
+	public boolean canStand( int cell ) {
+		return cellIsPathable(cell);
+	}
+
+	public void stepTo( int cell ) {
+		int oldPos = pos;
+		move( cell );
+		moveSprite( oldPos, pos );
+	}
+
+	public void walk( int cell, boolean closer ) {
+		int oldPos = pos;
+		if (closer ? getCloser(cell) : getFurther(cell)) moveSprite( oldPos, pos );
 	}
 	
 	protected boolean doAttack( Char enemy ) {
@@ -815,11 +839,7 @@ public abstract class Mob extends Char {
 	public void onAttackComplete() {
 		// with flashcards on, a hit on the hero lands after the card is answered
 		final Char target = enemy;
-		if (target != null && AnkiCombat.shouldCheck(this, target)) {
-			AnkiCombat.check(this, target, () -> completeAttack(target));
-			return;
-		}
-		completeAttack(target);
+		AnkiCombat.exchange(this, target, () -> completeAttack(target));
 	}
 
 	private void completeAttack(Char target) {
@@ -1072,6 +1092,7 @@ public abstract class Mob extends Char {
 		boolean soulMarked = buff(SoulMark.class) != null;
 
 		super.die( cause );
+		OniHooks.died(this);
 
 		if (!(this instanceof Wraith)
 				&& soulMarked

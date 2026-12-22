@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.spells;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
@@ -92,6 +93,7 @@ public class CurseInfusion extends InventorySpell {
 		} else if (item instanceof RingOfMight){
 			curUser.updateHT(false);
 		}
+		if (item.isEquipped(curUser)) OniHooks.equipped(curUser, item);
 		Badges.validateItemLevelAquired(item);
 		updateQuickslot();
 	}

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.weapon;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
@@ -162,7 +163,7 @@ abstract public class Weapon extends KindOfWeapon {
 				}
 
 			} else {
-				if (enchantment != null) {
+				if (enchantment != null && !(enchantment.curse() && OniHooks.keepsCurses(attacker))) {
 					damage = enchantment.proc(this, attacker, defender, damage);
 				}
 
@@ -365,7 +366,7 @@ abstract public class Weapon extends KindOfWeapon {
 	@Override
 	public int level() {
 		int level = super.level();
-		if (curseInfusionBonus) level += 1 + level/6;
+		if (curseInfusionBonus && !OniHooks.noInfusionLevels()) level += 1 + level/6;
 		return level;
 	}
 	
@@ -485,6 +486,8 @@ abstract public class Weapon extends KindOfWeapon {
 				&& owner.buff(BodyForm.BodyFormBuff.class).enchant() != null
 				&& owner.buff(BodyForm.BodyFormBuff.class).enchant().getClass().equals(type)){
 			return true;
+		} else if (enchantment != null && enchantment.curse() && OniHooks.keepsCurses(owner)) {
+			return false;
 		} else if (enchantment != null) {
 			return enchantment.getClass() == type;
 		} else {

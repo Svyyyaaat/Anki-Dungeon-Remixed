@@ -212,6 +212,9 @@ public class ScrollOfMetamorphosis extends ExoticScroll {
 
 			for (HeroClass cls : HeroClass.values()){
 
+				//Cram Dungeon: her talents are all about her ball, nobody else has one
+				if (cls == HeroClass.ONI) continue;
+
 				ArrayList<LinkedHashMap<Talent, Integer>> clsTalents = new ArrayList<>();
 				Talent.initClassTalents(cls, clsTalents);
 

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
+import com.cramdungeon.BackLayer;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.HeroDisguise;
@@ -79,6 +80,8 @@ public class HeroSprite extends CharSprite {
 	public void disguise(HeroClass cls){
 		//a disguise is never the hero's own class, that is how it gets taken off
 		disguised = cls != Dungeon.hero.heroClass;
+		boolean oni = disguised ? cls == HeroClass.ONI : Oni.is( Dungeon.hero );
+		hair = oni ? new Image( Oni.HAIR ) : null;
 		texture( disguised ? cls.spritesheet() : spritesheet( Dungeon.hero ) );
 		updateArmor();
 	}
@@ -184,14 +187,12 @@ public class HeroSprite extends CharSprite {
 
 	@Override
 	public void draw() {
-		if (tails != null && ch instanceof Hero && ((Hero) ch).tails > 0) {
+		boolean hasTails = tails != null && ch instanceof Hero && ((Hero) ch).tails > 0;
+		if (frame != null && (hasTails || hair != null)) {
 			//her shadow, then the tails, then her: the shadow must not land on the tails
 			drawShadow();
-			drawTails( ((Hero) ch).tails );
-			drawWithoutShadow();
-		} else if (hair != null && !disguised && frame != null) {
-			drawShadow();
-			drawBehind( hair, frameIndex(), 0, 0 );
+			if (hasTails) drawTails( ((Hero) ch).tails );
+			if (hair != null) drawBehind( hair, BackLayer.frame( this ), 0, 0 );
 			drawWithoutShadow();
 		} else {
 			super.draw();
@@ -199,35 +200,14 @@ public class HeroSprite extends CharSprite {
 	}
 
 	private void drawTails( int count ) {
-		if (frame == null) return;
-		int[] off = Kitsune.frameOffset( frameIndex() );
+		int[] off = Kitsune.frameOffset( BackLayer.frame( this ) );
 		if (off == null) return;
 
 		drawBehind( tails, Math.min( count, Kitsune.MAX_TAILS ) - 1, off[0], off[1] );
 	}
 
-	private int frameIndex() {
-		return Math.round( frame.left * texture.width / FRAME_WIDTH );
-	}
-
-	//draws one cell of a Kitsune.TAIL_W x TAIL_H layer lined up with the hero
 	private void drawBehind( Image layer, int cell, int offX, int offY ) {
-		//after a turn the hero keeps facing the old way until the next animation frame,
-		// so follow the way the hero is drawn right now, not flipHorizontal
-		boolean flipped = vertices[2] > vertices[6];
-		layer.flipHorizontal = flipped;
-		layer.frame( layer.texture.uvRect( cell * Kitsune.TAIL_W, 0, (cell + 1) * Kitsune.TAIL_W, Kitsune.TAIL_H ) );
-		layer.scale.set( scale );
-		if (flipped) {
-			layer.x = x - (Kitsune.TAIL_W - Kitsune.HERO_X - FRAME_WIDTH + offX) * scale.x;
-		} else {
-			layer.x = x - (Kitsune.HERO_X - offX) * scale.x;
-		}
-		layer.y = y - (Kitsune.HERO_Y - offY) * scale.y;
-		layer.rm = rm; layer.gm = gm; layer.bm = bm; layer.am = am;
-		layer.ra = ra; layer.ga = ga; layer.ba = ba; layer.aa = aa;
-		layer.camera = camera();
-		layer.draw();
+		BackLayer.draw( layer, cell, offX, offY, this, vertices[2] > vertices[6], camera() );
 	}
 
 	public void sprint( float speed ) {

@@ -21,7 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.hero;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
@@ -206,6 +208,24 @@ public enum Talent {
 	BODY_FORM(180, 4), MIND_FORM(181, 4), SPIRIT_FORM(182, 4),
 	//Power of Many T4
 	BEAMING_RAY(183, 4), LIFE_LINK(184, 4), STASIS(185, 4),
+
+	//Cram Dungeon: the Oni, icons in custom/talent_icons_custom.png. See com.cramdungeon.oni
+	//Oni T1
+	COMFORT_FOOD(Badges.CUST+0), TAKES_ONE_TO_KNOW_ONE(Badges.CUST+1), KICK_THEM(Badges.CUST+2), CATCH(Badges.CUST+3),
+	//Oni T2
+	QUICK_BITE(Badges.CUST+4), CLINGY(Badges.CUST+5), MISREAD(Badges.CUST+6), WANNA_PLAY(Badges.CUST+7), WATCH_YOUR_STEP(Badges.CUST+8),
+	//Oni T3
+	HIDE_AND_SEEK(Badges.CUST+9, 3), GRUDGE(Badges.CUST+10, 3),
+	//Keeper T3
+	MINE(Badges.CUST+11, 3), SHARE_THE_MISERY(Badges.CUST+12, 3), SMUG(Badges.CUST+13, 3),
+	//Spreader T3
+	HOT_POTATO(Badges.CUST+14, 3), BUTTERFINGERS(Badges.CUST+15, 3), PILE_UP(Badges.CUST+16, 3),
+	//Dodgeball T4
+	ONE_MORE(Badges.CUST+17, 4), HARDER(Badges.CUST+18, 4), YOURE_OUT(Badges.CUST+19, 4),
+	//Kagome Kagome T4
+	LONGER_SONG(Badges.CUST+20, 4), DIZZY(Badges.CUST+21, 4), CLUMSY(Badges.CUST+22, 4),
+	//Straw Doll T4
+	MORE_STRAW(Badges.CUST+23, 4), NAILS(Badges.CUST+24, 4), YOURE_NEXT(Badges.CUST+25, 4),
 
 	//universal T4
 	HEROIC_ENERGY(26, 4), //See icon() and title() for special logic for this one
@@ -468,6 +488,8 @@ public enum Talent {
 					return 154;
 				case CLERIC:
 					return 186;
+				case ONI:
+					return Badges.CUST+26;
 			}
 		} else {
 			return icon;
@@ -550,6 +572,10 @@ public enum Talent {
 			}
 		}
 
+		if (talent == TAKES_ONE_TO_KNOW_ONE){
+			OniHooks.arrived();
+		}
+
 		if (talent == HEIGHTENED_SENSES || talent == FARSIGHT || talent == DIVINE_SENSE){
 			Dungeon.observe();
 			Dungeon.hero.checkVisibleMobs();
@@ -591,6 +617,7 @@ public enum Talent {
 	public static class NatureBerriesDropped extends CounterBuff{{revivePersists = true;}};
 
 	public static void onFoodEaten( Hero hero, float foodVal, Item foodSource ){
+		OniHooks.ate(hero);
 		if (hero.hasTalent(HEARTY_MEAL)){
 			//4/6 HP healed, when hero is below 33% health (with a little rounding up)
 			if (hero.HP/(float)hero.HT < 0.334f) {
@@ -763,6 +790,7 @@ public enum Talent {
 	}
 
 	public static void onScrollUsed( Hero hero, int pos, float factor, Class<?extends Item> cls ){
+		OniHooks.read(hero);
 		if (hero.hasTalent(INSCRIBED_POWER)){
 			// 2/3 empowered wand zaps
 			Buff.affect(hero, ScrollEmpower.class).reset((int) (factor * (1 + hero.pointsInTalent(INSCRIBED_POWER))));
@@ -833,6 +861,7 @@ public enum Talent {
 	}
 
 	public static void onItemEquipped( Hero hero, Item item ){
+		OniHooks.equipped(hero, item);
 		boolean identify = false;
 		if (hero.pointsInTalent(VETERANS_INTUITION) == 2 && item instanceof Armor){
 			identify = true;
@@ -869,6 +898,7 @@ public enum Talent {
 	}
 
 	public static int onAttackProc( Hero hero, Char enemy, int dmg ){
+		dmg += OniHooks.hitBonus(hero, enemy);
 
 		if (hero.hasTalent(Talent.PROVOKED_ANGER)
 			&& hero.buff(ProvokedAngerTracker.class) != null){
@@ -997,6 +1027,9 @@ public enum Talent {
 			case CLERIC:
 				Collections.addAll(tierTalents, SATIATED_SPELLS, HOLY_INTUITION, SEARING_LIGHT, SHIELD_OF_LIGHT);
 				break;
+			case ONI:
+				Collections.addAll(tierTalents, COMFORT_FOOD, TAKES_ONE_TO_KNOW_ONE, KICK_THEM, CATCH);
+				break;
 		}
 		for (Talent talent : tierTalents){
 			if (replacements.containsKey(talent)){
@@ -1026,6 +1059,9 @@ public enum Talent {
 			case CLERIC:
 				Collections.addAll(tierTalents, ENLIGHTENING_MEAL, RECALL_INSCRIPTION, SUNRAY, DIVINE_SENSE, BLESS);
 				break;
+			case ONI:
+				Collections.addAll(tierTalents, QUICK_BITE, CLINGY, MISREAD, WANNA_PLAY, WATCH_YOUR_STEP);
+				break;
 		}
 		for (Talent talent : tierTalents){
 			if (replacements.containsKey(talent)){
@@ -1054,6 +1090,9 @@ public enum Talent {
 				break;
 			case CLERIC:
 				Collections.addAll(tierTalents, CLEANSE, LIGHT_READING);
+				break;
+			case ONI:
+				Collections.addAll(tierTalents, HIDE_AND_SEEK, GRUDGE);
 				break;
 		}
 		for (Talent talent : tierTalents){
@@ -1118,6 +1157,12 @@ public enum Talent {
 				break;
 			case PALADIN:
 				Collections.addAll(tierTalents, LAY_ON_HANDS, AURA_OF_PROTECTION, WALL_OF_LIGHT);
+				break;
+			case KEEPER:
+				Collections.addAll(tierTalents, MINE, SHARE_THE_MISERY, SMUG);
+				break;
+			case SPREADER:
+				Collections.addAll(tierTalents, HOT_POTATO, BUTTERFINGERS, PILE_UP);
 				break;
 		}
 		for (Talent talent : tierTalents){

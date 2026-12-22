@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.armor;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -447,7 +448,7 @@ public class Armor extends EquipableItem {
 		int level = super.level();
 		//TODO warrior's seal upgrade should probably be considered here too
 		// instead of being part of true level
-		if (curseInfusionBonus) level += 1 + level/6;
+		if (curseInfusionBonus && !OniHooks.noInfusionLevels()) level += 1 + level/6;
 		return level;
 	}
 	
@@ -522,7 +523,7 @@ public class Armor extends EquipableItem {
 				damage -= Math.round(blocking * Glyph.genericProcChanceMultiplier(defender));
 
 			} else {
-				if (glyph != null) {
+				if (glyph != null && !(glyph.curse() && OniHooks.keepsCurses(defender))) {
 					damage = glyph.proc(this, attacker, defender, damage);
 				}
 				if (trinityGlyph != null){
@@ -766,6 +767,8 @@ public class Armor extends EquipableItem {
 				&& owner.buff(BodyForm.BodyFormBuff.class).glyph() != null
 				&& owner.buff(BodyForm.BodyFormBuff.class).glyph().getClass().equals(type)){
 			return true;
+		} else if (glyph != null && glyph.curse() && OniHooks.keepsCurses(owner)) {
+			return false;
 		} else if (glyph != null) {
 			return glyph.getClass() == type;
 		} else {

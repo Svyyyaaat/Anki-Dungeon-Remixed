@@ -1,5 +1,6 @@
 package com.cramdungeon;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -11,10 +12,28 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
  */
 public final class AnkiCombat {
 
-    // modifiers for the single exchange being resolved right now
-    private static Char modAttacker;
-    private static Char modDefender;
-    private static float modPerformance;
+    /** One attack of the hero, or on the hero, while it is being resolved. */
+    private static final class Exchange {
+        final Char attacker;
+        final Char defender;
+        /** How the answer scales it; without a card nothing is scaled. */
+        final boolean scaled;
+        final float performance;
+        /** Whether it counts as a right answer. */
+        final boolean right;
+
+        Exchange(Char attacker, Char defender, CheckResult result) {
+            this.attacker = attacker;
+            this.defender = defender;
+            scaled = result != null && !result.skipped;
+            performance = scaled ? result.performance : 1f;
+            right = OniHooks.right(scaled ? result : null);
+        }
+    }
+
+    private static Exchange now;
+    /** Damage that the answer doesn't scale is being dealt, see {@link #flat}. */
+    private static boolean flat;
 
     private AnkiCombat() {
     }
@@ -50,41 +69,68 @@ public final class AnkiCombat {
         final Hero hero = Dungeon.hero;
 
         AnkiCheck.request(attacking ? CheckKind.ATTACK : CheckKind.DEFENSE, result -> {
-            if (result.skipped) {
-                resolve.run();
-                return;
-            }
-            if (!result.momentum) {
+            if (!result.skipped && !result.momentum) {
                 if (!result.correct) {
                     hero.sprite.showStatus(CharSprite.NEGATIVE, Txt.get(attacking ? "status.fumble" : "status.exposed"));
                 } else if (result.fast()) {
                     hero.sprite.showStatus(CharSprite.POSITIVE, Txt.get(attacking ? "status.precise" : "status.ready"));
                 }
             }
-            resolveWith(attacker, defender, result.performance, resolve);
+            resolveWith(attacker, defender, result, resolve);
         });
     }
 
-    private static void resolveWith(Char attacker, Char defender, float performance, Runnable resolve) {
-        modAttacker = attacker;
-        modDefender = defender;
-        modPerformance = performance;
+    /** Resolves an exchange, after a card if there should be one. */
+    public static void exchange(Char attacker, Char defender, Runnable resolve) {
+        if (shouldCheck(attacker, defender)) {
+            check(attacker, defender, resolve);
+        } else if (heroAttacks(attacker, defender) || heroDefends(attacker, defender)) {
+            resolveWith(attacker, defender, null, resolve);
+        } else {
+            resolve.run();
+        }
+    }
+
+    private static void resolveWith(Char attacker, Char defender, CheckResult result, Runnable resolve) {
+        final Exchange outer = now;
+        now = new Exchange(attacker, defender, result);
         try {
+            OniHooks.answered(now.right);
             resolve.run();
         } finally {
-            modAttacker = null;
-            modDefender = null;
+            now = outer;
+        }
+    }
+
+    /** Whether the exchange being resolved was answered right, or {@code otherwise} outside of one. */
+    public static boolean right(boolean otherwise) {
+        return now != null ? now.right : otherwise;
+    }
+
+    /** Who is attacking {@code defender} right now, or null. */
+    public static Char attackerOf(Char defender) {
+        return now != null && now.defender == defender ? now.attacker : null;
+    }
+
+    /** Runs something whose damage doesn't depend on how the card was answered. */
+    public static void flat(Runnable effect) {
+        final boolean outer = flat;
+        flat = true;
+        try {
+            effect.run();
+        } finally {
+            flat = outer;
         }
     }
 
     private static boolean modsApply(Char attacker, Char defender) {
-        return attacker != null && attacker == modAttacker && defender == modDefender;
+        return now != null && now.scaled && attacker == now.attacker && defender == now.defender;
     }
 
     /** Multiplier for the attacker's accuracy roll. */
     public static float accuracy(Char attacker, Char defender) {
         if (modsApply(attacker, defender) && attacker == Dungeon.hero) {
-            return 0.5f + modPerformance;
+            return 0.5f + now.performance;
         }
         return 1f;
     }
@@ -92,7 +138,7 @@ public final class AnkiCombat {
     /** Multiplier for the defender's evasion roll. */
     public static float evasion(Char defender, Char attacker) {
         if (modsApply(attacker, defender) && defender == Dungeon.hero) {
-            return 0.5f + modPerformance;
+            return 0.5f + now.performance;
         }
         return 1f;
     }
@@ -103,22 +149,22 @@ public final class AnkiCombat {
      * defender rather than the source.
      */
     public static int damageTaken(Char victim, int dmg) {
-        if (modAttacker == null || victim != modDefender) {
+        if (now == null || !now.scaled || flat || victim != now.defender) {
             return dmg;
         }
         if (victim == Dungeon.hero) {
-            return Math.round(dmg * (1.25f - 0.5f * modPerformance));
+            return Math.round(dmg * (1.25f - 0.5f * now.performance));
         }
-        if (modAttacker == Dungeon.hero) {
-            return Math.round(dmg * (0.75f + 0.5f * modPerformance));
+        if (now.attacker == Dungeon.hero) {
+            return Math.round(dmg * (0.75f + 0.5f * now.performance));
         }
         return dmg;
     }
 
     /** Ranged attacks (spells, beams, wand bolts): {@code land} resolves the shot. */
     public static void ranged(Char attacker, Char target, Runnable land) {
-        if (target != null && shouldCheck(attacker, target)) {
-            check(attacker, target, land);
+        if (target != null) {
+            exchange(attacker, target, land);
         } else {
             land.run();
         }

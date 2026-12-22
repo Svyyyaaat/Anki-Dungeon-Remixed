@@ -21,10 +21,13 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
+import com.cramdungeon.BackLayer;
+import com.cramdungeon.Oni;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
+import com.watabou.noosa.Image;
 import com.watabou.noosa.TextureFilm;
 import com.watabou.utils.PointF;
 
@@ -32,10 +35,14 @@ public class MirrorSprite extends MobSprite {
 	
 	private static final int FRAME_WIDTH	= 12;
 	private static final int FRAME_HEIGHT	= 15;
+
+	//Cram Dungeon: the Oni's hair and horns, as in HeroSprite
+	private Image hair;
 	
 	public MirrorSprite() {
 		super();
 		
+		if (Dungeon.hero != null && Dungeon.hero.heroClass == HeroClass.ONI) hair = new Image( Oni.HAIR );
 		texture( Dungeon.hero != null ? Dungeon.hero.heroClass.spritesheet() : HeroClass.WARRIOR.spritesheet() );
 		updateArmor( 0 );
 		idle();
@@ -50,6 +57,17 @@ public class MirrorSprite extends MobSprite {
 	@Override
 	public void bloodBurstA(PointF from, int damage) {
 		//do nothing
+	}
+
+	@Override
+	public void draw() {
+		if (hair != null && frame != null) {
+			drawShadow();
+			BackLayer.draw( hair, BackLayer.frame( this ), 0, 0, this, vertices[2] > vertices[6], camera() );
+			drawWithoutShadow();
+		} else {
+			super.draw();
+		}
 	}
 
 	public void updateArmor(){

@@ -26,6 +26,7 @@ import com.cramdungeon.AnkiSearch;
 import com.cramdungeon.CheckKind;
 import com.cramdungeon.AnkiPickup;
 import com.cramdungeon.AnkiCombat;
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Bones;
@@ -1706,14 +1707,16 @@ public class Hero extends Char {
 			else if (pointsInTalent(Talent.IRON_STOMACH) == 2)  damage = 0;
 		}
 
-		dmg = Math.round(damage);
+		dmg = OniHooks.protect(this, Math.round(damage), src);
 
 		//we ceil this one to avoid letting the player easily take 0 dmg from tenacity early
 		dmg = (int)Math.ceil(dmg * RingOfTenacity.effectiveDamageMultiplier( this ));
 
 		int preHP = HP + shielding();
 		if (src instanceof Hunger) preHP -= shielding();
+		int healthBefore = HP;
 		super.damage( dmg, src );
+		OniHooks.hurt(this, healthBefore - Math.max(HP, 0), src);
 		int postHP = HP + shielding();
 		if (src instanceof Hunger) postHP -= shielding();
 		int effectiveDamage = preHP - postHP;
@@ -2387,11 +2390,7 @@ public class Hero extends Char {
 	@Override
 	public void onAttackComplete() {
 		// with flashcards on, the swing lands after the card is answered
-		if (attackTarget != null && AnkiCombat.shouldCheck(this, attackTarget)) {
-			AnkiCombat.check(this, attackTarget, this::completeAttack);
-			return;
-		}
-		completeAttack();
+		AnkiCombat.exchange(this, attackTarget, this::completeAttack);
 	}
 
 	private void completeAttack() {

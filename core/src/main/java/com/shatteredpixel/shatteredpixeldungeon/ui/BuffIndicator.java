@@ -56,6 +56,13 @@ public class BuffIndicator extends Component {
 	 * to Shattered without having to mess with the base icons file, and manage upstream changes
 	 ***********************/
 
+	//Cram Dungeon: the Oni
+	public static final int TAGGED          = CUST+0;
+	public static final int KEEPER          = CUST+1;
+	public static final int COMFORT_FOOD    = CUST+2;
+	public static final int MISREAD         = CUST+3;
+	public static final int DANCING         = CUST+4;
+
 	//FIXME this is becoming a mess, should do a big cleaning pass on all of these
 	//and think about tinting options
 	public static final int MIND_VISION = 0;

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.armor;
 
+import com.cramdungeon.oni.OniArmor;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -117,6 +118,9 @@ abstract public class ClassArmor extends Armor {
 				break;
 			case CLERIC:
 				classArmor = new ClericArmor();
+				break;
+			case ONI:
+				classArmor = new OniArmor();
 				break;
 		}
 		

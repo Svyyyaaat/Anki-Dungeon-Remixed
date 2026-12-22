@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -721,6 +722,8 @@ public class GameScene extends PixelScene {
 				DimensionalSundial.sundialWarned = false;
 			}
 
+			OniHooks.arrived();
+
 			InterlevelScene.mode = InterlevelScene.Mode.NONE;
 
 			
@@ -1059,6 +1062,11 @@ public class GameScene extends PixelScene {
 		sprite.revive();
 		sprite.link( heap );
 		heaps.add( sprite );
+	}
+	
+	//Cram Dungeon: something lying on the floor that isn't an item, like the Oni's ball
+	public static void addToFloor( Visual sprite ) {
+		if (scene != null && scene.heaps != null) scene.heaps.add( sprite );
 	}
 	
 	private void addDiscardedSprite( Heap heap ) {

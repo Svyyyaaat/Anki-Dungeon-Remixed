@@ -1,5 +1,7 @@
 package com.cramdungeon;
 
+import com.cramdungeon.oni.BallCurse;
+import com.cramdungeon.oni.CursedBall;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -15,8 +17,10 @@ public final class AnkiThrow {
 
     /** {@code impact} is the vanilla landing code (it also ends the hero's turn). */
     public static void impact(Hero user, Item item, Char enemy, Runnable impact) {
-        if (item instanceof MissileWeapon && enemy != null && AnkiCombat.shouldCheck(user, enemy)) {
-            AnkiCombat.check(user, enemy, impact);
+        if (item instanceof CursedBall.Thrown && !BallCurse.canHit(enemy)) {
+            impact.run();
+        } else if (item instanceof MissileWeapon && enemy != null) {
+            AnkiCombat.exchange(user, enemy, impact);
         } else if (item instanceof Potion && AnkiPotions.wantsThrowCheck((Potion) item)) {
             AnkiPotions.thrown((Potion) item, impact);
         } else {

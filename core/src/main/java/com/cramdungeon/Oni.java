@@ -1,12 +1,14 @@
 package com.cramdungeon;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.watabou.utils.GameMath;
 
 /**
- * The Oni: a secret look for any hero. Holding the class's splash art on the hero
- * select screen for {@link #HOLD} seconds starts the run with her sprite; the class
- * itself plays unchanged.
+ * The Oni's looks. She is a class of her own (see {@code com.cramdungeon.oni}), and a
+ * secret look for any other hero: holding the class's splash art on the hero select
+ * screen for {@link #HOLD} seconds starts the run with her sprite; the class itself
+ * plays unchanged.
  */
 public final class Oni {
 
@@ -24,6 +26,9 @@ public final class Oni {
      * (empty for the death skulls), so they need no offsets.
      */
     public static final String HAIR = "sprites/oni_hair.png";
+
+    /** Her picture for the ending, 24x32 like the class ones. */
+    public static final String AVATAR = "sprites/oni_avatar.png";
 
     /** Set by the secret hold right before the run starts; used up by {@link #startRun}. */
     public static boolean selected;
@@ -47,7 +52,7 @@ public final class Oni {
 
     /** Called when a new run starts, after {@link Kitsune#startRun}: a hero can't be both. */
     public static void startRun(Hero hero) {
-        hero.oni = selected && !hero.kitsune;
+        hero.oni = (selected || hero.heroClass == HeroClass.ONI) && !hero.kitsune;
         selected = false;
     }
 }

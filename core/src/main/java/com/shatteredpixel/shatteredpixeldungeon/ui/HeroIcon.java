@@ -121,6 +121,13 @@ public class HeroIcon extends Image {
 	public static final int WEAPON_SWAP     = 109;
 	public static final int MONK_ABILITIES  = 110;
 
+	//Cram Dungeon: the Oni
+	public static final int KEEPER          = CUST+0;
+	public static final int SPREADER        = CUST+1;
+	public static final int DODGEBALL       = CUST+8;
+	public static final int KAGOME_KAGOME   = CUST+9;
+	public static final int STRAW_DOLL      = CUST+10;
+
 	private static TextureFilm custFilm;
 
 	public HeroIcon(HeroSubClass subCls){

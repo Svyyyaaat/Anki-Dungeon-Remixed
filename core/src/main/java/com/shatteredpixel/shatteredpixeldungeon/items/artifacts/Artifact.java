@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.artifacts;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
@@ -62,6 +63,9 @@ public class Artifact extends KindofMisc {
 
 	//used by some artifacts to keep track of duration of effects or cooldowns to use.
 	protected int cooldown = 0;
+
+	//Cram Dungeon: it is cursed, but the Keeper wears it and it works for her anyway
+	public boolean keptCurse = false;
 
 	@Override
 	public boolean doEquip( final Hero hero ) {
@@ -112,6 +116,7 @@ public class Artifact extends KindofMisc {
 				if (passiveBuff.target != null) passiveBuff.detach();
 				passiveBuff = null;
 			}
+			OniHooks.unequipped(this);
 
 			return true;
 
@@ -303,6 +308,7 @@ public class Artifact extends KindofMisc {
 	private static final String EXP = "exp";
 	private static final String CHARGE = "charge";
 	private static final String PARTIALCHARGE = "partialcharge";
+	private static final String KEPT_CURSE = "kept_curse";
 
 	@Override
 	public void storeInBundle( Bundle bundle ) {
@@ -310,6 +316,7 @@ public class Artifact extends KindofMisc {
 		bundle.put( EXP , exp );
 		bundle.put( CHARGE , charge );
 		bundle.put( PARTIALCHARGE , partialCharge );
+		if (keptCurse) bundle.put( KEPT_CURSE, true );
 	}
 
 	@Override
@@ -319,5 +326,6 @@ public class Artifact extends KindofMisc {
 		if (chargeCap > 0)  charge = Math.min( chargeCap, bundle.getInt( CHARGE ));
 		else                charge = bundle.getInt( CHARGE );
 		partialCharge = bundle.getFloat( PARTIALCHARGE );
+		keptCurse = bundle.getBoolean( KEPT_CURSE );
 	}
 }

@@ -22,6 +22,8 @@
 package com.shatteredpixel.shatteredpixeldungeon.actors;
 
 import com.cramdungeon.AnkiCombat;
+import com.cramdungeon.oni.BallCurse;
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -393,7 +395,7 @@ public abstract class Char extends Actor {
 
 		} else if (hit( this, enemy, accMulti, false )) {
 			
-			int dr = Math.round(enemy.drRoll() * AscensionChallenge.statModifier(enemy));
+			int dr = Math.round(enemy.drRoll() * AscensionChallenge.statModifier(enemy) * OniHooks.armor(enemy));
 			
 			if (this instanceof Hero){
 				Hero h = (Hero)this;
@@ -457,6 +459,7 @@ public abstract class Char extends Actor {
 			}
 
 			dmg *= AscensionChallenge.statModifier(this);
+			dmg *= OniHooks.strength(this, enemy);
 
 			//friendly endure
 			Endure.EndureTracker endure = buff(Endure.EndureTracker.class);
@@ -502,7 +505,7 @@ public abstract class Char extends Actor {
 					effectiveDamage *= 1.33f;
 				}
 
-				effectiveDamage = attackProc(enemy, effectiveDamage);
+				effectiveDamage = attackProc(enemy, OniHooks.streak(this, effectiveDamage));
 			}
 			if (visibleFight) {
 				if (effectiveDamage > 0 || !enemy.blockSound(Random.Float(0.96f, 1.05f))) {
@@ -647,6 +650,7 @@ public abstract class Char extends Actor {
 			return false;
 		} else if (acuStat >= INFINITE_ACCURACY){
 			hitMissIcon = FloatingText.getHitReasonIcon(attacker, INFINITE_ACCURACY, defender, defStat);
+			OniHooks.landed(attacker);
 			return true;
 		}
 
@@ -666,6 +670,7 @@ public abstract class Char extends Actor {
 		}
 		acuRoll *= accMulti;
 		acuRoll *= AnkiCombat.accuracy(attacker, defender);
+		acuRoll *= OniHooks.accuracy(attacker);
 
 		float defRoll = Random.Float( defStat );
 		if (defender.buff(Bless.class) != null) defRoll *= 1.25f;
@@ -683,9 +688,11 @@ public abstract class Char extends Actor {
 		}
 		defRoll *= FerretTuft.evasionMultiplier();
 		defRoll *= AnkiCombat.evasion(defender, attacker);
+		defRoll *= OniHooks.evasion(defender);
 
 		if (acuRoll >= defRoll){
 			hitMissIcon = FloatingText.getHitReasonIcon(attacker, acuRoll, defender, defRoll);
+			OniHooks.landed(attacker);
 			return true;
 		} else {
 			hitMissIcon = FloatingText.getMissReasonIcon(attacker, acuRoll, defender, defRoll);
@@ -787,6 +794,7 @@ public abstract class Char extends Actor {
 		speed *= Swiftness.speedBoost(this, glyphLevel(Swiftness.class));
 		speed *= Flow.speedBoost(this, glyphLevel(Flow.class));
 		speed *= Bulk.speedBoost(this, glyphLevel(Bulk.class));
+		speed *= OniHooks.speed(this);
 
 		return speed;
 	}
@@ -919,6 +927,7 @@ public abstract class Char extends Actor {
 		if (alignment != Alignment.ALLY && this.buff(DeathMark.DeathMarkTracker.class) != null){
 			damage *= 1.25f;
 		}
+		damage *= OniHooks.damageTaken(this, src);
 
 		//two separate things can convert dmg to bleed, we handle that here
 		//we do this before modifiers are applied back to dmg as we don't want to stack them twice (from this and bleed)
@@ -1090,6 +1099,7 @@ public abstract class Char extends Actor {
 	private static HashSet<Class> NO_ARMOR_PHYSICAL_SOURCES = new HashSet<>();
 	{
 		NO_ARMOR_PHYSICAL_SOURCES.add(CrystalSpire.SpireSpike.class);
+		NO_ARMOR_PHYSICAL_SOURCES.add(BallCurse.Harm.class);
 		NO_ARMOR_PHYSICAL_SOURCES.add(GnollGeomancer.Boulder.class);
 		NO_ARMOR_PHYSICAL_SOURCES.add(GnollGeomancer.GnollRockFall.class);
 		NO_ARMOR_PHYSICAL_SOURCES.add(GnollRockfallTrap.class);

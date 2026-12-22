@@ -869,6 +869,18 @@ public class ItemSpriteSheet {
 	 * }
 	 ***********************/
 
+	//Cram Dungeon: the Oni
+	public static final int CURSED_BALL         = CUST+0;
+	public static final int CURSED_BALL_AWAY    = CUST+1;
+	public static final int ARMOR_ONI           = CUST+2;
+	public static final int STRAW_DOLL          = CUST+3;
+	static {
+		assignItemRect(CURSED_BALL,         13, 13);
+		assignItemRect(CURSED_BALL_AWAY,    13, 13);
+		assignItemRect(ARMOR_ONI,           14, 13);
+		assignItemRect(STRAW_DOLL,          11, 13);
+	}
+
 	//for smaller 8x8 icons that often accompany an item sprite
 	public static class Icons {
 

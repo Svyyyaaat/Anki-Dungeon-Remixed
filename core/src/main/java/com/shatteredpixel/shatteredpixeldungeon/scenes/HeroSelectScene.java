@@ -315,13 +315,14 @@ public class HeroSelectScene extends PixelScene {
 			title.setPos(insets.left + (leftArea - title.width())/2f, (h-uiHeight)/2f);
 			align(title);
 
-			int btnWidth = HeroBtn.MIN_WIDTH + 15;
+			int cols = (int)Math.ceil(heroBtns.size()/2f);
+			//Cram Dungeon: narrower if there are too many classes for the space
+			int btnWidth = Math.min(HeroBtn.MIN_WIDTH + 15, (int)((leftArea - (cols-1)) / cols));
 			int btnHeight = HeroBtn.HEIGHT;
 			if (uiHeight >= 180){
 				btnHeight += 6;
 			}
 
-			int cols = (int)Math.ceil(heroBtns.size()/2f);
 			float curX = insets.left + (leftArea - btnWidth * cols + (cols-1))/2f;
 			float curY = title.bottom() + uiSpacing;
 
@@ -385,7 +386,8 @@ public class HeroSelectScene extends PixelScene {
 		} else {
 			background.visible = false;
 
-			int btnWidth = HeroBtn.MIN_WIDTH;
+			//Cram Dungeon: narrower if there are too many classes for the screen
+			int btnWidth = Math.min(HeroBtn.MIN_WIDTH, (int)(w / heroBtns.size()));
 
 			float curX = insets.left + (w - btnWidth * heroBtns.size()) / 2f;
 			if (curX > 0) {

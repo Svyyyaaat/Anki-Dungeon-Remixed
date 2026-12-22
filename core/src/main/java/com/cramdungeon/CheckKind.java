@@ -7,7 +7,9 @@ public enum CheckKind {
     SCROLL("scroll", AnkiPrefs.TRIGGER_ITEMS),
     PICKUP("pickup", AnkiPrefs.TRIGGER_PICKUP),
     SNEAK("sneak", AnkiPrefs.TRIGGER_SNEAK),
-    SEARCH("search", AnkiPrefs.TRIGGER_SEARCH);
+    SEARCH("search", AnkiPrefs.TRIGGER_SEARCH),
+    /** The Oni guesses who's behind her, see {@code com.cramdungeon.oni.KagomeKagome}. */
+    GUESS("guess", AnkiPrefs.TRIGGER_COMBAT);
 
     private final String textKey;
     public final String triggerKey;

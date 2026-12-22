@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.rings;
 
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
@@ -391,7 +392,7 @@ public class Ring extends KindofMisc {
 	//just used for ring descriptions
 	public int soloBonus(){
 		if (cursed){
-			return Math.min( 0, Ring.this.level()-2 );
+			return OniHooks.keepsCurses(Dungeon.hero) ? 0 : Math.min( 0, Ring.this.level()-2 );
 		} else {
 			return Ring.this.level()+1;
 		}
@@ -400,7 +401,7 @@ public class Ring extends KindofMisc {
 	//just used for ring descriptions
 	public int soloBuffedBonus(){
 		if (cursed){
-			return Math.min( 0, Ring.this.buffedLvl()-2 );
+			return OniHooks.keepsCurses(Dungeon.hero) ? 0 : Math.min( 0, Ring.this.buffedLvl()-2 );
 		} else {
 			return Ring.this.buffedLvl()+1;
 		}
