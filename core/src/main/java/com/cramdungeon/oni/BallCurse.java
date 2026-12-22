@@ -545,8 +545,17 @@ public enum BallCurse {
     }
 
     public Image icon() {
+        return icon(0);
+    }
+
+    /** The same picture without a background, for the button on the side of the screen and her info page. */
+    public Image plainIcon() {
+        return icon(16);
+    }
+
+    private Image icon(int y) {
         Image icon = new Image(ICONS);
-        icon.frame(16 * ordinal(), 0, 16, 16);
+        icon.frame(16 * ordinal(), y, 16, 16);
         return icon;
     }
 

@@ -714,7 +714,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     @Override
     public Visual primaryVisual() {
         CursedBall ball = ball();
-        return (ball == null ? BallCurse.FIRE : ball.current()).icon();
+        return (ball == null ? BallCurse.FIRE : ball.current()).plainIcon();
     }
 
     @Override
@@ -732,7 +732,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
 
     @Override
     public int indicatorColor() {
-        return 0x8C2A2A;
+        return 0x990034;
     }
 
     @Override

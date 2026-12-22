@@ -213,7 +213,7 @@ public class WndHeroInfo extends WndTabbed {
 					break;
 				case ONI:
 					icons = new Image[]{ new ItemSprite(ItemSpriteSheet.CURSED_BALL),
-							BallCurse.FIRE.icon(),
+							BallCurse.FIRE.plainIcon(),
 							new ItemSprite(ItemSpriteSheet.DAGGER),
 							new ItemSprite(ItemSpriteSheet.SCROLL_ISAZ)};
 					break;
