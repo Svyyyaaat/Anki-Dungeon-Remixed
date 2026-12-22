@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.items.armor;
 
 import com.cramdungeon.oni.OniArmor;
+import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -279,6 +280,7 @@ abstract public class ClassArmor extends Armor {
 									levelKnown = armor.levelKnown;
 									cursedKnown = true;
 								}
+								if (isEquipped(hero)) OniHooks.equipped(hero, ClassArmor.this);
 
 								GLog.p( Messages.get(ClassArmor.class, "transfer_complete") );
 								hero.sprite.operate(hero.pos);

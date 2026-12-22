@@ -39,6 +39,7 @@ public abstract class Distracted extends Buff {
 
     /** {@code mob} spends one of its turns on this. */
     void turn(Mob mob) {
+        mob.lookAround();
         move(mob);
         turns--;
         if (turns <= 0 && mob.isAlive()) detach();

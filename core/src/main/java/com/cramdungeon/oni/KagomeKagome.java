@@ -42,7 +42,7 @@ public class KagomeKagome extends ArmorAbility {
     protected void activate(ClassArmor armor, Hero hero, Integer target) {
         ArrayList<Mob> dancers = new ArrayList<>();
         for (Mob mob : Dungeon.level.mobs) {
-            if (BallCurse.canHit(mob) && Dungeon.level.distance(hero.pos, mob.pos) <= RANGE
+            if (BallCurse.canFind(mob) && Dungeon.level.distance(hero.pos, mob.pos) <= RANGE
                     && Dungeon.level.heroFOV[mob.pos] && !Char.hasProp(mob, Char.Property.IMMOVABLE)) {
                 dancers.add(mob);
             }

@@ -801,6 +801,14 @@ public abstract class Mob extends Char {
 
 	//Cram Dungeon: how the Oni's tricks move a mob and use up its turn. It's awake and can still dodge
 
+	/** What a turn starts with, it needs to know what it sees to find its way. */
+	public void lookAround() {
+		if (fieldOfView == null || fieldOfView.length != Dungeon.level.length()){
+			fieldOfView = new boolean[Dungeon.level.length()];
+		}
+		Dungeon.level.updateFieldOfView( this, fieldOfView );
+	}
+
 	public void useTurn() {
 		enemySeen = true;
 		spend( TICK );

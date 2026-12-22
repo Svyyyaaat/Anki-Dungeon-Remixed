@@ -874,11 +874,13 @@ public class ItemSpriteSheet {
 	public static final int CURSED_BALL_AWAY    = CUST+1;
 	public static final int ARMOR_ONI           = CUST+2;
 	public static final int STRAW_DOLL          = CUST+3;
+	public static final int BURST_BALL          = CUST+4;
 	static {
 		assignItemRect(CURSED_BALL,         13, 13);
 		assignItemRect(CURSED_BALL_AWAY,    13, 13);
 		assignItemRect(ARMOR_ONI,           14, 13);
 		assignItemRect(STRAW_DOLL,          11, 13);
+		assignItemRect(BURST_BALL,          14, 10);
 	}
 
 	//for smaller 8x8 icons that often accompany an item sprite

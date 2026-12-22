@@ -605,6 +605,11 @@ public enum BallCurse {
                 && (isEnemy(ch) || ch instanceof Mimic && ch.alignment == Char.Alignment.NEUTRAL);
     }
 
+    /** The same for what finds its own way to someone: that doesn't give away a mimic. */
+    static boolean canFind(Char ch) {
+        return canHit(ch) && isEnemy(ch);
+    }
+
     /** Tiles next to {@code pos} where someone could stand. */
     static ArrayList<Integer> freeCells(int pos, boolean large) {
         ArrayList<Integer> cells = new ArrayList<>();

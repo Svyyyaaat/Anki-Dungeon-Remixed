@@ -98,7 +98,8 @@ public class VaultMirror extends NPC {
 					break;
 				case ONI:
 					//there is only one ball, so she finds something nasty to wear
-					reward = Generator.randomWeapon(4, true).upgrade(3);
+					reward = Generator.randomWeapon(4, true);
+					reward.level(3);
 					((Weapon) reward).enchant(Weapon.Enchantment.randomCurse());
 					((Weapon) reward).cursed = true;
 					reward.identify(false);

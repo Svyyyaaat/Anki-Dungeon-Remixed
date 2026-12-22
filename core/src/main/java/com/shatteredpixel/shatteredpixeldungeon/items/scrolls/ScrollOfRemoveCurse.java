@@ -34,6 +34,7 @@ import com.shatteredpixel.shatteredpixeldungeon.effects.particles.ShadowParticle
 import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -92,7 +93,8 @@ public class ScrollOfRemoveCurse extends InventoryScroll {
 		} else if (item instanceof Armor){
 			return ((Armor)item).hasCurseGlyph();
 		} else {
-			return false;
+			//Cram Dungeon: the Keeper wears it, so it works for her although it's cursed
+			return item instanceof Artifact && ((Artifact)item).keptCurse;
 		}
 	}
 
@@ -124,6 +126,10 @@ public class ScrollOfRemoveCurse extends InventoryScroll {
 					procced = true;
 					item.cursed = false;
 				}
+			}
+			if (item instanceof Artifact && ((Artifact) item).keptCurse){
+				((Artifact) item).keptCurse = false;
+				procced = true;
 			}
 			if (item instanceof Weapon){
 				Weapon w = (Weapon) item;

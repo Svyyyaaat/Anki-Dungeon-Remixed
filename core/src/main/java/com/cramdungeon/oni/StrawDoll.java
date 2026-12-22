@@ -189,7 +189,7 @@ public class StrawDoll extends ArmorAbility {
             turned = true;
             Char next = null;
             for (Mob mob : Dungeon.level.mobs) {
-                if (BallCurse.canHit(mob) && (Dungeon.level.heroFOV[mob.pos] || Dungeon.level.distance(pos, mob.pos) <= 4)
+                if (BallCurse.canFind(mob) && (Dungeon.level.heroFOV[mob.pos] || Dungeon.level.distance(pos, mob.pos) <= 4)
                         && (next == null || mob.HP > next.HP)) {
                     next = mob;
                 }

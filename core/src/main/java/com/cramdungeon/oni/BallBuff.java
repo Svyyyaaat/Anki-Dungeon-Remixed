@@ -284,8 +284,6 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         });
     }
 
-    // --- Spreader
-
     // --- what the armor abilities do with the ball
 
     /** She takes the ball back, wherever it is. */
@@ -354,6 +352,8 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         refresh();
     }
 
+    // --- Spreader
+
     static float jumpChance(Hero hero) {
         if (hero.subClass != HeroSubClass.SPREADER) return 0;
         return new float[]{0.5f, 0.6f, 0.75f, 0.9f}[hero.pointsInTalent(Talent.HOT_POTATO)];
@@ -387,7 +387,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         Char nearest = null;
         for (Mob mob : Dungeon.level.mobs) {
             int distance = Dungeon.level.distance(from, mob.pos);
-            if (distance <= range && !without.contains(mob) && BallCurse.canHit(mob)
+            if (distance <= range && !without.contains(mob) && BallCurse.canFind(mob)
                     && (nearest == null || distance < Dungeon.level.distance(from, nearest.pos))
                     && reaches(from, mob.pos)) {
                 nearest = mob;

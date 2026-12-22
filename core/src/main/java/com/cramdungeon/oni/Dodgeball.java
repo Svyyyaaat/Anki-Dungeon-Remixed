@@ -44,7 +44,7 @@ public class Dodgeball extends ArmorAbility {
         final Char first = Actor.findChar(target);
         final BallBuff ball = BallBuff.of(hero);
         if (ball == null || !BallCurse.canHit(first) || !Dungeon.level.heroFOV[target]
-                || new Ballistica(hero.pos, target, Ballistica.PROJECTILE).collisionPos != target) {
+                || new Ballistica(hero.pos, target, Ballistica.PROJECTILE).collisionPos != first.pos) {
             GLog.w(Messages.get(this, "no_target"));
             return;
         }
@@ -134,7 +134,7 @@ public class Dodgeball extends ArmorAbility {
             long bestScore = Long.MAX_VALUE;
             for (Mob mob : Dungeon.level.mobs) {
                 int distance = Dungeon.level.distance(at, mob.pos);
-                if (!BallCurse.canHit(mob) || distance > RANGE || !BallBuff.reaches(at, mob.pos)) continue;
+                if (!BallCurse.canFind(mob) || distance > RANGE || !BallBuff.reaches(at, mob.pos)) continue;
                 long score = 1000L * hits(mob) + (mob == last ? 100 : 0) + distance;
                 if (score < bestScore) best.clear();
                 if (score <= bestScore) {
