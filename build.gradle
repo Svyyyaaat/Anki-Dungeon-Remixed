@@ -4,7 +4,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:9.3.3'
+        classpath 'com.android.tools.build:gradle:9.4.1'
     }
 }
 
@@ -13,10 +13,12 @@ allprojects {
     ext {
         appName = 'Cram Dungeon'
         appPackageName = 'com.cramdungeon.game'
+        //crash screens send players here, so our crashes never go to Shattered's developer
+        appIssuesUrl = 'https://github.com/Svyyyaaat/Anki-Dungeon-Remixed/issues'
 
         //Full releases gets +2 on version code, needed for an F-Droid quirk
-        appVersionCode = 932
-        appVersionName = '4.0.3'
+        appVersionCode = 937
+        appVersionName = '4.0.4'
 
         appJavaCompatibility = JavaVersion.VERSION_11
 

@@ -76,9 +76,7 @@
 				<data android:mimeType="application/x-colpkg" />
 			</intent-filter>
 		</activity>
-		<activity
-			android:name=".AndroidMissingNativesHandler">
-		</activity>
+		<activity android:name=".AndroidCrashHandler" />
 	</application>
 
 </manifest>
