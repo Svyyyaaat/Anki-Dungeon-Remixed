@@ -127,11 +127,33 @@ A secret look for any hero: on the hero select screen, tap the selected class's
 splash art 9 times (instead of the start button) and the run starts with that
 class's abilities but the Kitsune's sprite and one fox tail.
 
-## Oni (secret)
+## Oni
 
-Another secret look for any hero: on the hero select screen, hold the selected
-class's splash art for 6 seconds and the run starts with that class's abilities
-but the Oni's sprite. Her own splash art fades in while you hold.
+A class of her own, next to the original six. Cursed things don't scare her: she
+can always take them off again. And she has a ball that curses whoever it hits.
+
+- Throwing the ball takes no turn, but asks a card like any other attack. It lands
+  next to whoever it hit. Stepping on it gets it back, otherwise it returns by
+  itself after 20 turns.
+- There are 19 curses, one for each that weapons and armor can have. They burn,
+  scream, swap places, turn enemies into friends for a while... Some do something
+  else after a wrong answer. The same curse does nothing to the same enemy for 20
+  turns, so she has to mix them.
+- The ball holds 3 curses. It starts with Fire and a random one, and learns the
+  curses of the weapons and armor she puts on.
+- After the Tengu's mask she is a *Keeper* (cursed things don't hurt her at all and
+  work against her enemies instead) or a *Spreader* (two curses per throw, and they
+  jump over to others nearby).
+- With the King's crown she gets *Dodgeball* (the ball bounces from enemy to enemy),
+  *Kagome Kagome* (everyone close dances around her, then she guesses who's behind
+  her) or the *Straw doll* (everyone attacks a doll, and the enemy it looks like
+  feels it).
+
+Her texts are English only so far.
+
+She is also a secret look for the other heroes: on the hero select screen, hold the
+selected class's splash art for 6 seconds and the run starts with that class's
+abilities but the Oni's sprite. Her own splash art fades in while you hold.
 
 ## Limitations
 
@@ -159,6 +181,9 @@ test key in `android/ci-debug.keystore`, which is not meant for Play Store relea
 Code map:
 - `core/src/main/java/com/cramdungeon/`: check queue, combat momentum, stealth,
   pickup and search rules, settings tab and deck picker.
+- `core/src/main/java/com/cramdungeon/oni/`: the Oni. The game's own code calls into
+  it through `OniHooks`; her pictures are in `core/src/main/assets/custom/`, her texts
+  in `core/src/main/assets/messages/custom/`.
 - `core/src/main/java/.../items/potions/AnkiPotions.java`,
   `.../items/scrolls/AnkiScrolls.java`: the potion and scroll rules.
 - `core/src/main/java/com/cramdungeon/CardMedia.java`: reads media out of
