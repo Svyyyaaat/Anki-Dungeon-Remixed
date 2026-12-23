@@ -115,10 +115,10 @@ public class WindScript extends Script {
 		"  float wind = 0.5 * sin(20.0 * uMove.w - aWind.x) + 0.26 * sin(37.0 * uMove.w - 1.7 * aWind.x)\n" +
 		"    + 0.35 * sin(6.0 * uMove.w - 0.4 * aWind.x) + 0.2;\n" +
 		"  if (aWind.z > 0.5) wind = sin(aWind.z * uMove.w + aWind.x);\n" +
-		"  float x = aPlace.x - uMove.x * aPlace.z + uMove.z * aPlace.w * wind;\n" +
 		"  float up = sin(abs(aWind.z) * uMove.w + 2.3 * aWind.x);\n" +
-		//down now and then
-		"  if (aWind.z < -0.5) up = -clamp(30.0 * up - 28.0, 0.0, 1.0);\n" +
+		//down and to the left now and then
+		"  if (aWind.z < -0.5) wind = up = -clamp(18.0 * up - 16.0, 0.0, 1.0);\n" +
+		"  float x = aPlace.x - uMove.x * aPlace.z + uMove.z * aPlace.w * wind;\n" +
 		"  float y = aPlace.y + uMove.y * aPlace.z - uMove.z * aWind.y * up;\n" +
 		"  gl_Position = uCamera * vec4(uPlace.xy + uPlace.z * vec2(x, y), 0.0, 1.0);\n" +
 		"  vUV = aSquare.xy * uTexel;\n" +
