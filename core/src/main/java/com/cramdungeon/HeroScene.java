@@ -1,0 +1,857 @@
+package com.cramdungeon;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.watabou.gltextures.SmartTexture;
+import com.watabou.gltextures.TextureCache;
+import com.watabou.glwrap.Blending;
+import com.watabou.glwrap.Quad;
+import com.watabou.glwrap.Texture;
+import com.watabou.glwrap.Vertexbuffer;
+import com.watabou.noosa.Camera;
+import com.watabou.noosa.Game;
+import com.watabou.noosa.Gizmo;
+import com.watabou.noosa.Group;
+import com.watabou.noosa.Image;
+import com.watabou.noosa.NoosaScript;
+import com.watabou.noosa.Visual;
+import com.watabou.utils.GameMath;
+import com.watabou.utils.Random;
+
+import java.nio.Buffer;
+import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
+import java.util.Arrays;
+import java.util.Locale;
+
+/**
+ * The splash art of the hero select screen: a small 3D scene that moves, one for each class.
+ * It has to run on any phone, so nearly everything is in one picture that was rendered in
+ * advance, and drawing it costs about as much as a plain one:
+ * <ul>
+ * <li>the picture is drawn as a grid, whose points move a little depending on how far away
+ * they are, which looks like a swaying camera;</li>
+ * <li>the light that changes is a tiny second picture, added only where it is seen, and
+ * so are beams of light, which stay straight;</li>
+ * <li>everything in the air (snow, embers, leaves, dust) is drawn at once.</li>
+ * </ul>
+ * The hero is drawn on top, in whole screen pixels, so they stay sharp. If a phone still
+ * can't keep up, the camera and the light stop moving.
+ *
+ * It covers the plain splash art, a still of the same scene, which is there until this is
+ * loaded, and for good if it can't be loaded.
+ */
+public class HeroScene extends Group {
+
+	//where things are in the pictures, from the 3D camera. 0,0 is the top left, 1 the height
+	private static final float FEET_X = 0.5f * 16/9f;
+	private static final float BALL_X = 0.98359f, BALL_Y = 0.76549f;
+	private static final float PIXEL  = 0.0076453f; //one of the hero's pixels
+	private static final float FOCUS  = 8.961f;     //how far away the hero is
+	private static final float VIEW   = 0.9123f;    //height of the picture, one unit away
+	private static final float PITCH_SIN = 0.1342f, PITCH_COS = 0.9910f, CAMERA_Z = 3.4f;
+
+	//the part of the picture's width that the upright pictures show
+	private static final float TALL_PART = 1312/3640f;
+
+	//the picture has this much of the changing light in it, the rest is added
+	private static final float MIN_LIGHT = 0.74f;
+
+	//the pictures are made smaller for small screens, as one that is bigger than the screen
+	//is slower but not sharper
+	private static final int TALL_HEIGHT = 2048, WIDE_HEIGHT = 1152;
+	private static final float[] SIZES = {0.5f, 0.75f, 1};
+
+	//the Oni's ball
+	private static final int BALL_LEFT = 132, BALL_SIZE = 11;
+
+	//if most frames take longer than at this many per second, the camera and the light stop moving
+	private static final float SLOW = 25;
+
+	//how far the camera goes to each side, and up and down
+	private static final float SWAY_X = 0.26f, SWAY_Y = 0.05f;
+
+	private static boolean slow; //this phone can't keep up
+
+	/** Things in the air. */
+	private enum Air {
+		SNOW(0.6f), EMBER(0.5f), DUST(0.4f), LEAF(1.8f), PETAL(1.4f);
+
+		private final float size; //in the hero's pixels
+
+		Air(float size) {
+			this.size = size;
+		}
+	}
+
+	private enum Place {
+		//the hero's picture: size and where their feet are, how many views. Then if the light
+		//is a fire, and if there are pictures of the changing light and of beams
+		WARRIOR	(HeroClass.WARRIOR,		36, 23, 18, 17, 2, false, true,  false, Air.SNOW,  Air.SNOW),
+		MAGE	(HeroClass.MAGE,		22, 30, 7, 21, 2, true,  true,  false, Air.EMBER, Air.EMBER),
+		ROGUE	(HeroClass.ROGUE,		14, 31, 7, 16, 2, true,  true,  true,  Air.DUST,  Air.DUST),
+		HUNTRESS(HeroClass.HUNTRESS,	27, 25, 13, 17, 2, false, false, true,  Air.LEAF,  Air.DUST),
+		DUELIST	(HeroClass.DUELIST,		32, 22, 14, 16, 2, false, false, true,  Air.PETAL, Air.DUST),
+		CLERIC	(HeroClass.CLERIC,		15, 25, 7, 17, 2, false, false, true,  Air.DUST,  Air.DUST),
+		ONI		(HeroClass.ONI,			44, 30, 28, 24, 3, true,  true,  false, Air.SNOW,  Air.SNOW);
+
+		private final HeroClass cls;
+		private final int width, height, feetX, feetY, views;
+		private final boolean fire, glow, beams;
+		private final Air first, last; //the first three rows of their picture, and the last one
+
+		Place(HeroClass cls, int width, int height, int feetX, int feetY, int views,
+				boolean fire, boolean glow, boolean beams, Air first, Air last) {
+			this.cls = cls;
+			this.width = width;
+			this.height = height;
+			this.feetX = feetX;
+			this.feetY = feetY;
+			this.views = views;
+			this.fire = fire;
+			this.glow = glow;
+			this.beams = beams;
+			this.first = first;
+			this.last = last;
+		}
+
+		static Place of(HeroClass cls) {
+			for (Place p : values()) if (p.cls == cls) return p;
+			return null;
+		}
+
+		String dir() {
+			return "splashes/" + name().toLowerCase(Locale.ENGLISH) + "/";
+		}
+
+		float feet() {
+			return this == ONI ? 0.76003f : 0.75420f;
+		}
+
+		//those in the cold can see their breath: where their mouth is, from their feet. 0 if not
+		int mouthX() {
+			return this == ONI ? 2 : this == WARRIOR ? 5 : 0;
+		}
+
+		int mouthY() {
+			return this == ONI ? 8 : 9;
+		}
+
+		//how warm the light is on a snowflake: up to 1.3 next to the door or the sunset
+		float warmth(float x, float y) {
+			float dx = this == ONI ? (x - FEET_X) / 0.22f : (x - FEET_X - 0.20f) / 0.26f;
+			float dy = this == ONI ? (y - 0.48f) / 0.12f  : (y - 0.31f) / 0.20f;
+			return 1.3f - (float) Math.sqrt(dx * dx + dy * dy);
+		}
+	}
+
+	private final Image plain;
+
+	private HeroClass shown;
+	private Place place;     //of the shown class
+	private Loader loader;   //the last one, they work one after the other
+	private boolean failed, tall;
+
+	private float px, py, ph; //the picture's place and height on the screen
+	private float alpha;
+	private float time;
+
+	private float slowFrames; //the part of the last frames that were too slow
+	private float moving = slow ? 0 : 1;
+
+	private float light = 1, lightGoal = 1, lightDelay;
+	private int view, nextView; //0 is to the right, the last one to the left
+	private float viewDelay;
+	private float hop, hopDelay;
+	private float breath, breathDelay;
+
+	private Pixmap[] maps; //what the place is drawn with
+	private Grid picture;
+	private Beams beams;
+	private Flakes farFlakes, nearFlakes;
+	private Image hero, heroLit, ball, ballLit;
+
+	public HeroScene(Image plain) {
+		this.plain = plain;
+	}
+
+	/** True once it can be drawn. */
+	public boolean ready() {
+		return picture != null;
+	}
+
+	/** True if nothing of the plain splash art can be seen, so that it needn't be drawn. */
+	public boolean covers() {
+		return alpha >= 1 && ready();
+	}
+
+	/** Loads the pictures in the background, as they are too big to do it between two frames. */
+	private static class Loader extends Thread {
+
+		private final Place place;
+		private final String[] files;
+		private final float size;
+
+		private Pixmap[] maps;
+		private boolean unwanted, failed;
+
+		Loader(Place place, boolean tall, float size) {
+			super("hero scene");
+			this.place = place;
+			this.size = size;
+			String name = place.dir() + (tall ? "tall" : "wide");
+			files = new String[]{name + ".jpg", name + "_depth.png",
+					place.dir() + "hero.png", place.dir() + "air.png",
+					place.glow ? name + "_glow.png" : null, place.beams ? name + "_beam.png" : null};
+			setDaemon(true);
+			setPriority(MIN_PRIORITY);
+		}
+
+		@Override
+		public void run() {
+			Pixmap[] result = new Pixmap[files.length];
+			try {
+				for (int i = 0; i < result.length; i++) {
+					synchronized (this) {
+						if (unwanted) break;
+					}
+					if (files[i] != null) result[i] = new Pixmap(Gdx.files.internal(files[i]));
+					if (i == 0 && size < 1) result[0] = shrink(result[0], size);
+				}
+				synchronized (this) {
+					if (!unwanted) {
+						maps = result;
+						return;
+					}
+				}
+			} catch (Throwable e) {
+				//out of memory or a broken file: the plain picture stays
+				synchronized (this) {
+					failed = true;
+				}
+				Game.reportException(e);
+			}
+			dispose(result);
+		}
+
+		/** What was loaded, only once, or null if that isn't done. */
+		synchronized Pixmap[] take() {
+			Pixmap[] result = maps;
+			maps = null;
+			return result;
+		}
+
+		synchronized boolean failed() {
+			return failed;
+		}
+
+		synchronized void cancel() {
+			unwanted = true;
+			if (maps != null) dispose(maps);
+			maps = null;
+		}
+	}
+
+	private static void dispose(Pixmap[] maps) {
+		for (Pixmap m : maps) if (m != null) m.dispose();
+	}
+
+	/** Makes a picture smaller: each new point is the average of those it covers. */
+	static Pixmap shrink(Pixmap map, float size) {
+		int w = map.getWidth(), h = map.getHeight(), w2 = Math.round(w * size), h2 = Math.round(h * size);
+		if (map.getFormat() != Pixmap.Format.RGB888) return map;
+
+		//the points of a row that are covered by each new one, and how much of them
+		int[] from = new int[w2], to = new int[w2];
+		float[] fromPart = new float[w2], toPart = new float[w2];
+		for (int x = 0; x < w2; x++) {
+			float a = x * w / (float) w2, b = (x + 1) * w / (float) w2;
+			from[x] = (int) a;
+			to[x] = Math.min(w - 1, (int) Math.ceil(b) - 1);
+			fromPart[x] = Math.min(b, from[x] + 1) - a;
+			toPart[x] = b - to[x];
+		}
+
+		byte[] row = new byte[3 * w], row2 = new byte[3 * w2];
+		float[] sum = new float[3 * w2];
+		Pixmap result = new Pixmap(w2, h2, Pixmap.Format.RGB888);
+		ByteBuffer in = map.getPixels(), out = result.getPixels();
+		float scale = w2 / (float) w * h2 / h;
+		for (int y2 = 0; y2 < h2; y2++) {
+			float top = y2 * h / (float) h2, bottom = (y2 + 1) * h / (float) h2;
+			Arrays.fill(sum, 0);
+			for (int y = (int) top; y < Math.min(h, bottom); y++) {
+				float part = (Math.min(bottom, y + 1) - Math.max(top, y)) * scale;
+				((Buffer) in).position(3 * w * y);
+				in.get(row);
+				for (int x = 0; x < w2; x++) {
+					for (int c = 0; c < 3; c++) {
+						float v = (row[3 * from[x] + c] & 0xFF) * fromPart[x];
+						for (int i = from[x] + 1; i < to[x]; i++) v += row[3 * i + c] & 0xFF;
+						if (to[x] > from[x]) v += (row[3 * to[x] + c] & 0xFF) * toPart[x];
+						sum[3 * x + c] += v * part;
+					}
+				}
+			}
+			for (int i = 0; i < sum.length; i++) row2[i] = (byte) Math.min(255, (int) (sum[i] + 0.5f));
+			((Buffer) out).position(3 * w2 * y2);
+			out.put(row2);
+		}
+		((Buffer) in).position(0);
+		((Buffer) out).position(0);
+		map.dispose();
+		return result;
+	}
+
+	private static SmartTexture texture(Pixmap map, int filter) {
+		SmartTexture tx = TextureCache.get(map);
+		tx.filter(filter, filter);
+		tx.wrap(Texture.CLAMP, Texture.CLAMP);
+		return tx;
+	}
+
+	private void load() {
+		tall = Camera.main.width / (float) Camera.main.height < TALL_PART * 16/9f * 0.97f;
+		int size = 0;
+		while (size < 2 && plain.height() * Camera.main.zoom > 1.1f * SIZES[size] * (tall ? TALL_HEIGHT : WIDE_HEIGHT)) size++;
+		loader = new Loader(place, tall, SIZES[size]);
+		loader.start();
+	}
+
+	private void build() {
+		try {
+			SmartTexture people = texture(maps[2], Texture.NEAREST);
+			SmartTexture flakes = texture(maps[3], Texture.LINEAR);
+
+			Grid grid = new Grid(maps[0], maps[4], maps[1]);
+			add(grid);
+			if (place.beams) add(beams = new Beams(maps[5]));
+			add(farFlakes = new Flakes(flakes, 34, FOCUS, 15.5f, 0));
+
+			add(hero = new Image(people, 0, 0, place.width, place.height));
+			add(heroLit = new Image(people, 0, place.height, place.width, place.height));
+			if (place == Place.ONI) {
+				add(ball = new Image(people, BALL_LEFT, 0, BALL_SIZE, BALL_SIZE));
+				add(ballLit = new Image(people, BALL_LEFT, BALL_SIZE, BALL_SIZE, BALL_SIZE));
+			}
+
+			add(nearFlakes = new Flakes(flakes, 18, 4, FOCUS, 3));
+			picture = grid;
+
+			light = lightGoal = 1;
+			lightDelay = 0;
+			view = 0;
+			viewDelay = 5;
+			hop = -1;
+			hopDelay = 9;
+			breath = 9;
+			breathDelay = 3;
+		} catch (Throwable e) {
+			failed = true;
+			Game.reportException(e);
+			unload();
+		}
+	}
+
+	//the pictures are big, so only those of one place are in memory, and none during the game
+	private void unload() {
+		alpha = 0;
+		picture = null;
+		beams = null;
+		ball = ballLit = null;
+		for (Gizmo g : members.toArray(new Gizmo[0])) {
+			if (g == null) continue;
+			remove(g);
+			g.destroy();
+		}
+		if (loader != null) loader.cancel();
+		if (maps != null) {
+			for (Pixmap m : maps) {
+				if (m == null) continue;
+				if (TextureCache.contains(m)) TextureCache.remove(m);
+				else m.dispose();
+			}
+			maps = null;
+		}
+	}
+
+	@Override
+	public synchronized void update() {
+		if (GamesInProgress.selectedClass != shown) {
+			unload();
+			shown = GamesInProgress.selectedClass;
+			place = Place.of(shown);
+			failed = false;
+		}
+		if (place == null || failed) return;
+
+		if (picture == null) {
+			if (loader != null && loader.place == place && !loader.unwanted) {
+				failed = loader.failed();
+				maps = loader.take();
+				if (maps != null) build();
+			} else if (loader == null || !loader.isAlive()) {
+				load();
+			}
+			if (picture == null) return;
+		}
+
+		float t = Math.min(Game.elapsed, 0.1f);
+		time += t;
+		alpha = Math.min(1, alpha + 3 * t);
+
+		if (alpha >= 1 && !slow) {
+			//frames are counted, not their time: fast phones have a few long ones too,
+			//for example after switching between apps
+			slowFrames += ((Game.elapsed > 1 / SLOW ? 1 : 0) - slowFrames) * 0.03f;
+			slow = slowFrames > 0.7f;
+		}
+		if (slow) moving = Math.max(0, moving - 0.5f * t);
+
+		//a fire mostly glows, and sometimes sinks for a moment. The sun has slow clouds
+		lightDelay -= t;
+		if (lightDelay <= 0) {
+			lightDelay = place.fire ? Random.Float(0.25f, 0.8f) : Random.Float(2.5f, 5);
+			lightGoal = !place.fire ? Random.Float(0.78f, 1) : Random.Float() < 0.08f ? MIN_LIGHT : Random.Float(0.86f, 1);
+		}
+		light += (lightGoal - light) * Math.min(1, t * (place.fire ? 5 : 0.7f));
+
+		//they stand still and look to the right, and only now and then to the other side
+		viewDelay -= t;
+		if (viewDelay <= 0) {
+			int left = place.views - 1;
+			boolean turning = view > 0 && view < left;
+			if (!turning) nextView = view == 0 ? left : 0;
+			if (turning || left == 1) {
+				view = nextView;
+				viewDelay = view == 0 ? Random.Float(4.5f, 5.5f) : Random.Float(2.5f, 3.5f);
+			} else {
+				view = 1;
+				viewDelay = 0.22f;
+			}
+			hero.frame(view * place.width, 0, place.width, place.height);
+			heroLit.frame(view * place.width, place.height, place.width, place.height);
+		}
+
+		if (hop >= 0) {
+			hop += t / 0.8f;
+			if (hop >= 1) {
+				hop = -1;
+				hopDelay = Random.Float(12, 22);
+			}
+		} else if ((hopDelay -= t) <= 0) {
+			hop = 0;
+		}
+
+		breathDelay -= t;
+		breath += t;
+		if (breathDelay <= 0) {
+			breathDelay = 6.5f;
+			breath = 0;
+		}
+
+		farFlakes.move(t);
+		nearFlakes.move(t);
+	}
+
+	@Override
+	public synchronized void draw() {
+		if (alpha <= 0 || !ready()) return;
+
+		//only now, as the plain picture moves in landscape
+		px = plain.x;
+		py = plain.y;
+		ph = plain.height();
+
+		//a slow sway of the camera
+		float swayX = moving * SWAY_X * (float) Math.sin(time * 0.35f);
+		float swayY = moving * SWAY_Y * (float) Math.sin(time * 0.26f + 1);
+
+		//whole screen pixels, so that the hero's squares are all the same size
+		float zoom = Camera.main.zoom;
+		float p = Math.max(1, Math.round(PIXEL * ph * zoom)) / zoom;
+
+		picture.place(swayX, swayY);
+		if (beams != null) beams.place();
+
+		put(hero, heroLit, p, px + FEET_X * ph - place.feetX * p, py + place.feet() * ph - place.feetY * p);
+		if (ball != null) {
+			float up = hop < 0 ? 0 : hop < 0.7f ? 4 * arc(hop / 0.7f) : arc((hop - 0.7f) / 0.3f);
+			put(ball, ballLit, p, px + BALL_X * ph - 5.5f * p, py + BALL_Y * ph - (9 + Math.round(up)) * p);
+		}
+
+		farFlakes.place(swayX);
+		nearFlakes.place(swayX);
+		boolean turning = view > 0 && view < place.views - 1;
+		for (int i = 0; i < 3; i++) {
+			//breath, in whole pixels from the mouth to where they look
+			float age = breath - 0.3f * i;
+			int strength = place.mouthX() == 0 || age <= 0 || age >= 2.4f || turning ? -1 : (int) (3 * (1 - age / 2.4f));
+			int side = view == 0 ? 1 : -1;
+			nearFlakes.square(i, hero.x + (place.feetX + side * (place.mouthX() + Math.round(age * 2.2f + i))) * p,
+					hero.y + (place.feetY - place.mouthY() - Math.round(age * 1.2f + i * 0.5f)) * p, p, strength);
+		}
+		super.draw();
+	}
+
+	private static float arc(float x) {
+		return 4 * x * (1 - x);
+	}
+
+	private void put(Image dim, Image lit, float scale, float x, float y) {
+		dim.scale.set(scale);
+		lit.scale.set(scale);
+		dim.x = lit.x = align(x);
+		dim.y = lit.y = align(y);
+		dim.am = alpha;
+		//drawn over the dim one: how much of the light they get
+		lit.am = alpha * (MIN_LIGHT + moving * (light - MIN_LIGHT));
+		dim.rm = dim.gm = dim.bm = lit.rm = lit.gm = lit.bm = plain.rm;
+	}
+
+	private static float align(float v) {
+		return Math.round(v * Camera.main.zoom) / Camera.main.zoom;
+	}
+
+	@Override
+	public synchronized void destroy() {
+		unload();
+		super.destroy();
+	}
+
+	//if there is any light in one cell of a grid
+	private static boolean isLit(Pixmap map, int column, int row, int columns, int rows) {
+		int right = Math.min(map.getWidth() - 1, (column + 1) * map.getWidth() / columns + 1);
+		int bottom = Math.min(map.getHeight() - 1, (row + 1) * map.getHeight() / rows + 1);
+		for (int y = Math.max(0, row * map.getHeight() / rows - 1); y <= bottom; y++) {
+			for (int x = Math.max(0, column * map.getWidth() / columns - 1); x <= right; x++) {
+				int c = map.getPixel(x, y);
+				if ((c >>> 8) != 0) return true;
+			}
+		}
+		return false;
+	}
+
+	/** Many quads of one texture that are drawn at once. */
+	private abstract static class Quads extends Visual {
+
+		protected final float[] v;
+		private final FloatBuffer data;
+		private Vertexbuffer buffer;
+
+		Quads(int count) {
+			super(0, 0, 0, 0);
+			v = new float[16 * count];
+			data = Quad.createSet(count);
+		}
+
+		protected void changed() {
+			((Buffer) data).position(0);
+			data.put(v);
+			if (buffer == null) buffer = new Vertexbuffer(data);
+			else buffer.updateVertices(data);
+		}
+
+		protected void draw(SmartTexture tx, int count, float bright, float alpha) {
+			NoosaScript script = NoosaScript.get();
+			tx.bind();
+			script.camera(camera());
+			script.uModel.valueM4(matrix);
+			script.lighting(bright, bright, bright, alpha, 0, 0, 0, 0);
+			script.drawQuadSet(buffer, count, 0);
+		}
+
+		@Override
+		public void destroy() {
+			super.destroy();
+			if (buffer != null) buffer.delete();
+		}
+	}
+
+	/** Everything but the hero. */
+	private class Grid extends Quads {
+
+		private final SmartTexture picture, glow;
+		private final int columns, rows;
+		private final float[] near; //for each point of the grid, 0 is as far away as the hero is
+		private final int[] cells;  //those with changing light come first
+		private int lit;
+		private int used;           //just one big cell if nothing moves
+
+		Grid(Pixmap picture, Pixmap glow, Pixmap depth) {
+			super((depth.getWidth() - 1) * (depth.getHeight() - 1));
+			this.picture = texture(picture, Texture.LINEAR);
+			this.glow = glow == null ? null : texture(glow, Texture.LINEAR);
+			columns = depth.getWidth() - 1;
+			rows = depth.getHeight() - 1;
+
+			near = new float[(columns + 1) * (rows + 1)];
+			for (int i = 0; i < near.length; i++) {
+				int red = depth.getPixel(i % (columns + 1), i / (columns + 1)) >>> 24;
+				near[i] = (red / 255f - 0.5f) * 0.25f;
+			}
+
+			cells = new int[columns * rows];
+			int dark = cells.length;
+			for (int i = 0; i < cells.length; i++) {
+				if (glow != null && isLit(glow, i % columns, i / columns, columns, rows)) cells[lit++] = i;
+				else cells[--dark] = i;
+			}
+		}
+
+		void place(float swayX, float swayY) {
+			float part = tall ? TALL_PART : 1;
+			float w = ph * 16/9f * part, left = px + (ph * 16/9f - w) / 2;
+			//sideways in parts of the picture's width, up and down in parts of its height
+			float du = swayX / VIEW / (16/9f * part), dv = -swayY / VIEW;
+			int i = 0;
+			if (moving <= 0) {
+				if (used == 1 && v[0] == left && v[1] == py && v[4] == left + w && v[9] == py + ph) return;
+				used = 1;
+				for (int corner = 0; corner < 4; corner++) {
+					int c = corner == 1 || corner == 2 ? 1 : 0, r = corner >= 2 ? 1 : 0;
+					v[i++] = left + w * c;
+					v[i++] = py + ph * r;
+					v[i++] = c;
+					v[i++] = r;
+				}
+				changed();
+				return;
+			}
+			used = cells.length;
+			for (int cell : cells) {
+				int column = cell % columns, row = cell / columns;
+				for (int corner = 0; corner < 4; corner++) {
+					int c = column + (corner == 1 || corner == 2 ? 1 : 0);
+					int r = row + (corner >= 2 ? 1 : 0);
+					float n = near[r * (columns + 1) + c];
+					v[i++] = left + w * c / columns;
+					v[i++] = py + ph * r / rows;
+					v[i++] = GameMath.gate(0, c / (float) columns + du * n, 1);
+					v[i++] = GameMath.gate(0, r / (float) rows + dv * n, 1);
+				}
+			}
+			changed();
+		}
+
+		@Override
+		public void draw() {
+			super.draw();
+			//nothing shines through it, which is less work for the phone
+			if (alpha >= 1) Blending.disable();
+			draw(picture, used, plain.rm, alpha);
+			if (alpha >= 1) Blending.enable();
+
+			float more = moving * (light - MIN_LIGHT);
+			if (more > 0.004f && lit > 0) {
+				Blending.setLightMode();
+				draw(glow, lit, plain.rm, alpha * more);
+				Blending.setNormalMode();
+			}
+		}
+	}
+
+	/** Beams of light, which fall on the hero, so they don't move with what is behind them. */
+	private class Beams extends Quads {
+
+		private static final int COLUMNS = 20, ROWS = 20;
+
+		private final SmartTexture picture;
+		private final int[] cells = new int[COLUMNS * ROWS]; //those with light in them
+		private int lit;
+		private float left = Float.NaN, top; //where they were drawn the last time
+
+		Beams(Pixmap map) {
+			super(COLUMNS * ROWS);
+			picture = texture(map, Texture.LINEAR);
+			for (int i = 0; i < COLUMNS * ROWS; i++) {
+				if (isLit(map, i % COLUMNS, i / COLUMNS, COLUMNS, ROWS)) cells[lit++] = i;
+			}
+		}
+
+		void place() {
+			float w = ph * 16/9f * (tall ? TALL_PART : 1), left = px + (ph * 16/9f - w) / 2;
+			if (left == this.left && py == top) return;
+			this.left = left;
+			top = py;
+			for (int n = 0, i = 0; n < lit; n++) {
+				for (int corner = 0; corner < 4; corner++) {
+					float u = (cells[n] % COLUMNS + (corner == 1 || corner == 2 ? 1 : 0)) / (float) COLUMNS;
+					float r = (cells[n] / COLUMNS + (corner >= 2 ? 1 : 0)) / (float) ROWS;
+					v[i++] = left + w * u;
+					v[i++] = py + ph * r;
+					v[i++] = u;
+					v[i++] = r;
+				}
+			}
+			changed();
+		}
+
+		@Override
+		public void draw() {
+			super.draw();
+			//a torch doesn't change them, but clouds do
+			float strength = 0.87f + (place.fire ? 0 : moving * (2 * light - 1.87f));
+			Blending.setLightMode();
+			draw(picture, lit, plain.rm, alpha * strength);
+			Blending.setNormalMode();
+		}
+	}
+
+	/** Things in the air, bigger and blurry the further they are from the focus. */
+	private class Flakes extends Quads {
+
+		private final SmartTexture flakes;
+		private final int count, extra;
+		private final float nearest, farthest;
+
+		//for each flake: its place relative to the camera, and how it moves
+		private final float[] cx, cy, z, speed, wind, phase;
+		private final int[] row; //in the texture
+
+		Flakes(SmartTexture flakes, int count, float nearest, float farthest, int extra) {
+			super(count + extra);
+			this.flakes = flakes;
+			this.count = count;
+			this.extra = extra;
+			this.nearest = nearest;
+			this.farthest = farthest;
+			cx = new float[count];
+			cy = new float[count];
+			z = new float[count];
+			speed = new float[count];
+			wind = new float[count];
+			phase = new float[count];
+			row = new int[count];
+			for (int i = 0; i < count; i++) {
+				reset(i);
+				cy[i] = Random.Float(-0.5f, 0.55f) * VIEW * z[i];
+			}
+		}
+
+		private Air kind(int i) {
+			return row[i] == 3 ? place.last : place.first;
+		}
+
+		private void reset(int i) {
+			row[i] = Random.Int(2) == 0 ? 3 : Random.Int(3);
+			z[i] = nearest * (float) Math.pow(farthest / nearest, Random.Float());
+			float w = Math.min(16/9f, Camera.main.width / (float) Camera.main.height) * 1.15f;
+			cx[i] = Random.Float(-0.5f, 0.5f) * w * VIEW * z[i];
+			cy[i] = 0.54f * VIEW * z[i];
+			phase[i] = Random.Float(6.28f);
+			switch (kind(i)) {
+				case SNOW: default:
+					speed[i] = Random.Float(0.28f, 0.5f);
+					wind[i] = Random.Float(0.03f, 0.14f);
+					break;
+				case EMBER:
+					//up from the ground, most of them near the fire
+					speed[i] = -Random.Float(0.35f, 0.75f);
+					wind[i] = Random.Float(-0.06f, 0.06f);
+					if (Random.Int(3) > 0) cx[i] = Random.Float(-1.7f, 1.7f);
+					cy[i] = (Random.Float(0.1f, 2) - CAMERA_Z + z[i] * PITCH_SIN) / PITCH_COS;
+					break;
+				case DUST:
+					speed[i] = Random.Float(-0.03f, 0.06f);
+					wind[i] = Random.Float(-0.05f, 0.05f);
+					cy[i] = Random.Float(-0.5f, 0.5f) * VIEW * z[i];
+					break;
+				case LEAF:
+					speed[i] = Random.Float(0.35f, 0.6f);
+					wind[i] = Random.Float(-0.16f, -0.04f);
+					break;
+				case PETAL:
+					speed[i] = Random.Float(0.18f, 0.35f);
+					wind[i] = Random.Float(0.14f, 0.32f);
+					break;
+			}
+		}
+
+		//dust is only seen while it is in the light
+		private float shine(int i) {
+			return (float) Math.sin(time * 0.6f + phase[i]);
+		}
+
+		void move(float t) {
+			for (int i = 0; i < count; i++) {
+				Air kind = kind(i);
+				float wobble = kind == Air.LEAF ? 0.40f : kind == Air.EMBER ? 0.22f : kind == Air.DUST ? 0.04f : 0.10f;
+				cy[i] -= speed[i] * t;
+				cx[i] += (wind[i] + wobble * (float) Math.sin(time * (kind == Air.LEAF ? 1.3f : 0.7f) + phase[i])) * t;
+				//out of the picture or down to the ground
+				float edge = 0.55f * VIEW * z[i];
+				boolean gone = CAMERA_Z + cy[i] * PITCH_COS - z[i] * PITCH_SIN < 0.08f || cy[i] < -edge || cy[i] > edge;
+				if (gone && (kind != Air.DUST || shine(i) < 0)) reset(i);
+			}
+		}
+
+		void place(float swayX) {
+			for (int i = 0; i < count; i++) {
+				Air kind = kind(i);
+				float x = FEET_X + (cx[i] - swayX * (1 - z[i] / FOCUS)) / (VIEW * z[i]);
+				float y = 0.5f - cy[i] / (VIEW * z[i]);
+
+				float size = kind.size / 16f / (VIEW * z[i]);
+				float blur = 0.10f * Math.abs(1 / z[i] - 1 / FOCUS);
+				boolean sharp = blur < size * 0.7f;
+				int strength = sharp || blur < size * 1.5f ? 3 : blur < size * 2.5f ? 2 : 1;
+				if (!sharp) size += blur;
+
+				int r = row[i];
+				if (kind == Air.SNOW) {
+					r = (int) GameMath.gate(0, 4 * place.warmth(x, y), 3);
+				} else if (kind == Air.DUST) {
+					strength = Math.min(strength, (int) Math.floor(4 * shine(i)));
+				} else if (kind == Air.EMBER) {
+					//they go out on their way up
+					strength = Math.min(strength, (int) (5.5f * y + 0.6f * shine(i)));
+				}
+
+				//only over the picture, which doesn't fill a wide screen
+				if (x < size / 2 || x > 16/9f - size / 2 || strength < 0) size = 0;
+				quad(i, px + (x - size / 2) * ph, py + (y - size / 2) * ph, size * ph, sharp, Math.max(0, strength), r,
+						kind == Air.LEAF || kind == Air.PETAL ? (int) (time * 1.4f + phase[i] * 2) % 4 : 0);
+			}
+		}
+
+		/** One of the extra squares; a strength of -1 hides it. */
+		void square(int i, float x, float y, float size, int strength) {
+			quad(count + i, x, y, strength < 0 ? 0 : size, true, Math.max(0, strength), 0, 0);
+		}
+
+		//the texture has 4 strengths next to each other, first blurry, then sharp, in 4 rows.
+		//leaves are mirrored in turn, so that they tumble
+		private void quad(int i, float x, float y, float size, boolean sharp, int strength, int row, int turn) {
+			x = align(x);
+			y = align(y);
+			float edge = sharp ? 8 : 0.5f;
+			float u1 = (strength * 32 + (sharp ? 128 : 0) + edge) / 256f, u2 = u1 + (32 - 2 * edge) / 256f;
+			float v1 = (row * 32 + edge) / 128f, v2 = v1 + (32 - 2 * edge) / 128f;
+			if (turn == 1 || turn == 2) {
+				float u = u1;
+				u1 = u2;
+				u2 = u;
+			}
+			if (turn >= 2) {
+				float w = v1;
+				v1 = v2;
+				v2 = w;
+			}
+			i *= 16;
+			v[i]      = x;        v[i + 1]  = y;        v[i + 2]  = u1; v[i + 3]  = v1;
+			v[i + 4]  = x + size; v[i + 5]  = y;        v[i + 6]  = u2; v[i + 7]  = v1;
+			v[i + 8]  = x + size; v[i + 9]  = y + size; v[i + 10] = u2; v[i + 11] = v2;
+			v[i + 12] = x;        v[i + 13] = y + size; v[i + 14] = u1; v[i + 15] = v2;
+		}
+
+		@Override
+		public void draw() {
+			super.draw();
+			changed();
+			draw(flakes, count + extra, 1, alpha);
+		}
+	}
+}

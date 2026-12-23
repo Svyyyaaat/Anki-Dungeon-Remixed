@@ -245,12 +245,13 @@ public class Assets {
 	}
 
 	public static class Splashes {
-		public static final String WARRIOR  = "splashes/warrior.jpg";
-		public static final String MAGE     = "splashes/mage.jpg";
-		public static final String ROGUE    = "splashes/rogue.jpg";
-		public static final String HUNTRESS = "splashes/huntress.jpg";
-		public static final String DUELIST  = "splashes/duelist.jpg";
-		public static final String CLERIC   = "splashes/cleric.jpg";
+		//Cram Dungeon: stills of the moving ones (see HeroScene). The original ones are splashes/warrior.jpg etc.
+		public static final String WARRIOR  = "splashes/warrior/plain.jpg";
+		public static final String MAGE     = "splashes/mage/plain.jpg";
+		public static final String ROGUE    = "splashes/rogue/plain.jpg";
+		public static final String HUNTRESS = "splashes/huntress/plain.jpg";
+		public static final String DUELIST  = "splashes/duelist/plain.jpg";
+		public static final String CLERIC   = "splashes/cleric/plain.jpg";
 
 		public static final String SEWERS   = "splashes/sewers.jpg";
 		public static final String PRISON   = "splashes/prison.jpg";

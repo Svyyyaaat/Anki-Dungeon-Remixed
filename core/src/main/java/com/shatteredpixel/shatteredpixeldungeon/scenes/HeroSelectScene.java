@@ -21,8 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.cramdungeon.HeroScene;
 import com.cramdungeon.Kitsune;
-import com.cramdungeon.oni.OniScene;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -96,7 +96,7 @@ public class HeroSelectScene extends PixelScene {
 	private GameOptions optionsPane;
 	private IconButton btnExit;
 
-	private OniScene oniScene;
+	private HeroScene heroScene;
 
 	private RectF insets;
 
@@ -132,7 +132,7 @@ public class HeroSelectScene extends PixelScene {
 
 			@Override
 			public void draw() {
-				if (oniScene == null || !oniScene.covers()) super.draw();
+				if (heroScene == null || !heroScene.covers()) super.draw();
 			}
 		};
 		background.scale.set(Camera.main.height/background.height);
@@ -142,8 +142,8 @@ public class HeroSelectScene extends PixelScene {
 		PixelScene.align(background);
 		add(background);
 
-		//Cram Dungeon: the Oni's splash art moves, and is drawn right on top of the plain one
-		add(oniScene = new OniScene(background));
+		//Cram Dungeon: the splash art moves, and is drawn right on top of the plain one
+		add(heroScene = new HeroScene(background));
 
 		//Cram Dungeon: tapping the splash art 9 times starts the run with the Kitsune's look.
 		//Added before the buttons, so it only gets the taps that miss them.

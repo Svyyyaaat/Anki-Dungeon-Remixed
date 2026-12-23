@@ -13,9 +13,9 @@ public final class Oni {
 
     /**
      * Her splash art, the size of the class ones. It is only there until the moving one is
-     * loaded (see {@code com.cramdungeon.oni.OniScene}), or if that can't be loaded.
+     * loaded (see {@link HeroScene}), or if that can't be loaded.
      */
-    public static final String SPLASH = "splashes/oni.jpg";
+    public static final String SPLASH = "splashes/oni/plain.jpg";
 
     /**
      * Her hair and horns reach outside the 12x15 hero frame, so they are a layer behind her.
