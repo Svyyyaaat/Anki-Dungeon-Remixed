@@ -22,7 +22,6 @@
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
 import com.cramdungeon.Kitsune;
-import com.cramdungeon.Oni;
 import com.cramdungeon.oni.OniScene;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
@@ -97,6 +96,8 @@ public class HeroSelectScene extends PixelScene {
 	private GameOptions optionsPane;
 	private IconButton btnExit;
 
+	private OniScene oniScene;
+
 	private RectF insets;
 
 	private static boolean heroWasRandomized = true;
@@ -128,6 +129,11 @@ public class HeroSelectScene extends PixelScene {
 					}
 				}
 			}
+
+			@Override
+			public void draw() {
+				if (oniScene == null || !oniScene.covers()) super.draw();
+			}
 		};
 		background.scale.set(Camera.main.height/background.height);
 
@@ -137,68 +143,14 @@ public class HeroSelectScene extends PixelScene {
 		add(background);
 
 		//Cram Dungeon: the Oni's splash art moves, and is drawn right on top of the plain one
-		OniScene oniScene = new OniScene(){
-			@Override
-			public synchronized void draw() {
-				//the background moves in landscape
-				if (ready()) show(background, showing());
-				super.draw();
-			}
-		};
-		add(oniScene);
+		add(oniScene = new OniScene(background));
 
-		//Cram Dungeon: tapping the splash art 9 times starts the run with the Kitsune's look,
-		//holding it for 6 seconds starts it with the Oni's, while her splash art fades in over it.
+		//Cram Dungeon: tapping the splash art 9 times starts the run with the Kitsune's look.
 		//Added before the buttons, so it only gets the taps that miss them.
 		add(new PointerArea(0, 0, Camera.main.width, Camera.main.height){
 			private int taps;
 			private float lastTap;
 			private HeroClass tappedClass;
-			private float held = -1; //seconds, or -1 when not held
-			private HeroClass lastClass;
-
-			@Override
-			protected void onPointerDown(PointerEvent event) {
-				held = 0;
-			}
-
-			@Override
-			protected void onPointerUp(PointerEvent event) {
-				held = -1;
-			}
-
-			@Override
-			public void update() {
-				super.update();
-				HeroClass cl = GamesInProgress.selectedClass;
-				boolean holding = held >= 0 && cl != null && cl.isUnlocked();
-				if (holding) held += Game.elapsed;
-				if (held > 0.3f) oniScene.load(); //so that it is there in time
-
-				float showing = oniScene.showing();
-				if (cl == HeroClass.ONI) {
-					//from the plain picture to the moving one, once that is loaded
-					showing = oniScene.ready() ? showing + 3*Game.elapsed : Math.max(showing, 0.01f);
-				} else if (cl != lastClass) {
-					showing = 0;
-				} else if (holding) {
-					//if it is still fading out from an earlier hold, carry on from there
-					showing = Math.max(showing, Oni.splashAlpha(held));
-				} else {
-					showing -= 2*Game.elapsed;
-				}
-				lastClass = cl;
-				oniScene.show(background, showing);
-				if (!holding) return;
-
-				if (held >= Oni.HOLD) {
-					held = -1;
-					Oni.selected = true;
-					Sample.INSTANCE.play(Assets.Sounds.CHARMS);
-					if (SPDSettings.vibration()) Game.vibrate(50);
-					startRun();
-				}
-			}
 
 			@Override
 			protected void onClick(PointerEvent event) {

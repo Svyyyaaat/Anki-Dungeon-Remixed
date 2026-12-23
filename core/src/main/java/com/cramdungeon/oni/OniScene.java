@@ -2,93 +2,126 @@ package com.cramdungeon.oni;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Pixmap;
-import com.watabou.glscripts.Script;
+import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.watabou.gltextures.SmartTexture;
 import com.watabou.gltextures.TextureCache;
 import com.watabou.glwrap.Blending;
+import com.watabou.glwrap.Quad;
 import com.watabou.glwrap.Texture;
-import com.watabou.glwrap.Uniform;
 import com.watabou.glwrap.Vertexbuffer;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.NoosaScript;
+import com.watabou.noosa.Visual;
 import com.watabou.utils.GameMath;
 import com.watabou.utils.Random;
 
+import java.nio.Buffer;
+import java.nio.FloatBuffer;
+
 /**
- * The Oni's splash art: a small 3D scene that moves. The old house is a picture rendered
- * once with its lights on and once with only the moon, so that the lights can flicker, and
- * a third picture says how far away everything is, so that the camera can sway a little.
- * She, her ball, the moonbeams and the snow are drawn live on top of it.
+ * The Oni's splash art: a small 3D scene that moves. It has to run on any phone, so nearly
+ * everything is in one picture that was rendered in advance, and drawing it costs about as
+ * much as the other classes' splash art:
+ * <ul>
+ * <li>the picture is drawn as a grid, whose points move a little depending on how far away
+ * they are, which looks like a swaying camera;</li>
+ * <li>the light of the house is a tiny second picture, added only where it is seen;</li>
+ * <li>all of the snow is drawn at once.</li>
+ * </ul>
+ * She and her ball are drawn on top, in whole screen pixels, so they stay sharp. If a phone
+ * still can't keep up, the camera and the light stop moving.
  *
- * It covers the same place as the class's plain splash art, which stays visible underneath
- * until everything is loaded, and for good if a device can't show this.
+ * It covers the plain splash art, which is there until this is loaded, and for good if it
+ * can't be loaded.
  */
 public class OniScene extends Group {
 
 	private static final String DIR = "splashes/oni/";
 
 	//where things are in the picture, from the scene's 3D camera. 0,0 is its top left, 1 its height
-	private static final float FEET_X   = 0.5f * 16/9f, FEET_Y = 0.83196f;
-	private static final float BALL_X   = 0.98343f, BALL_Y = 0.83802f;
-	private static final float PIXEL    = 0.0076459f; //one of her pixels
-	private static final float FOCUS    = 10.483f; //how far away she is
-	private static final float BEAM_X   = 0.41889f, BEAM_W = 0.64f, BEAM_H = 0.86f; //the moonbeams' picture
-	private static final float VIEW     = 0.7798f;         //height of the picture, one unit away
+	private static final float FEET_X = 0.5f * 16/9f, FEET_Y = 0.83196f;
+	private static final float BALL_X = 0.98343f, BALL_Y = 0.83802f;
+	private static final float PIXEL  = 0.0076459f; //one of her pixels
+	private static final float FOCUS  = 10.483f;    //how far away she is
+	private static final float VIEW   = 0.7798f;    //height of the picture, one unit away
 	private static final float PITCH_SIN = 0.1547f, PITCH_COS = 0.9880f, CAMERA_Z = 4.4f;
 
 	//the part of the picture's width that the upright pictures show
 	private static final float TALL_PART = 1312/3640f;
 
-	private static final int HER_W = 44, HER_H = 30, HER_FEET_X = 28, HER_FEET_Y = 24;
-	private static final int BALL_SIZE = 11;
+	//the picture has this much of the house's light in it, the rest is added
+	private static final float MIN_LIGHT = 0.74f;
 
-	//same rhythm as her idle animation in the dungeon
-	private static final int[] IDLE = {0, 0, 0, 1, 0, 0, 1, 1};
+	//each picture comes in three sizes, as one that is bigger than the screen is slower but not sharper
+	private static final String[] SIZES = {"_small.jpg", "_medium.jpg", ".jpg"};
+	private static final int[] TALL_SIZES = {1024, 1536, 2048}, WIDE_SIZES = {576, 864, 1152};
+
+	private static final int HER_W = 44, HER_H = 30, HER_FEET_X = 28, HER_FEET_Y = 24;
+	private static final int BALL_LEFT = 3 * HER_W, BALL_SIZE = 11;
+
+	//her three views
+	private static final int RIGHT = 0, FRONT = 1, LEFT = 2;
+
+	//if there are fewer frames per second than this, the camera and the light stop moving
+	private static final float SLOW = 25;
+
+	private static boolean slow; //this phone can't keep up
+
+	private final Image plain;
 
 	private float px, py, ph; //the picture's place and height on the screen
-	private float alpha, brightness = 1;
+	private float alpha;
 	private float time;
 
-	private float flicker = 1, flickerGoal = 1, flickerDelay;
-	private float windows = 1;
-	private float swayX, swayY;
+	private float frame = 1/60f; //how long one takes on average
+	private float moving = slow ? 0 : 1;
+
+	private float light = 1, lightGoal = 1, lightDelay;
+	private int view = RIGHT, nextView;
+	private float viewDelay = 6;
+	private float hop = -1, hopDelay = 9;
+	private float breath, breathDelay = 3;
 
 	private volatile Pixmap[] loaded;
 	private volatile boolean gone;
 	private boolean loading, failed, tall;
 
-	private Backdrop backdrop;
-	private Image[] beams;
+	private Grid picture;
+	private Snow farSnow, nearSnow;
 	private Image her, herWarm, ball, ballWarm;
-	private Group farSnow, nearSnow;
-	private Flake[] breath;
-	private float breathDelay = 2, hopDelay = 4, hop = -1;
+
+	public OniScene(Image plain) {
+		this.plain = plain;
+	}
 
 	/** True once it can be drawn. */
 	public boolean ready() {
-		return backdrop != null && !failed;
+		return picture != null && !failed;
 	}
 
-	/** How much of it is visible, 0 to 1. */
-	public float showing() {
-		return alpha;
+	/** True if nothing of the plain splash art can be seen, so that it needn't be drawn. */
+	public boolean covers() {
+		return alpha >= 1 && ready();
 	}
 
-	/** Loads the pictures in the background, as they are too big to do it between two frames. */
-	public void load() {
-		if (loading) return;
+	//in the background, as the picture is too big to load it between two frames
+	private void load() {
 		loading = true;
 		tall = Camera.main.width / (float) Camera.main.height < TALL_PART * 16/9f * 0.97f;
-		final String name = DIR + (tall ? "tall" : "wide");
+		int size = 0;
+		while (size < 2 && plain.height() * Camera.main.zoom > 1.1f * (tall ? TALL_SIZES : WIDE_SIZES)[size]) size++;
+		String name = DIR + (tall ? "tall" : "wide");
+		final String[] files = {name + SIZES[size], name + "_glow.png",
+				name + "_depth.png", DIR + "her.png", DIR + "snow.png"};
 		Thread t = new Thread("oni scene") {
 			@Override
 			public void run() {
-				Pixmap[] maps = new Pixmap[5];
+				Pixmap[] maps = new Pixmap[files.length];
 				try {
-					String[] files = {name + ".jpg", name + "_moon.jpg", name + "_depth.png", DIR + "her.png", DIR + "beams.png"};
 					for (int i = 0; i < maps.length; i++) maps[i] = new Pixmap(Gdx.files.internal(files[i]));
 				} catch (Throwable e) {
 					//out of memory or a broken file: the plain picture stays
@@ -103,6 +136,7 @@ public class OniScene extends Group {
 			}
 		};
 		t.setDaemon(true);
+		t.setPriority(Thread.MIN_PRIORITY);
 		t.start();
 	}
 
@@ -110,19 +144,7 @@ public class OniScene extends Group {
 		for (Pixmap m : maps) if (m != null) m.dispose();
 	}
 
-	/** Shows it at the same place as the plain picture. */
-	public void show(Image plain, float alpha) {
-		px = plain.x;
-		py = plain.y;
-		ph = plain.height();
-		brightness = plain.rm;
-		this.alpha = GameMath.gate(0, alpha, 1);
-		if (this.alpha > 0) load();
-		if (loaded != null && !failed && backdrop == null) build();
-		visible = this.alpha > 0 && ready();
-	}
-
-	private SmartTexture texture(Pixmap map, int filter) {
+	private static SmartTexture texture(Pixmap map, int filter) {
 		SmartTexture tx = TextureCache.get(map);
 		tx.filter(filter, filter);
 		tx.wrap(Texture.CLAMP, Texture.CLAMP);
@@ -132,46 +154,23 @@ public class OniScene extends Group {
 	private void build() {
 		try {
 			SmartTexture people = texture(loaded[3], Texture.NEAREST);
-			SmartTexture light = texture(loaded[4], Texture.LINEAR);
+			SmartTexture flakes = texture(loaded[4], Texture.LINEAR);
 
-			add(backdrop = new Backdrop(texture(loaded[0], Texture.LINEAR), texture(loaded[1], Texture.LINEAR), texture(loaded[2], Texture.LINEAR)));
+			Grid grid = new Grid(texture(loaded[0], Texture.LINEAR), texture(loaded[1], Texture.LINEAR), loaded[1], loaded[2]);
+			add(grid);
+			add(farSnow = new Snow(flakes, 34, FOCUS, 15.5f, 0));
 
-			beams = new Image[3];
-			for (int i = 0; i < beams.length; i++) {
-				//the last one is the main beam again, faintly in front of her
-				beams[i] = new Light(light, i == 1 ? 256 : 0, 0, 256, 512);
-				if (i < 2) add(beams[i]);
-			}
-			add(farSnow = new Group());
-
-			ball = new Image(people, 2 * HER_W, 0, BALL_SIZE, BALL_SIZE);
-			ballWarm = new Image(people, 2 * HER_W, BALL_SIZE, BALL_SIZE, BALL_SIZE);
 			her = new Image(people, 0, 0, HER_W, HER_H);
 			herWarm = new Image(people, 0, HER_H, HER_W, HER_H);
-			ball.originToCenter();
-			ballWarm.originToCenter();
+			ball = new Image(people, BALL_LEFT, 0, BALL_SIZE, BALL_SIZE);
+			ballWarm = new Image(people, BALL_LEFT, BALL_SIZE, BALL_SIZE, BALL_SIZE);
 			add(her);
 			add(herWarm);
 			add(ball);
 			add(ballWarm);
-			add(beams[2]);
 
-			breath = new Flake[3];
-			for (int i = 0; i < breath.length; i++) {
-				breath[i] = new Flake(light);
-				breath[i].am = 0;
-				add(breath[i]);
-			}
-			add(nearSnow = new Group());
-			for (int i = 0; i < 64; i++) {
-				Flake f = new Flake(light);
-				f.reset(true);
-				(f.z < FOCUS ? nearSnow : farSnow).add(f);
-			}
-
-			//it may be drawn before its next update
-			super.update();
-			place(0);
+			add(nearSnow = new Snow(flakes, 18, 4, FOCUS, 3));
+			picture = grid;
 		} catch (Throwable e) {
 			failed = true;
 			Game.reportException(e);
@@ -180,92 +179,117 @@ public class OniScene extends Group {
 
 	@Override
 	public synchronized void update() {
-		if (!visible || !ready()) return;
+		if (GamesInProgress.selectedClass != HeroClass.ONI) {
+			alpha = 0;
+			return;
+		}
+		if (!loading) load();
+		if (loaded != null && picture == null && !failed) build();
+		if (!ready()) return;
 
 		float t = Math.min(Game.elapsed, 0.1f);
 		time += t;
+		alpha = Math.min(1, alpha + 3 * t);
 
-		//firelight: restless around the door, calmer behind the paper windows
-		flickerDelay -= t;
-		if (flickerDelay <= 0) {
-			flickerDelay = Random.Float(0.04f, 0.16f);
-			flickerGoal = Random.Float() < 0.06f ? Random.Float(0.55f, 0.7f) : Random.Float(0.80f, 1f);
+		if (alpha >= 1 && !slow) {
+			frame += (Game.elapsed - frame) * Math.min(1, t * 0.7f);
+			slow = frame > 1 / SLOW;
 		}
-		flicker += (flickerGoal - flicker) * Math.min(1, t * 14);
-		windows = 0.93f + 0.04f * (float) Math.sin(time * 2.3f) + 0.03f * (float) Math.sin(time * 5.9f + 1);
+		if (slow) moving = Math.max(0, moving - 0.5f * t);
 
-		swayX = 0.10f * (float) Math.sin(time * 0.42f);
-		swayY = 0.03f * (float) Math.sin(time * 0.31f + 1);
+		//firelight: it mostly glows, and sometimes sinks for a moment
+		lightDelay -= t;
+		if (lightDelay <= 0) {
+			lightDelay = Random.Float(0.25f, 0.8f);
+			lightGoal = Random.Float() < 0.08f ? MIN_LIGHT : Random.Float(0.86f, 1f);
+		}
+		light += (lightGoal - light) * Math.min(1, t * 5);
+
+		//she stands still and looks at her ball, and only now and then to the other side
+		viewDelay -= t;
+		if (viewDelay <= 0) {
+			if (view == FRONT) {
+				view = nextView;
+				viewDelay = view == RIGHT ? Random.Float(9, 15) : Random.Float(4, 6);
+			} else {
+				nextView = view == RIGHT ? LEFT : RIGHT;
+				view = FRONT;
+				viewDelay = 0.22f;
+			}
+			her.frame(view * HER_W, 0, HER_W, HER_H);
+			herWarm.frame(view * HER_W, HER_H, HER_W, HER_H);
+		}
 
 		if (hop >= 0) {
-			hop += t / 0.55f;
+			hop += t / 0.8f;
 			if (hop >= 1) {
 				hop = -1;
-				hopDelay = Random.Float(5, 11);
+				hopDelay = Random.Float(12, 22);
 			}
 		} else if ((hopDelay -= t) <= 0) {
 			hop = 0;
-			ball.angle += 90;
-			ballWarm.angle = ball.angle;
-		}
-
-		super.update();
-		place(t);
-	}
-
-	private void place(float t) {
-		float zoom = Camera.main.zoom;
-		//whole screen pixels, so that her squares are all the same size
-		float p = Math.max(1, Math.round(PIXEL * ph * zoom)) / zoom;
-
-		int frame = IDLE[(int) time % IDLE.length];
-		her.frame(frame * HER_W, 0, HER_W, HER_H);
-		herWarm.frame(frame * HER_W, HER_H, HER_W, HER_H);
-		put(her, herWarm, p, px + FEET_X * ph - HER_FEET_X * p, py + FEET_Y * ph - HER_FEET_Y * p);
-
-		float up = hop < 0 ? 0 : hop < 0.7f ? 4 * parabola(hop / 0.7f) : parabola((hop - 0.7f) / 0.3f);
-		put(ball, ballWarm, p, px + BALL_X * ph - 5.5f * p, py + BALL_Y * ph - (9 + Math.round(up)) * p);
-
-		for (int i = 0; i < beams.length; i++) {
-			Image b = beams[i];
-			b.scale.set(BEAM_W * ph / 256f, BEAM_H * ph / 512f);
-			b.x = px + BEAM_X * ph;
-			b.y = py;
-			float slow = 0.88f + 0.12f * (float) Math.sin(time * 0.5f + i % 2 * 2);
-			b.am = alpha * slow * (i == 2 ? 0.10f : 0.40f);
 		}
 
 		breathDelay -= t;
+		breath += t;
 		if (breathDelay <= 0) {
-			breathDelay = 4;
-			for (int i = 0; i < breath.length; i++) breath[i].age = -0.18f * i;
+			breathDelay = 6.5f;
+			breath = 0;
 		}
-		for (int i = 0; i < breath.length; i++) {
-			Flake b = breath[i];
-			b.age += t;
-			boolean on = b.age > 0 && b.age < 1.6f;
-			b.am = on ? alpha * 0.55f * (1 - b.age / 1.6f) : 0;
-			b.scale.set(p / b.width);
-			//from her mouth to the right, in whole pixels
-			b.x = her.x + (HER_FEET_X + 2 + Math.round(b.age * 3.4f + i)) * p;
-			b.y = her.y + (16 - Math.round(b.age * 1.8f + i * 0.5f)) * p;
-		}
+
+		farSnow.fall(t);
+		nearSnow.fall(t);
 	}
 
-	private static float parabola(float x) {
+	@Override
+	public synchronized void draw() {
+		if (alpha <= 0 || !ready()) return;
+
+		//only now, as the plain picture moves in landscape
+		px = plain.x;
+		py = plain.y;
+		ph = plain.height();
+
+		//a slow sway of the camera
+		float swayX = moving * 0.10f * (float) Math.sin(time * 0.28f);
+		float swayY = moving * 0.03f * (float) Math.sin(time * 0.21f + 1);
+
+		//whole screen pixels, so that her squares are all the same size
+		float zoom = Camera.main.zoom;
+		float p = Math.max(1, Math.round(PIXEL * ph * zoom)) / zoom;
+
+		picture.place(swayX, swayY);
+
+		put(her, herWarm, p, px + FEET_X * ph - HER_FEET_X * p, py + FEET_Y * ph - HER_FEET_Y * p);
+		float up = hop < 0 ? 0 : hop < 0.7f ? 4 * arc(hop / 0.7f) : arc((hop - 0.7f) / 0.3f);
+		put(ball, ballWarm, p, px + BALL_X * ph - 5.5f * p, py + BALL_Y * ph - (9 + Math.round(up)) * p);
+
+		farSnow.place(swayX);
+		nearSnow.place(swayX);
+		for (int i = 0; i < 3; i++) {
+			//her breath, in whole pixels from her mouth to where she looks
+			float age = breath - 0.3f * i;
+			int strength = age <= 0 || age >= 2.4f || view == FRONT ? -1 : (int) (3 * (1 - age / 2.4f));
+			int side = view == LEFT ? -1 : 1;
+			nearSnow.square(i, her.x + (HER_FEET_X + side * (2 + Math.round(age * 2.2f + i))) * p,
+					her.y + (16 - Math.round(age * 1.2f + i * 0.5f)) * p, p, strength);
+		}
+		super.draw();
+	}
+
+	private static float arc(float x) {
 		return 4 * x * (1 - x);
 	}
 
 	private void put(Image cold, Image warm, float scale, float x, float y) {
 		cold.scale.set(scale);
 		warm.scale.set(scale);
-		//they are scaled around their origin, which the ball turns around
-		cold.x = warm.x = align(x) + cold.origin.x * (scale - 1);
-		cold.y = warm.y = align(y) + cold.origin.y * (scale - 1);
+		cold.x = warm.x = align(x);
+		cold.y = warm.y = align(y);
 		cold.am = alpha;
 		//drawn over the cold one: how much of the door's light she gets
-		warm.am = alpha * flicker;
-		cold.rm = cold.gm = cold.bm = warm.rm = warm.gm = warm.bm = brightness;
+		warm.am = alpha * (MIN_LIGHT + moving * (light - MIN_LIGHT));
+		cold.rm = cold.gm = cold.bm = warm.rm = warm.gm = warm.bm = plain.rm;
 	}
 
 	private static float align(float v) {
@@ -277,7 +301,7 @@ public class OniScene extends Group {
 		super.destroy();
 		gone = true;
 		if (loaded != null) {
-			//these are big, so they shouldn't stay in memory during the game
+			//the picture is big, so it shouldn't stay in memory during the game
 			for (Pixmap m : loaded) {
 				if (TextureCache.contains(m)) TextureCache.remove(m);
 				else m.dispose();
@@ -286,231 +310,230 @@ public class OniScene extends Group {
 		}
 	}
 
-	/** Adds to what is behind it instead of covering it. */
-	private static class Light extends Image {
+	/** Many quads of one texture that are drawn at once. */
+	private abstract static class Quads extends Visual {
 
-		Light(SmartTexture tx, int left, int top, int w, int h) {
-			super(tx, left, top, w, h);
+		protected final float[] v;
+		private final FloatBuffer data;
+		private Vertexbuffer buffer;
+
+		Quads(int count) {
+			super(0, 0, 0, 0);
+			v = new float[16 * count];
+			data = Quad.createSet(count);
 		}
 
-		@Override
-		public void draw() {
-			Blending.setLightMode();
-			super.draw();
-			Blending.setNormalMode();
-		}
-	}
-
-	/** Snow: squares of her pixel size near her, bigger and blurry the further they are from the focus. */
-	private class Flake extends Image {
-
-		private float cx, cy, z; //relative to the camera
-		private float fall, wind, phase;
-		private float strength; //of a snowflake
-		private float age;      //of her breath
-
-		Flake(SmartTexture light) {
-			super(light);
-			square(true);
+		protected void changed() {
+			((Buffer) data).position(0);
+			data.put(v);
+			if (buffer == null) buffer = new Vertexbuffer(data);
+			else buffer.updateVertices(data);
 		}
 
-		private void square(boolean sharp) {
-			if (sharp) frame(516, 4, 8, 8);
-			else frame(512, 16, 64, 64);
-		}
-
-		void reset(boolean anywhere) {
-			z = (float) Math.exp(Random.Float(1.4f, 2.75f)); //4 to 15.6
-			float w = Math.min(16/9f, Camera.main.width / (float) Camera.main.height) * 1.15f;
-			cx = Random.Float(-0.5f, 0.5f) * w * VIEW * z;
-			cy = (anywhere ? Random.Float(-0.5f, 0.55f) : 0.54f) * VIEW * z;
-			fall = Random.Float(0.45f, 0.8f);
-			wind = Random.Float(0.05f, 0.25f);
-			phase = Random.Float(6.28f);
-
-			float size = 0.6f / 16f / (VIEW * z);
-			float blur = 0.10f * Math.abs(1 / z - 1 / FOCUS);
-			boolean sharp = blur < size * 0.7f;
-			square(sharp);
-			float d = sharp ? size : size + blur;
-			width = height = d;
-			updateVertices();
-			strength = sharp ? 0.8f : Math.min(0.32f, 0.75f * (float) Math.pow(size / d, 1.2));
-			gm = 0.85f;
-			bm = 1;
-			rm = 0.72f;
-		}
-
-		@Override
-		public void update() {
-			if (parent != farSnow && parent != nearSnow) return;
-			float t = Math.min(Game.elapsed, 0.1f);
-			cy -= fall * t;
-			cx += (wind + 0.18f * (float) Math.sin(time * 1.1f + phase)) * t;
-			//down to the ground
-			if (CAMERA_Z + cy * PITCH_COS - z * PITCH_SIN < 0.2f || cy < -0.55f * VIEW * z) reset(false);
-
-			float u = FEET_X + (cx - swayX * (1 - z / FOCUS)) / (VIEW * z);
-			float v = 0.5f - cy / (VIEW * z);
-			scale.set(ph);
-			x = align(px + (u - width / 2) * ph);
-			y = align(py + (v - height / 2) * ph);
-
-			//those in front of the door catch its light
-			float warm = GameMath.gate(0, 1.3f - (float) Math.hypot((u - FEET_X) / 0.22f, (v - 0.52f) / 0.12f), 1) * flicker;
-			rm = 0.72f + 0.28f * warm;
-			gm = 0.85f - 0.20f * warm;
-			bm = 1 - 0.65f * warm;
-			//only over the picture, which doesn't fill a wide screen
-			boolean inside = u > width / 2 && u < 16/9f - width / 2;
-			am = inside ? alpha * strength : 0;
-		}
-	}
-
-	private class Backdrop extends Image {
-
-		private final SmartTexture moon, depth;
-
-		Backdrop(SmartTexture lit, SmartTexture moon, SmartTexture depth) {
-			super(lit);
-			this.moon = moon;
-			this.depth = depth;
-		}
-
-		@Override
-		public void draw() {
-			float part = part();
-			float full = ph * 16/9f;
-			scale.set(full * part / width, ph / height);
-			x = px + full * (1 - part) / 2;
-			y = py;
-			am = alpha;
-			rm = gm = bm = brightness;
-
-			//the texture units of the other two pictures
-			Texture.activate(1);
-			Texture.clear();
-			moon.bind();
-			Texture.activate(2);
-			Texture.clear();
-			depth.bind();
-			Texture.activate(0);
-			Texture.clear();
-
-			if (scriptWorks == null) {
-				try {
-					scriptWorks = Script.use(SceneScript.class).uFlicker.location() != -1;
-				} catch (Throwable e) {
-					scriptWorks = false;
-					Game.reportException(e);
-				}
-				if (!scriptWorks) Script.unuse();
-			}
-			if (!scriptWorks) {
-				super.draw(); //just the picture then
-				return;
-			}
-			SceneScript script = Script.use(SceneScript.class);
-			script.pictures();
-			drawWith(script);
-			NoosaScript.get();
-		}
-
-		private void drawWith(SceneScript script) {
-			updateMatrix();
-			if (dirty || buffer == null) {
-				((java.nio.Buffer) verticesBuffer).position(0);
-				verticesBuffer.put(vertices);
-				if (buffer == null) buffer = new Vertexbuffer(verticesBuffer);
-				else buffer.updateVertices(verticesBuffer);
-				dirty = false;
-			}
-			texture.bind();
-			script.resetCamera();
+		protected void draw(SmartTexture tx, int count, float bright, float alpha) {
+			NoosaScript script = NoosaScript.get();
+			tx.bind();
 			script.camera(camera());
 			script.uModel.valueM4(matrix);
-			script.lighting(rm, gm, bm, am, 0, 0, 0, 0);
-			script.uFlicker.value4f(flicker, windows, 0, 0);
-			//sideways in parts of the picture's width, up and down in parts of its height
-			script.uSway.value2f(swayX * 1.283f / (16/9f) / part(), -swayY * 1.283f);
-			float left = GameMath.gate(0, (Camera.main.scroll.x - x) / width(), 1);
-			float right = GameMath.gate(0, (Camera.main.scroll.x + Camera.main.width - x) / width(), 1);
-			script.uView.value4f(left, Math.max(0.01f, right - left), part(), 0);
-			script.drawQuad(buffer);
-		}
-
-		private float part() {
-			return tall ? TALL_PART : 1;
-		}
-	}
-
-	private static Boolean scriptWorks; //null until it was tried
-
-	/** Mixes the two pictures by how bright the lights are, seen from a slightly moved camera. */
-	public static class SceneScript extends NoosaScript {
-
-		final Uniform uMoon, uDepth, uFlicker, uSway, uView;
-
-		public SceneScript() {
-			uMoon = uniform("uMoon");
-			uDepth = uniform("uDepth");
-			uFlicker = uniform("uFlicker");
-			uSway = uniform("uSway");
-			uView = uniform("uView");
-		}
-
-		//which texture unit each picture is in
-		void pictures() {
-			Gdx.gl.glUniform1i(uMoon.location(), 1);
-			Gdx.gl.glUniform1i(uDepth.location(), 2);
-			Gdx.gl.glUniform1i(uTex.location(), 0);
+			script.lighting(bright, bright, bright, alpha, 0, 0, 0, 0);
+			script.drawQuadSet(buffer, count, 0);
 		}
 
 		@Override
-		protected String shader() {
-			return SHADER;
+		public void destroy() {
+			super.destroy();
+			if (buffer != null) buffer.delete();
+		}
+	}
+
+	/** The house and the ground. */
+	private class Grid extends Quads {
+
+		private final SmartTexture picture, glow;
+		private final int columns, rows;
+		private final float[] near; //for each point of the grid, 0 is as far away as she is
+		private final int[] cells;  //those with light of the house come first
+		private int lit;
+		private int used;           //just one big cell if nothing moves
+
+		Grid(SmartTexture picture, SmartTexture glow, Pixmap glowMap, Pixmap depth) {
+			super((depth.getWidth() - 1) * (depth.getHeight() - 1));
+			this.picture = picture;
+			this.glow = glow;
+			columns = depth.getWidth() - 1;
+			rows = depth.getHeight() - 1;
+
+			near = new float[(columns + 1) * (rows + 1)];
+			for (int i = 0; i < near.length; i++) {
+				int red = depth.getPixel(i % (columns + 1), i / (columns + 1)) >>> 24;
+				near[i] = (red / 255f - 0.5f) * 0.25f;
+			}
+
+			cells = new int[columns * rows];
+			int dark = cells.length;
+			for (int i = 0; i < cells.length; i++) {
+				if (isLit(glowMap, i % columns, i / columns)) cells[lit++] = i;
+				else cells[--dark] = i;
+			}
 		}
 
-		private static final String SHADER =
-			"uniform mat4 uCamera;\n" +
-			"uniform mat4 uModel;\n" +
-			"attribute vec4 aXYZW;\n" +
-			"attribute vec2 aUV;\n" +
-			"varying vec2 vUV;\n" +
-			"void main() {\n" +
-			"  gl_Position = uCamera * uModel * aXYZW;\n" +
-			"  vUV = aUV;\n" +
-			"}\n" +
-			"//\n" +
-			"#ifdef GL_ES\n" +
-			"  #ifdef GL_FRAGMENT_PRECISION_HIGH\n" +
-			"    precision highp float;\n" +
-			"  #else\n" +
-			"    precision mediump float;\n" +
-			"  #endif\n" +
-			"#endif\n" +
-			"varying vec2 vUV;\n" +
-			"uniform sampler2D uTex;\n" +
-			"uniform sampler2D uMoon;\n" +
-			"uniform sampler2D uDepth;\n" +
-			"uniform vec4 uColorM;\n" +
-			"uniform vec4 uColorA;\n" +
-			"uniform vec4 uFlicker;\n" +
-			"uniform vec2 uSway;\n" +
-			"uniform vec4 uView;\n" +
-			"void main() {\n" +
-			"  float closer = ( texture2D( uDepth, vUV ).r - 0.5 ) * 0.25;\n" +
-			"  vec2 uv = clamp( vUV + uSway * closer, 0.001, 0.999 );\n" +
-			"  vec3 lit = texture2D( uTex, uv ).rgb;\n" +
-			"  vec3 moon = texture2D( uMoon, uv ).rgb;\n" +
-			"  float side = smoothstep( 0.05, 0.12, abs( vUV.x - 0.5 ) * uView.z );\n" +
-			"  float f = mix( uFlicker.x, uFlicker.y, side );\n" +
-			"  vec3 c = moon + ( lit - moon ) * f;\n" +
-			"  vec2 s = vec2( ( vUV.x - uView.x ) / uView.y - 0.5, vUV.y - 0.6 ) * vec2( 1.515, 1.43 );\n" +
-			"  c *= 1.0 - 0.42 * min( dot( s, s ), 1.3 );\n" +
-			//a trace of noise, as the dark sky would show stripes otherwise
-			"  c += ( fract( 52.98 * fract( dot( gl_FragCoord.xy, vec2( 0.0671, 0.00584 ) ) ) ) - 0.5 ) / 200.0;\n" +
-			"  gl_FragColor = vec4( c, 1.0 ) * uColorM + uColorA;\n" +
-			"}\n";
+		private boolean isLit(Pixmap map, int column, int row) {
+			int right = Math.min(map.getWidth() - 1, (column + 1) * map.getWidth() / columns + 1);
+			int bottom = Math.min(map.getHeight() - 1, (row + 1) * map.getHeight() / rows + 1);
+			for (int y = Math.max(0, row * map.getHeight() / rows - 1); y <= bottom; y++) {
+				for (int x = Math.max(0, column * map.getWidth() / columns - 1); x <= right; x++) {
+					int c = map.getPixel(x, y);
+					if ((c >>> 8) != 0) return true;
+				}
+			}
+			return false;
+		}
+
+		void place(float swayX, float swayY) {
+			float part = tall ? TALL_PART : 1;
+			float w = ph * 16/9f * part, left = px + (ph * 16/9f - w) / 2;
+			//sideways in parts of the picture's width, up and down in parts of its height
+			float du = swayX / VIEW / (16/9f * part), dv = -swayY / VIEW;
+			int i = 0;
+			if (moving <= 0) {
+				if (used == 1 && v[0] == left && v[1] == py && v[4] == left + w && v[9] == py + ph) return;
+				used = 1;
+				for (int corner = 0; corner < 4; corner++) {
+					int c = corner == 1 || corner == 2 ? 1 : 0, r = corner >= 2 ? 1 : 0;
+					v[i++] = left + w * c;
+					v[i++] = py + ph * r;
+					v[i++] = c;
+					v[i++] = r;
+				}
+				changed();
+				return;
+			}
+			used = cells.length;
+			for (int cell : cells) {
+				int column = cell % columns, row = cell / columns;
+				for (int corner = 0; corner < 4; corner++) {
+					int c = column + (corner == 1 || corner == 2 ? 1 : 0);
+					int r = row + (corner >= 2 ? 1 : 0);
+					float n = near[r * (columns + 1) + c];
+					v[i++] = left + w * c / columns;
+					v[i++] = py + ph * r / rows;
+					v[i++] = GameMath.gate(0, c / (float) columns + du * n, 1);
+					v[i++] = GameMath.gate(0, r / (float) rows + dv * n, 1);
+				}
+			}
+			changed();
+		}
+
+		@Override
+		public void draw() {
+			super.draw();
+			//nothing shines through it, which is less work for the phone
+			if (alpha >= 1) Blending.disable();
+			draw(picture, used, plain.rm, alpha);
+			if (alpha >= 1) Blending.enable();
+
+			float more = moving * (light - MIN_LIGHT);
+			if (more > 0.004f) {
+				Blending.setLightMode();
+				draw(glow, lit, plain.rm, alpha * more);
+				Blending.setNormalMode();
+			}
+		}
+	}
+
+	/** Squares near her, bigger and blurry the further they are from the focus. */
+	private class Snow extends Quads {
+
+		private final SmartTexture flakes;
+		private final int count, extra;
+		private final float nearest, farthest;
+
+		//for each flake: its place relative to the camera, and how it falls
+		private final float[] cx, cy, z, speed, wind, phase;
+
+		Snow(SmartTexture flakes, int count, float nearest, float farthest, int extra) {
+			super(count + extra);
+			this.flakes = flakes;
+			this.count = count;
+			this.extra = extra;
+			this.nearest = nearest;
+			this.farthest = farthest;
+			cx = new float[count];
+			cy = new float[count];
+			z = new float[count];
+			speed = new float[count];
+			wind = new float[count];
+			phase = new float[count];
+			for (int i = 0; i < count; i++) {
+				reset(i);
+				cy[i] = Random.Float(-0.5f, 0.55f) * VIEW * z[i];
+			}
+		}
+
+		private void reset(int i) {
+			z[i] = nearest * (float) Math.pow(farthest / nearest, Random.Float());
+			float w = Math.min(16/9f, Camera.main.width / (float) Camera.main.height) * 1.15f;
+			cx[i] = Random.Float(-0.5f, 0.5f) * w * VIEW * z[i];
+			cy[i] = 0.54f * VIEW * z[i];
+			speed[i] = Random.Float(0.28f, 0.5f);
+			wind[i] = Random.Float(0.03f, 0.14f);
+			phase[i] = Random.Float(6.28f);
+		}
+
+		void fall(float t) {
+			for (int i = 0; i < count; i++) {
+				cy[i] -= speed[i] * t;
+				cx[i] += (wind[i] + 0.10f * (float) Math.sin(time * 0.7f + phase[i])) * t;
+				//down to the ground
+				if (CAMERA_Z + cy[i] * PITCH_COS - z[i] * PITCH_SIN < 0.2f || cy[i] < -0.55f * VIEW * z[i]) reset(i);
+			}
+		}
+
+		void place(float swayX) {
+			for (int i = 0; i < count; i++) {
+				float x = FEET_X + (cx[i] - swayX * (1 - z[i] / FOCUS)) / (VIEW * z[i]);
+				float y = 0.5f - cy[i] / (VIEW * z[i]);
+
+				float size = 0.6f / 16f / (VIEW * z[i]);
+				float blur = 0.10f * Math.abs(1 / z[i] - 1 / FOCUS);
+				boolean sharp = blur < size * 0.7f;
+				int strength = sharp || blur < size * 1.5f ? 3 : blur < size * 2.5f ? 2 : 1;
+				if (!sharp) size += blur;
+
+				//those in front of the door catch its light
+				float dx = (x - FEET_X) / 0.22f, dy = (y - 0.52f) / 0.12f;
+				int warm = (int) GameMath.gate(0, 4 * (1.3f - (float) Math.sqrt(dx * dx + dy * dy)), 3);
+
+				//only over the picture, which doesn't fill a wide screen
+				if (x < size / 2 || x > 16/9f - size / 2) size = 0;
+				quad(i, px + (x - size / 2) * ph, py + (y - size / 2) * ph, size * ph, sharp, strength, warm);
+			}
+		}
+
+		/** One of the extra squares; a strength of -1 hides it. */
+		void square(int i, float x, float y, float size, int strength) {
+			quad(count + i, x, y, strength < 0 ? 0 : size, true, Math.max(0, strength), 0);
+		}
+
+		//the texture has 4 strengths next to each other, first blurry, then sharp, in 4 rows from cold to warm
+		private void quad(int i, float x, float y, float size, boolean sharp, int strength, int warm) {
+			x = align(x);
+			y = align(y);
+			float edge = sharp ? 8 : 0.5f;
+			float u1 = (strength * 32 + (sharp ? 128 : 0) + edge) / 256f, u2 = u1 + (32 - 2 * edge) / 256f;
+			float v1 = (warm * 32 + edge) / 128f, v2 = v1 + (32 - 2 * edge) / 128f;
+			i *= 16;
+			v[i]      = x;        v[i + 1]  = y;        v[i + 2]  = u1; v[i + 3]  = v1;
+			v[i + 4]  = x + size; v[i + 5]  = y;        v[i + 6]  = u2; v[i + 7]  = v1;
+			v[i + 8]  = x + size; v[i + 9]  = y + size; v[i + 10] = u2; v[i + 11] = v2;
+			v[i + 12] = x;        v[i + 13] = y + size; v[i + 14] = u1; v[i + 15] = v2;
+		}
+
+		@Override
+		public void draw() {
+			super.draw();
+			changed();
+			draw(flakes, count + extra, 1, alpha);
+		}
 	}
 }

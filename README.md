@@ -151,10 +151,6 @@ can always take them off again. And she has a ball that curses whoever it hits.
 
 Her texts are English only so far.
 
-She is also a secret look for the other heroes: on the hero select screen, hold the
-selected class's splash art for 6 seconds and the run starts with that class's
-abilities but the Oni's sprite. Her own splash art fades in while you hold.
-
 ## Limitations
 
 - AnkiDroid only. Anki desktop and AnkiMobile have no API for other apps.

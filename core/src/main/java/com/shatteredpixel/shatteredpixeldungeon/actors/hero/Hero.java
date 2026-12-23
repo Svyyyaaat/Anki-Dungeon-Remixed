@@ -221,7 +221,7 @@ public class Hero extends Char {
 	//Cram Dungeon: the Kitsune, a secret look for any class (com.cramdungeon.Kitsune)
 	public boolean kitsune;
 	public int tails = 1;
-	//Cram Dungeon: the Oni, another secret look for any class (com.cramdungeon.Oni)
+	//Cram Dungeon: the looks of the Oni (com.cramdungeon.Oni)
 	public boolean oni;
 	public HeroSubClass subClass = HeroSubClass.NONE;
 	public ArmorAbility armorAbility = null;
