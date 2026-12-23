@@ -66,8 +66,11 @@ public class OniScene extends Group {
 	//her three views
 	private static final int RIGHT = 0, FRONT = 1, LEFT = 2;
 
-	//if there are fewer frames per second than this, the camera and the light stop moving
+	//if most frames take longer than at this many per second, the camera and the light stop moving
 	private static final float SLOW = 25;
+
+	//how far the camera goes to each side, and up and down
+	private static final float SWAY_X = 0.26f, SWAY_Y = 0.05f;
 
 	private static boolean slow; //this phone can't keep up
 
@@ -77,7 +80,7 @@ public class OniScene extends Group {
 	private float alpha;
 	private float time;
 
-	private float frame = 1/60f; //how long one takes on average
+	private float slowFrames; //the part of the last frames that were too slow
 	private float moving = slow ? 0 : 1;
 
 	private float light = 1, lightGoal = 1, lightDelay;
@@ -192,8 +195,10 @@ public class OniScene extends Group {
 		alpha = Math.min(1, alpha + 3 * t);
 
 		if (alpha >= 1 && !slow) {
-			frame += (Game.elapsed - frame) * Math.min(1, t * 0.7f);
-			slow = frame > 1 / SLOW;
+			//frames are counted, not their time: fast phones have a few long ones too,
+			//for example after switching between apps
+			slowFrames += ((Game.elapsed > 1 / SLOW ? 1 : 0) - slowFrames) * 0.03f;
+			slow = slowFrames > 0.7f;
 		}
 		if (slow) moving = Math.max(0, moving - 0.5f * t);
 
@@ -251,8 +256,8 @@ public class OniScene extends Group {
 		ph = plain.height();
 
 		//a slow sway of the camera
-		float swayX = moving * 0.10f * (float) Math.sin(time * 0.28f);
-		float swayY = moving * 0.03f * (float) Math.sin(time * 0.21f + 1);
+		float swayX = moving * SWAY_X * (float) Math.sin(time * 0.35f);
+		float swayY = moving * SWAY_Y * (float) Math.sin(time * 0.26f + 1);
 
 		//whole screen pixels, so that her squares are all the same size
 		float zoom = Camera.main.zoom;
