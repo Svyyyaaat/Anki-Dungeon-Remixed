@@ -72,9 +72,9 @@ public class WindScript extends Script {
 		uMove.value4f(swayX, swayY, wind, time / LOOP * 6.2831853f);
 	}
 
-	void draw(Vertexbuffer buffer, int count, int width, int height, float alpha) {
+	void draw(Vertexbuffer buffer, int count, int width, int height) {
 		uTexel.value2f(1f / width, 1f / height);
-		uColor.value4f(NoosaScript.brightnessMulti, NoosaScript.brightnessMulti, NoosaScript.brightnessMulti, alpha);
+		uColor.value4f(NoosaScript.brightnessMulti, NoosaScript.brightnessMulti, NoosaScript.brightnessMulti, 1);
 
 		buffer.updateGLData();
 		buffer.bind();

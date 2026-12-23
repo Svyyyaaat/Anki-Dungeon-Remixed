@@ -522,7 +522,8 @@ public class HeroScene extends Group {
 
 	/**
 	 * The scene of one class. The still and the hero are there at once and slowly cover what
-	 * was there before. The rest slowly covers the still when it is loaded.
+	 * was there before. When the rest is loaded it is drawn below the still, which then slowly
+	 * vanishes. If the rest appeared instead, the ground could be seen through the plants on it.
 	 */
 	private class Stage extends Group {
 
@@ -546,7 +547,7 @@ public class HeroScene extends Group {
 
 		private float px, py, ph; //the picture's place and height on the screen
 		private float fade;       //how much of the stage can be seen
-		private float alpha;      //and of the picture, on top of the still
+		private float alpha;      //and of the picture, as the still vanishes
 		private float air;        //and of what is in the air
 		private float time;
 
@@ -569,8 +570,8 @@ public class HeroScene extends Group {
 			people = new Pixmap(Gdx.files.internal(place.dir() + "hero.png"));
 			SmartTexture tx = texture(people, Texture.NEAREST);
 
-			add(still);
 			add(scenery);
+			add(still);
 			add(behind);
 			if (place == Place.ONI) {
 				add(ballShadow = new Image(tx, BALL_LEFT, 2 * BALL_SIZE, BALL_SIZE, SHADOW_HEIGHT));
@@ -656,8 +657,8 @@ public class HeroScene extends Group {
 			return moving * swaying * swaying * (3 - 2 * swaying);
 		}
 
-		private float pictureAlpha() {
-			return alpha * stageAlpha();
+		private float stillAlpha() {
+			return stageAlpha() * (1 - alpha * alpha * (3 - 2 * alpha));
 		}
 
 		@Override
@@ -670,8 +671,8 @@ public class HeroScene extends Group {
 			if (picture != null) {
 				air = Math.min(1, air + 3 * step);
 				//slow phones only get the still, as that is a lot less to draw
-				if (!slow || moving > 0) alpha = Math.min(1, alpha + 3 * step);
-				else alpha = Math.max(0, alpha - step);
+				if (slow && moving <= 0) alpha = Math.max(0, alpha - step);
+				else if (fade >= 1) alpha = Math.min(1, alpha + 3 * step);
 				scenery.visible = alpha > 0;
 				swaying = Math.min(1, swaying + 0.4f * step);
 			}
@@ -684,9 +685,10 @@ public class HeroScene extends Group {
 			}
 			if (slow) moving = Math.max(0, moving - 0.5f * t);
 
-			//a fire mostly glows, and sometimes sinks for a moment. The sun has slow clouds
-			lightDelay -= t;
-			if (lightDelay <= 0) {
+			//a fire mostly glows, and sometimes sinks for a moment. The sun has slow clouds. But
+			//not while the still vanishes, as that is always bright
+			if (alpha >= 1) lightDelay -= t;
+			if (lightDelay < 0) {
 				lightDelay = place.fire ? Random.Float(0.25f, 0.8f) : Random.Float(2.5f, 5);
 				lightGoal = !place.fire ? Random.Float(0.78f, 1) : Random.Float() < 0.08f ? MIN_LIGHT : Random.Float(0.86f, 1);
 			}
@@ -744,7 +746,7 @@ public class HeroScene extends Group {
 			still.scale.set(ph / still.height);
 			still.x = px + (ph * 16/9f - still.width()) / 2;
 			still.y = py;
-			still.am = stageAlpha();
+			still.am = stillAlpha();
 			still.visible = alpha < 1;
 
 			//a slow sway of the camera
@@ -882,14 +884,14 @@ public class HeroScene extends Group {
 			public void draw() {
 				super.draw();
 				//nothing shines through it, which is less work for the phone
-				if (pictureAlpha() >= 1) Blending.disable();
-				draw(picture, used, pictureAlpha());
+				Blending.disable();
+				draw(picture, used, 1);
 				Blending.enable();
 			}
 
 			/** Draws parts of the picture once more. */
 			void paint(Quads parts, int count) {
-				parts.draw(picture, count, pictureAlpha());
+				parts.draw(picture, count, 1);
 				shine(parts, count);
 			}
 
@@ -898,7 +900,7 @@ public class HeroScene extends Group {
 				float more = moving * (light - MIN_LIGHT);
 				if (more > 0.004f && lit > 0) {
 					Blending.setLightMode();
-					parts.draw(glow, lit, pictureAlpha() * more);
+					parts.draw(glow, lit, more);
 					Blending.setNormalMode();
 				}
 			}
@@ -1010,7 +1012,7 @@ public class HeroScene extends Group {
 			@Override
 			public void draw() {
 				super.draw();
-				if (used > 0) draw(TextureCache.createGradient(FLAMES), used, pictureAlpha());
+				if (used > 0) draw(TextureCache.createGradient(FLAMES), used, 1);
 			}
 		}
 
@@ -1111,8 +1113,8 @@ public class HeroScene extends Group {
 				float strength = glow[step()] * (1 - part) + glow[(step() + 1) % glow.length] * part;
 				//the flames cover what is behind them, the light around them is added to it
 				Gdx.gl.glBlendFunc(Gdx.gl.GL_ONE, Gdx.gl.GL_ONE_MINUS_SRC_ALPHA);
-				draw(picture, 0, 1, pictureAlpha() * strength, pictureAlpha() * strength);
-				draw(picture, 1, pieces(), pictureAlpha(), pictureAlpha());
+				draw(picture, 0, 1, strength, strength);
+				draw(picture, 1, pieces(), 1, 1);
 				Blending.setNormalMode();
 			}
 		}
@@ -1148,7 +1150,7 @@ public class HeroScene extends Group {
 				//things at the edge of the picture end there, like the picture does
 				float margin = tall ? (1 - TALL_PART) / 2 * 16/9f * ph : 0;
 				script.clip(Camera.main, px + margin, py, px + ph * 16/9f - margin, py + ph);
-				script.draw(buffer, parts.count, picture.width, picture.height, pictureAlpha());
+				script.draw(buffer, parts.count, picture.width, picture.height);
 				NoosaScript.get().resetCamera();
 			}
 
@@ -1242,7 +1244,7 @@ public class HeroScene extends Group {
 				//a torch doesn't change them, but clouds do
 				float strength = 0.87f + (place.fire ? 0 : moving * (2 * light - 1.87f));
 				Blending.setLightMode();
-				draw(picture, lit, pictureAlpha() * strength);
+				draw(picture, lit, strength);
 				Blending.setNormalMode();
 			}
 		}
