@@ -41,8 +41,8 @@ import java.util.Locale;
  * so are beams of light, which stay straight;</li>
  * <li>what moves was cut out: plants sway in the wind, books float. All of it is drawn at
  * once from a second picture, and the graphics chip moves it (see {@link WindScript});</li>
- * <li>fire is made of squares that change their color, and the things in front of it are
- * drawn once more;</li>
+ * <li>the Mage's fire is made of squares that change their color, and the things in front of
+ * it are drawn once more. Torches and candles are small pictures that take turns;</li>
  * <li>everything in the air (snow, embers, leaves, dust) is drawn at once.</li>
  * </ul>
  * The hero is drawn on top, in whole screen pixels, so they stay sharp. If a phone still
@@ -90,6 +90,10 @@ public class HeroScene extends Group {
 	//colors of fire, from the coolest to the hottest
 	private static final int[] FLAMES = {0xFF962808, 0xFFD63C0C, 0xFFF06E14, 0xFFF2BC1C,
 			0xFFF0EE34, 0xFFF4F37D, 0xFFF5F4E8, 0xFFFAFAF8};
+
+	//flames of torches and candles that are seen at once, and how many points of the picture
+	//one of their glow covers
+	private static final int MAX_PIECES = 16, GLOW_SIZE = 8;
 
 	private static boolean slow; //this phone can't keep up
 
@@ -144,7 +148,12 @@ public class HeroScene extends Group {
 			return "splashes/" + name().toLowerCase(Locale.ENGLISH) + "/";
 		}
 
-		//if there is a fire that isn't in the picture
+		//if there are streams of fire
+		boolean streams() {
+			return this == MAGE;
+		}
+
+		//if there are torches or candles
 		boolean flames() {
 			return this == MAGE || this == ROGUE || this == CLERIC;
 		}
@@ -266,7 +275,7 @@ public class HeroScene extends Group {
 			files = new String[]{name + ".jpg", name + "_depth.png",
 					place.dir() + "air.png",
 					place.glow ? name + "_glow.png" : null, place.beams ? name + "_beam.png" : null,
-					name + "_parts.png"};
+					name + "_parts.png", place.flames() ? name + "_flames.png" : null};
 			setDaemon(true);
 			setPriority(MIN_PRIORITY);
 		}
@@ -422,12 +431,16 @@ public class HeroScene extends Group {
 		}
 
 		protected void draw(SmartTexture tx, int count, float alpha) {
+			draw(tx, 0, count, 1, alpha);
+		}
+
+		protected void draw(SmartTexture tx, int first, int count, float color, float alpha) {
 			NoosaScript script = NoosaScript.get();
 			tx.bind();
 			script.camera(camera());
 			script.uModel.valueM4(matrix);
-			script.lighting(1, 1, 1, alpha, 0, 0, 0, 0);
-			script.drawQuadSet(buffer, count, 0);
+			script.lighting(color, color, color, alpha, 0, 0, 0, 0);
+			script.drawQuadSet(buffer, count, first);
 		}
 
 		@Override
@@ -525,6 +538,7 @@ public class HeroScene extends Group {
 		private Beams beams;
 		private Fire fire;
 		private Front inFront; //of the fire
+		private Flames flames;
 		private Moving farParts, nearParts; //behind and in front of the fire
 		private Flakes farFlakes, nearFlakes;
 		private final boolean tall;
@@ -585,7 +599,8 @@ public class HeroScene extends Group {
 				SmartTexture things = texture(maps[5], Texture.LINEAR);
 				scenery.add(farParts = new Moving(parts[0], things));
 				if (place.glow) scenery.add(new Glow(grid));
-				if (place.flames()) addFire(grid);
+				if (place.streams()) addFire(grid);
+				if (place.flames()) addFlames(grid);
 				scenery.add(nearParts = new Moving(parts[1], things));
 				if (place.beams) scenery.add(beams = new Beams(maps[4]));
 				behind.add(farFlakes = new Flakes(flakes, 34, FOCUS, 15.5f, 0));
@@ -604,6 +619,16 @@ public class HeroScene extends Group {
 			try {
 				scenery.add(fire = new Fire(in, in.readShort()));
 				scenery.add(inFront = new Front(in, in.readShort(), grid));
+			} finally {
+				in.close();
+			}
+		}
+
+		private void addFlames(Grid grid) throws IOException {
+			DataInputStream in = new DataInputStream(new BufferedInputStream(
+					Gdx.files.internal(place.dir() + (tall ? "tall" : "wide") + "_flames.bin").read()));
+			try {
+				scenery.add(flames = new Flames(in, texture(maps[6], Texture.LINEAR), grid));
 			} finally {
 				in.close();
 			}
@@ -705,6 +730,7 @@ public class HeroScene extends Group {
 				farFlakes.move(t);
 				nearFlakes.move(t);
 				if (fire != null) fire.move(moving * t);
+				if (flames != null) flames.move(moving * t);
 				windTime = (windTime + moving * t) % WindScript.LOOP;
 			}
 		}
@@ -751,6 +777,7 @@ public class HeroScene extends Group {
 				fire.place(swayX, swayY);
 				inFront.place(swayX, swayY);
 			}
+			if (flames != null) flames.place(swayX, swayY);
 			farParts.place(swayX, swayY);
 			nearParts.place(swayX, swayY);
 			farFlakes.place(swayX);
@@ -894,11 +921,10 @@ public class HeroScene extends Group {
 			}
 		}
 
-		/** Streams of fire and the flames of candles: squares that change their color. */
+		/** Streams of fire: squares that change their color. */
 		private class Fire extends Quads {
 
 			private static final int STEPS = 12;    //how often they change, per second
-			private static final int CANDLE = 5;    //only candles are this short
 
 			private final byte[] noise = new byte[64 * 8];
 			private final Stream[] streams;
@@ -950,13 +976,9 @@ public class HeroScene extends Group {
 				if (step == (int) (burning * STEPS)) return;
 				step = (int) (burning * STEPS);
 				float time = step / (float) STEPS;
-				for (int i = 0; i < color.length; i++) {
-					int s = stream[i];
-					color[i] = streams[s].length < CANDLE ? candle(i, s, time) : flowing(i, s, time);
-				}
+				for (int i = 0; i < color.length; i++) color[i] = flowing(i, stream[i], time);
 			}
 
-			//big flames are slower than small ones
 			private int flowing(int i, int s, float time) {
 				float a = along[i], b = across[i];
 				float n = (noise((a - 9 * time) / 12 + s * 7.3f, b / 2.4f + s)
@@ -964,23 +986,6 @@ public class HeroScene extends Group {
 						+ 0.25f * noise((a - 20 * time) / 3 + s * 5.7f, b / 0.8f + s + 5)) / 1.75f;
 				float h = heat[i] + (n - 0.5f) * 1.55f - 0.18f;
 				return h <= 0 ? -1 : Math.min(7, (int) (h / 0.95f * streams[s].heat * 0.86f * 8.8f));
-			}
-
-			//bright at the bottom, with a tip that is sometimes gone. If a candle is two squares
-			//wide the tip leans to one side
-			private int candle(int i, int s, float time) {
-				float n = noise(time * 3.1f + s * 9.7f, s);
-				int above = along[i];
-				if (streams[s].width > 1) {
-					if (above == 0) return n > 0.3f ? 6 : 5;
-					if (above == 1) return n > 0.5f ? 5 : 4;
-					boolean left = noise(time * 1.3f + s * 5.3f, s + 4) > 0.5f;
-					if (left != (across[i] == 0)) return above == 2 && n > 0.66f ? 2 : -1;
-					above--;
-				}
-				if (above == 0) return n > 0.3f ? 6 : 5;
-				if (above == 1) return n > 0.62f ? 3 : n > 0.34f ? 2 : -1;
-				return n > 0.72f ? 1 : -1;
 			}
 
 			void place(float swayX, float swayY) {
@@ -1006,6 +1011,109 @@ public class HeroScene extends Group {
 			public void draw() {
 				super.draw();
 				if (used > 0) draw(TextureCache.createGradient(FLAMES), used, pictureAlpha());
+			}
+		}
+
+		/**
+		 * The flames of torches and candles. They were made in 3D like the picture, with the same
+		 * light and blur: a small picture of each flame for each step, and the glow around all of
+		 * them, which gets stronger and weaker. Each flame moves with the place in the picture
+		 * where it burns, so it never leaves its candle.
+		 */
+		private class Flames extends Quads {
+
+			private final SmartTexture picture;
+			private final int speed;            //steps per second
+			private final float[] glow;         //how strong it is in each step
+			private final float[] near;         //for each flame, and then the glow, as in the grid
+			private final int[] first;          //the first piece of each step, and the end of the last one
+			private final int[] flame;          //the one that each piece belongs to. The glow is the first piece
+			private final int[] sides;          //of the pieces: place and size in the picture, place and size in the texture
+			private float burning;
+
+			Flames(DataInputStream in, SmartTexture picture, Grid grid) throws IOException {
+				super(1 + MAX_PIECES);
+				this.picture = picture;
+				speed = in.readByte();
+				glow = new float[in.readByte()];
+				near = new float[in.readByte() + 1];
+				int[] big = new int[6]; //the glow is as smooth as a much smaller picture
+				for (int i = 0; i < big.length; i++) big[i] = in.readShort();
+				for (int i = 0; i < glow.length; i++) glow[i] = in.readByte() / 100f;
+				float height = tall ? TALL_HEIGHT : WIDE_HEIGHT, width = height * 16/9f * (tall ? TALL_PART : 1);
+				for (int i = 0; i < near.length - 1; i++) {
+					near[i] = grid.nearAt(in.readShort() / width, in.readShort() / height);
+					near[near.length - 1] += near[i] / (near.length - 1);
+				}
+
+				int count = 1 + in.readShort();
+				first = new int[glow.length + 1];
+				flame = new int[count];
+				sides = new int[8 * count];
+				flame[0] = near.length - 1;
+				for (int i = 0; i < 4; i++) sides[i] = GLOW_SIZE * big[i];
+				sides[4] = big[4];
+				sides[5] = big[5];
+				sides[6] = big[2];
+				sides[7] = big[3];
+				for (int i = 1; i < count; i++) {
+					//sorted by their steps
+					first[in.readByte() + 1] = i + 1;
+					flame[i] = in.readByte();
+					for (int j = 0; j < 6; j++) sides[8 * i + j] = in.readShort();
+					sides[8 * i + 6] = sides[8 * i + 2];
+					sides[8 * i + 7] = sides[8 * i + 3];
+				}
+				first[0] = 1;
+				for (int i = 1; i < first.length; i++) first[i] = Math.max(first[i], first[i - 1]);
+			}
+
+			void move(float t) {
+				burning = (burning + t * speed) % glow.length;
+			}
+
+			private int step() {
+				return Math.min(glow.length - 1, (int) burning);
+			}
+
+			private int pieces() {
+				return Math.min(MAX_PIECES, first[step() + 1] - first[step()]);
+			}
+
+			void place(float swayX, float swayY) {
+				put(0, 0, swayX, swayY);
+				for (int i = 0; i < pieces(); i++) put(1 + i, first[step()] + i, swayX, swayY);
+				changed();
+			}
+
+			private void put(int quad, int piece, float swayX, float swayY) {
+				float scale = ph / (tall ? TALL_HEIGHT : WIDE_HEIGHT);
+				float w = ph * 16/9f * (tall ? TALL_PART : 1), edge = px + (ph * 16/9f - w) / 2;
+				int s = 8 * piece;
+				float left = edge + sides[s] * scale - swayX / VIEW * near[flame[piece]] * ph;
+				float top = py + sides[s + 1] * scale + swayY / VIEW * near[flame[piece]] * ph;
+				float width = sides[s + 2] * scale, height = sides[s + 3] * scale;
+				//they end where the picture does
+				float from = GameMath.gate(0, (edge - left) / width, 1), to = GameMath.gate(0, (edge + w - left) / width, 1);
+				for (int corner = 0, i = 16 * quad; corner < 4; corner++) {
+					float x = corner == 1 || corner == 2 ? to : from, y = corner >= 2 ? 1 : 0;
+					v[i++] = left + x * width;
+					v[i++] = top + y * height;
+					v[i++] = (sides[s + 4] + x * sides[s + 6]) / picture.width;
+					v[i++] = (sides[s + 5] + y * sides[s + 7]) / picture.height;
+				}
+			}
+
+			@Override
+			public void draw() {
+				super.draw();
+				float part = burning - step();
+				float strength = glow[step()] * (1 - part) + glow[(step() + 1) % glow.length] * part;
+				//the flames cover what is behind them, the light around them is added to it
+				Gdx.gl.glBlendFunc(Gdx.gl.GL_ONE, Gdx.gl.GL_ONE_MINUS_SRC_ALPHA);
+				draw(picture, 0, 1, pictureAlpha() * strength, pictureAlpha() * strength);
+				draw(picture, 1, pieces(), pictureAlpha(), pictureAlpha());
+				Blending.setNormalMode();
 			}
 		}
 
@@ -1070,12 +1178,14 @@ public class HeroScene extends Group {
 					//in parts of the picture, which can be too narrow for it
 					float u1 = GameMath.gate(0, (sides[n] * 9/16f - 0.5f) / part + 0.5f, 1);
 					float u2 = GameMath.gate(0, (sides[n + 1] * 9/16f - 0.5f) / part + 0.5f, 1);
-					float near = grid.nearAt((u1 + u2) / 2, (sides[n + 2] + sides[n + 3]) / 2);
-					float left = px + ((1 - part) / 2 * 16/9f - swayX / VIEW * near) * ph, top = py + swayY / VIEW * near * ph;
+					//most of them are strips on top of each other. The edge between two has to be the same
+					//line for both, or the fire could be seen between them. So all on one side of the
+					//picture move up and down like the place in the middle of them
+					float middle = ((sides[n] + sides[n + 1] < 16/9f ? 0.41f : 0.55f) - 0.5f) / part + 0.5f;
 					for (int corner = 0; corner < 4; corner++) {
 						float u = corner == 1 || corner == 2 ? u2 : u1, y = corner >= 2 ? sides[n + 3] : sides[n + 2];
-						v[i++] = left + u * part * 16/9f * ph;
-						v[i++] = top + y * ph;
+						v[i++] = px + (((1 - part) / 2 + u * part) * 16/9f - swayX / VIEW * grid.nearAt(u, y)) * ph;
+						v[i++] = py + (y + swayY / VIEW * grid.nearAt(middle, y)) * ph;
 						v[i++] = u;
 						v[i++] = y;
 					}
