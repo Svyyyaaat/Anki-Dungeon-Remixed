@@ -142,7 +142,7 @@ public class HeroSelectScene extends PixelScene {
 		PixelScene.align(background);
 		add(background);
 
-		//Cram Dungeon: the splash art moves, and is drawn right on top of the plain one
+		//Cram Dungeon: shows the splash art of the selected hero, which moves, on top of the plain background
 		add(heroScene = new HeroScene(background));
 
 		//Cram Dungeon: tapping the splash art 9 times starts the run with the Kitsune's look.
@@ -463,16 +463,7 @@ public class HeroSelectScene extends PixelScene {
 		GamesInProgress.selectedClass = cl;
 		GamesInProgress.randomizedClass = false;
 
-		try {
-			//loading these big jpgs fails sometimes, so we have a catch for it
-			background.texture(cl.splashArt());
-		} catch (Exception e){
-			Game.reportException(e);
-			background.texture(TextureCache.createSolid(0xFF2d2f31));
-			background.frame(0, 0, 800, 450);
-		}
-		background.visible = true;
-		background.hardlight(1.5f,1.5f,1.5f);
+		//Cram Dungeon: HeroScene shows the splash art, and slowly goes from one to the next
 
 		float leftPortion = Math.max(100, (Camera.main.width - insets.left - insets.right)/3f);
 

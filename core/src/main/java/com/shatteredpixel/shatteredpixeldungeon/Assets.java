@@ -245,7 +245,7 @@ public class Assets {
 	}
 
 	public static class Splashes {
-		//Cram Dungeon: stills of the moving ones (see HeroScene). The original ones are splashes/warrior.jpg etc.
+		//Cram Dungeon: stills of the moving ones, without the hero (see HeroScene). The original ones are splashes/warrior.jpg etc.
 		public static final String WARRIOR  = "splashes/warrior/plain.jpg";
 		public static final String MAGE     = "splashes/mage/plain.jpg";
 		public static final String ROGUE    = "splashes/rogue/plain.jpg";
