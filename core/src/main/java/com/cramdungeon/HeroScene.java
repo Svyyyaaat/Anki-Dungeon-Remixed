@@ -47,8 +47,8 @@ public class HeroScene extends Group {
 
 	//where things are in the pictures, from the 3D camera. 0,0 is the top left, 1 the height
 	private static final float FEET_X = 0.5f * 16/9f;
-	private static final float BALL_X = 0.98359f, BALL_Y = 0.76549f;
-	private static final float PIXEL  = 0.0076453f; //one of the hero's pixels
+	private static final float BALL_X = 1.0394f, BALL_Y = 0.7720f;
+	private static final float PIXEL  = 0.0107f;    //one of the hero's pixels
 	private static final float FOCUS  = 8.961f;     //how far away the hero is
 	private static final float VIEW   = 0.9123f;    //height of the picture, one unit away
 	private static final float PITCH_SIN = 0.1342f, PITCH_COS = 0.9910f, CAMERA_Z = 3.4f;
@@ -64,8 +64,8 @@ public class HeroScene extends Group {
 	private static final int TALL_HEIGHT = 2048, WIDE_HEIGHT = 1152;
 	private static final float[] SIZES = {0.5f, 0.75f, 1};
 
-	//the Oni's ball
-	private static final int BALL_LEFT = 132, BALL_SIZE = 11;
+	//the Oni's ball, and its shadow below it
+	private static final int BALL_LEFT = 132, BALL_SIZE = 11, SHADOW_HEIGHT = 4;
 
 	//if most frames take longer than at this many per second, the camera and the light stop moving
 	private static final float SLOW = 25;
@@ -171,7 +171,7 @@ public class HeroScene extends Group {
 	private Grid picture;
 	private Beams beams;
 	private Flakes farFlakes, nearFlakes;
-	private Image hero, heroLit, ball, ballLit;
+	private Image hero, heroLit, ball, ballLit, ballShadow;
 
 	public HeroScene(Image plain) {
 		this.plain = plain;
@@ -333,6 +333,7 @@ public class HeroScene extends Group {
 			add(hero = new Image(people, 0, 0, place.width, place.height));
 			add(heroLit = new Image(people, 0, place.height, place.width, place.height));
 			if (place == Place.ONI) {
+				add(ballShadow = new Image(people, BALL_LEFT, 2 * BALL_SIZE, BALL_SIZE, SHADOW_HEIGHT));
 				add(ball = new Image(people, BALL_LEFT, 0, BALL_SIZE, BALL_SIZE));
 				add(ballLit = new Image(people, BALL_LEFT, BALL_SIZE, BALL_SIZE, BALL_SIZE));
 			}
@@ -360,7 +361,7 @@ public class HeroScene extends Group {
 		alpha = 0;
 		picture = null;
 		beams = null;
-		ball = ballLit = null;
+		ball = ballLit = ballShadow = null;
 		for (Gizmo g : members.toArray(new Gizmo[0])) {
 			if (g == null) continue;
 			remove(g);
@@ -480,6 +481,10 @@ public class HeroScene extends Group {
 		if (ball != null) {
 			float up = hop < 0 ? 0 : hop < 0.7f ? 4 * arc(hop / 0.7f) : arc((hop - 0.7f) / 0.3f);
 			put(ball, ballLit, p, px + BALL_X * ph - 5.5f * p, py + BALL_Y * ph - (9 + Math.round(up)) * p);
+			ballShadow.scale.set(p);
+			ballShadow.x = ball.x;
+			ballShadow.y = align(py + BALL_Y * ph - p);
+			ballShadow.am = alpha * (1 - up / 8);
 		}
 
 		farFlakes.place(swayX);
