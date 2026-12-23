@@ -43,12 +43,12 @@ public class OniScene extends Group {
 	private static final String DIR = "splashes/oni/";
 
 	//where things are in the picture, from the scene's 3D camera. 0,0 is its top left, 1 its height
-	private static final float FEET_X = 0.5f * 16/9f, FEET_Y = 0.83196f;
-	private static final float BALL_X = 0.98343f, BALL_Y = 0.83802f;
-	private static final float PIXEL  = 0.0076459f; //one of her pixels
-	private static final float FOCUS  = 10.483f;    //how far away she is
-	private static final float VIEW   = 0.7798f;    //height of the picture, one unit away
-	private static final float PITCH_SIN = 0.1547f, PITCH_COS = 0.9880f, CAMERA_Z = 4.4f;
+	private static final float FEET_X = 0.5f * 16/9f, FEET_Y = 0.76003f;
+	private static final float BALL_X = 0.98359f, BALL_Y = 0.76549f;
+	private static final float PIXEL  = 0.0076453f; //one of her pixels
+	private static final float FOCUS  = 8.961f;     //how far away she is
+	private static final float VIEW   = 0.9123f;    //height of the picture, one unit away
+	private static final float PITCH_SIN = 0.1342f, PITCH_COS = 0.9910f, CAMERA_Z = 3.4f;
 
 	//the part of the picture's width that the upright pictures show
 	private static final float TALL_PART = 1312/3640f;
@@ -82,7 +82,7 @@ public class OniScene extends Group {
 
 	private float light = 1, lightGoal = 1, lightDelay;
 	private int view = RIGHT, nextView;
-	private float viewDelay = 6;
+	private float viewDelay = 5;
 	private float hop = -1, hopDelay = 9;
 	private float breath, breathDelay = 3;
 
@@ -210,7 +210,7 @@ public class OniScene extends Group {
 		if (viewDelay <= 0) {
 			if (view == FRONT) {
 				view = nextView;
-				viewDelay = view == RIGHT ? Random.Float(9, 15) : Random.Float(4, 6);
+				viewDelay = view == RIGHT ? Random.Float(4.5f, 5.5f) : Random.Float(2.5f, 3.5f);
 			} else {
 				nextView = view == RIGHT ? LEFT : RIGHT;
 				view = FRONT;
@@ -501,7 +501,7 @@ public class OniScene extends Group {
 				if (!sharp) size += blur;
 
 				//those in front of the door catch its light
-				float dx = (x - FEET_X) / 0.22f, dy = (y - 0.52f) / 0.12f;
+				float dx = (x - FEET_X) / 0.22f, dy = (y - 0.48f) / 0.12f;
 				int warm = (int) GameMath.gate(0, 4 * (1.3f - (float) Math.sqrt(dx * dx + dy * dy)), 3);
 
 				//only over the picture, which doesn't fill a wide screen
