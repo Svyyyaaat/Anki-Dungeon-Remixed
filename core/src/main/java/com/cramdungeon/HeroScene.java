@@ -25,6 +25,7 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -32,19 +33,20 @@ import java.util.Locale;
 
 /**
  * The splash art of the hero select screen: a small 3D scene that moves, one for each class.
- * It has to run on any phone, so nearly everything is in one picture that was rendered in
- * advance, and drawing it costs about as much as a plain one:
+ * It has to run on any phone, so it was rendered in advance, and is drawn in a few big steps:
  * <ul>
- * <li>the picture is drawn as a grid, whose points move a little depending on how far away
- * they are, which looks like a swaying camera;</li>
+ * <li>the picture has everything that stays where it is. It is drawn as a grid, whose points
+ * move a little depending on how far away they are, which looks like a swaying camera;</li>
  * <li>the light that changes is a tiny second picture, added only where it is seen, and
  * so are beams of light, which stay straight;</li>
- * <li>the Mage's fire isn't in the picture. It is made of squares that change their color,
- * and the things in front of it are drawn once more;</li>
+ * <li>what moves was cut out: plants sway in the wind, books float. All of it is drawn at
+ * once from a second picture, and the graphics chip moves it (see {@link WindScript});</li>
+ * <li>fire is made of squares that change their color, and the things in front of it are
+ * drawn once more;</li>
  * <li>everything in the air (snow, embers, leaves, dust) is drawn at once.</li>
  * </ul>
  * The hero is drawn on top, in whole screen pixels, so they stay sharp. If a phone still
- * can't keep up, the camera, the light and the fire stop moving.
+ * can't keep up, the camera, the light, the wind and the fire stop moving, and only a still is left.
  *
  * Until the picture is loaded there is a small still of the same place behind the hero, and
  * for good if it can't be loaded. Each hero's scene slowly covers the one before.
@@ -144,7 +146,7 @@ public class HeroScene extends Group {
 
 		//if there is a fire that isn't in the picture
 		boolean flames() {
-			return this == MAGE;
+			return this == MAGE || this == ROGUE || this == CLERIC;
 		}
 
 		float feet() {
@@ -215,7 +217,7 @@ public class HeroScene extends Group {
 			} else if (stages.size() == 1) {
 				//the pictures are big, so the last ones are gone before these are drawn
 				Pixmap[] maps = loader.take();
-				if (maps != null) current.build(maps);
+				if (maps != null) current.build(maps, loader.parts());
 			}
 		}
 		super.update();
@@ -248,19 +250,23 @@ public class HeroScene extends Group {
 
 		private final Place place;
 		private final String[] files;
+		private final String list; //of the parts
 		private final float size;
 
 		private Pixmap[] maps;
+		private Parts[] parts;
 		private boolean unwanted, failed;
 
 		Loader(Place place, boolean tall, float size) {
 			super("hero scene");
 			this.place = place;
+			list = place.dir() + (tall ? "tall" : "wide") + "_parts.bin";
 			this.size = size;
 			String name = place.dir() + (tall ? "tall" : "wide");
 			files = new String[]{name + ".jpg", name + "_depth.png",
 					place.dir() + "air.png",
-					place.glow ? name + "_glow.png" : null, place.beams ? name + "_beam.png" : null};
+					place.glow ? name + "_glow.png" : null, place.beams ? name + "_beam.png" : null,
+					name + "_parts.png"};
 			setDaemon(true);
 			setPriority(MIN_PRIORITY);
 		}
@@ -276,8 +282,10 @@ public class HeroScene extends Group {
 					if (files[i] != null) result[i] = new Pixmap(Gdx.files.internal(files[i]));
 					if (i == 0 && size < 1) result[0] = shrink(result[0], size);
 				}
+				Parts[] parts = readParts(list);
 				synchronized (this) {
 					if (!unwanted) {
+						this.parts = parts;
 						maps = result;
 						return;
 					}
@@ -297,6 +305,10 @@ public class HeroScene extends Group {
 			Pixmap[] result = maps;
 			maps = null;
 			return result;
+		}
+
+		synchronized Parts[] parts() {
+			return parts;
 		}
 
 		synchronized boolean failed() {
@@ -425,6 +437,51 @@ public class HeroScene extends Group {
 		}
 	}
 
+	/** Where the things are that move by themselves, and how they do it. */
+	private static class Parts {
+
+		private final int count;
+		private final FloatBuffer data;
+
+		Parts(DataInputStream in, int count) throws IOException {
+			this.count = count;
+			data = ByteBuffer.allocateDirect(count * 4 * WindScript.CORNER * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+			float[] corner = new float[WindScript.CORNER];
+			for (int i = 0; i < count; i++) {
+				//the same for all corners: where it is in the texture, and then see WindScript
+				int left = in.readShort(), top = in.readShort(), right = in.readShort(), bottom = in.readShort();
+				corner[6] = in.readShort() / 200000f;
+				corner[7] = in.readByte() / 100f;
+				corner[10] = in.readByte();
+				//neighbours overlap a bit, so that no gap can open between them
+				float over = in.readByte() / 100f;
+				corner[8] = in.readShort() / 1000f;
+				for (int c = 0; c < 4; c++) {
+					corner[0] = in.readFloat();
+					corner[1] = in.readFloat();
+					corner[2] = in.readShort() / 100000f;
+					corner[3] = in.readShort() / 200000f;
+					corner[4] = c == 1 || c == 2 ? right + over : left - over;
+					corner[5] = c >= 2 ? bottom + over : top - over;
+					corner[9] = in.readShort() / 200000f;
+					data.put(corner);
+				}
+			}
+			((Buffer) data).position(0);
+		}
+	}
+
+	//those behind the fire, and those in front of it
+	private static Parts[] readParts(String file) throws IOException {
+		DataInputStream in = new DataInputStream(new BufferedInputStream(Gdx.files.internal(file).read()));
+		try {
+			int count = in.readShort(), behind = in.readShort();
+			return new Parts[]{new Parts(in, behind), new Parts(in, count - behind)};
+		} finally {
+			in.close();
+		}
+	}
+
 	/** Where the squares of one stream of fire are. */
 	private static class Stream {
 
@@ -461,13 +518,14 @@ public class HeroScene extends Group {
 		private final Image still;
 		private final Image hero, heroLit;
 		private Image ball, ballLit, ballShadow;
-		private final Group behind = new Group(), front = new Group(); //of the hero
+		private final Group scenery = new Group(), behind = new Group(), front = new Group(); //of the hero
 
 		private Pixmap[] maps; //what the place is drawn with
 		private Grid picture;
 		private Beams beams;
 		private Fire fire;
 		private Front inFront; //of the fire
+		private Moving farParts, nearParts; //behind and in front of the fire
 		private Flakes farFlakes, nearFlakes;
 		private final boolean tall;
 		private boolean failed;
@@ -475,11 +533,13 @@ public class HeroScene extends Group {
 		private float px, py, ph; //the picture's place and height on the screen
 		private float fade;       //how much of the stage can be seen
 		private float alpha;      //and of the picture, on top of the still
+		private float air;        //and of what is in the air
 		private float time;
 
 		private float slowFrames; //the part of the last frames that were too slow
 		private float moving = slow ? 0 : 1;
-		private float swaying;    //the camera starts slowly
+		private float swaying;    //the camera and the wind start slowly
+		private float windTime;
 
 		private float light = 1, lightGoal = 1, lightDelay;
 		private int view, nextView; //0 is to the right, the last one to the left
@@ -496,6 +556,7 @@ public class HeroScene extends Group {
 			SmartTexture tx = texture(people, Texture.NEAREST);
 
 			add(still);
+			add(scenery);
 			add(behind);
 			if (place == Place.ONI) {
 				add(ballShadow = new Image(tx, BALL_LEFT, 2 * BALL_SIZE, BALL_SIZE, SHADOW_HEIGHT));
@@ -515,20 +576,24 @@ public class HeroScene extends Group {
 			return loader;
 		}
 
-		void build(Pixmap[] maps) {
+		void build(Pixmap[] maps, Parts[] parts) {
 			this.maps = maps;
 			try {
 				SmartTexture flakes = texture(maps[2], Texture.LINEAR);
 				Grid grid = new Grid(maps[0], maps[3], maps[1]);
-				behind.add(grid);
-				if (place.beams) behind.add(beams = new Beams(maps[4]));
+				scenery.add(grid);
+				SmartTexture things = texture(maps[5], Texture.LINEAR);
+				scenery.add(farParts = new Moving(parts[0], things));
+				if (place.glow) scenery.add(new Glow(grid));
 				if (place.flames()) addFire(grid);
+				scenery.add(nearParts = new Moving(parts[1], things));
+				if (place.beams) scenery.add(beams = new Beams(maps[4]));
 				behind.add(farFlakes = new Flakes(flakes, 34, FOCUS, 15.5f, 0));
 				front.add(nearFlakes = new Flakes(flakes, 18, 4, FOCUS, 3));
 				picture = grid;
 			} catch (Throwable e) {
 				failed = true;
-				behind.visible = front.visible = false;
+				scenery.visible = behind.visible = front.visible = false;
 				Game.reportException(e);
 			}
 		}
@@ -537,8 +602,8 @@ public class HeroScene extends Group {
 			DataInputStream in = new DataInputStream(new BufferedInputStream(
 					Gdx.files.internal(place.dir() + "fire.bin").read()));
 			try {
-				behind.add(fire = new Fire(in, in.readShort()));
-				behind.add(inFront = new Front(in, in.readShort(), grid));
+				scenery.add(fire = new Fire(in, in.readShort()));
+				scenery.add(inFront = new Front(in, in.readShort(), grid));
 			} finally {
 				in.close();
 			}
@@ -562,6 +627,10 @@ public class HeroScene extends Group {
 			return fade * fade * (3 - 2 * fade);
 		}
 
+		private float wind() {
+			return moving * swaying * swaying * (3 - 2 * swaying);
+		}
+
 		private float pictureAlpha() {
 			return alpha * stageAlpha();
 		}
@@ -574,7 +643,11 @@ public class HeroScene extends Group {
 			float step = Math.min(t, 0.05f);
 			fade = Math.min(1, fade + step / FADE);
 			if (picture != null) {
-				alpha = Math.min(1, alpha + 3 * step);
+				air = Math.min(1, air + 3 * step);
+				//slow phones only get the still, as that is a lot less to draw
+				if (!slow || moving > 0) alpha = Math.min(1, alpha + 3 * step);
+				else alpha = Math.max(0, alpha - step);
+				scenery.visible = alpha > 0;
 				swaying = Math.min(1, swaying + 0.4f * step);
 			}
 
@@ -632,6 +705,7 @@ public class HeroScene extends Group {
 				farFlakes.move(t);
 				nearFlakes.move(t);
 				if (fire != null) fire.move(moving * t);
+				windTime = (windTime + moving * t) % WindScript.LOOP;
 			}
 		}
 
@@ -648,7 +722,7 @@ public class HeroScene extends Group {
 			still.visible = alpha < 1;
 
 			//a slow sway of the camera
-			float sway = moving * swaying * swaying * (3 - 2 * swaying);
+			float sway = wind();
 			float swayX = sway * SWAY_X * (float) Math.sin(time * 0.35f);
 			float swayY = sway * SWAY_Y * (float) Math.sin(time * 0.26f + 1);
 
@@ -677,6 +751,8 @@ public class HeroScene extends Group {
 				fire.place(swayX, swayY);
 				inFront.place(swayX, swayY);
 			}
+			farParts.place(swayX, swayY);
+			nearParts.place(swayX, swayY);
 			farFlakes.place(swayX);
 			nearFlakes.place(swayX);
 			boolean turning = view > 0 && view < place.views - 1;
@@ -780,14 +856,18 @@ public class HeroScene extends Group {
 				super.draw();
 				//nothing shines through it, which is less work for the phone
 				if (pictureAlpha() >= 1) Blending.disable();
-				paint(this, used, lit);
+				draw(picture, used, pictureAlpha());
+				Blending.enable();
 			}
 
-			/** Draws parts of the picture, and the light that is on the first ones. */
-			void paint(Quads parts, int count, int lit) {
+			/** Draws parts of the picture once more. */
+			void paint(Quads parts, int count) {
 				parts.draw(picture, count, pictureAlpha());
-				Blending.enable();
+				shine(parts, count);
+			}
 
+			/** Draws the light that is on the first ones. */
+			void shine(Quads parts, int lit) {
 				float more = moving * (light - MIN_LIGHT);
 				if (more > 0.004f && lit > 0) {
 					Blending.setLightMode();
@@ -797,11 +877,28 @@ public class HeroScene extends Group {
 			}
 		}
 
+		/** The light on the picture and on what moves in it. */
+		private class Glow extends Visual {
+
+			private final Grid grid;
+
+			Glow(Grid grid) {
+				super(0, 0, 0, 0);
+				this.grid = grid;
+			}
+
+			@Override
+			public void draw() {
+				super.draw();
+				grid.shine(grid, grid.lit);
+			}
+		}
+
 		/** Streams of fire and the flames of candles: squares that change their color. */
 		private class Fire extends Quads {
 
 			private static final int STEPS = 12;    //how often they change, per second
-			private static final int CANDLE = 3;    //only candles are this short
+			private static final int CANDLE = 5;    //only candles are this short
 
 			private final byte[] noise = new byte[64 * 8];
 			private final Stream[] streams;
@@ -855,7 +952,7 @@ public class HeroScene extends Group {
 				float time = step / (float) STEPS;
 				for (int i = 0; i < color.length; i++) {
 					int s = stream[i];
-					color[i] = streams[s].length < CANDLE ? candle(s, along[i], time) : flowing(i, s, time);
+					color[i] = streams[s].length < CANDLE ? candle(i, s, time) : flowing(i, s, time);
 				}
 			}
 
@@ -869,11 +966,21 @@ public class HeroScene extends Group {
 				return h <= 0 ? -1 : Math.min(7, (int) (h / 0.95f * streams[s].heat * 0.86f * 8.8f));
 			}
 
-			//a bright square, and the tip above it that is sometimes gone
-			private int candle(int s, int above, float time) {
+			//bright at the bottom, with a tip that is sometimes gone. If a candle is two squares
+			//wide the tip leans to one side
+			private int candle(int i, int s, float time) {
 				float n = noise(time * 3.1f + s * 9.7f, s);
+				int above = along[i];
+				if (streams[s].width > 1) {
+					if (above == 0) return n > 0.3f ? 6 : 5;
+					if (above == 1) return n > 0.5f ? 5 : 4;
+					boolean left = noise(time * 1.3f + s * 5.3f, s + 4) > 0.5f;
+					if (left != (across[i] == 0)) return above == 2 && n > 0.66f ? 2 : -1;
+					above--;
+				}
 				if (above == 0) return n > 0.3f ? 6 : 5;
-				return n > 0.62f ? 3 : n > 0.34f ? 2 : -1;
+				if (above == 1) return n > 0.62f ? 3 : n > 0.34f ? 2 : -1;
+				return n > 0.72f ? 1 : -1;
 			}
 
 			void place(float swayX, float swayY) {
@@ -899,6 +1006,48 @@ public class HeroScene extends Group {
 			public void draw() {
 				super.draw();
 				if (used > 0) draw(TextureCache.createGradient(FLAMES), used, pictureAlpha());
+			}
+		}
+
+		/** Plants, books and so on, the nearest ones last. */
+		private class Moving extends Visual {
+
+			private final Parts parts;
+			private final SmartTexture picture;
+			private Vertexbuffer buffer;
+			private float swayX, swayY;
+
+			Moving(Parts parts, SmartTexture picture) {
+				super(0, 0, 0, 0);
+				this.parts = parts;
+				this.picture = picture;
+			}
+
+			void place(float swayX, float swayY) {
+				this.swayX = swayX / VIEW;
+				this.swayY = swayY / VIEW;
+			}
+
+			@Override
+			public void draw() {
+				super.draw();
+				if (parts.count == 0) return;
+				if (buffer == null) buffer = new Vertexbuffer(parts.data);
+				picture.bind();
+				WindScript script = WindScript.get();
+				script.place(Camera.main, px, py, ph);
+				script.move(swayX, swayY, wind(), windTime);
+				//things at the edge of the picture end there, like the picture does
+				float margin = tall ? (1 - TALL_PART) / 2 * 16/9f * ph : 0;
+				script.clip(Camera.main, px + margin, py, px + ph * 16/9f - margin, py + ph);
+				script.draw(buffer, parts.count, picture.width, picture.height, pictureAlpha());
+				NoosaScript.get().resetCamera();
+			}
+
+			@Override
+			public void destroy() {
+				super.destroy();
+				if (buffer != null) buffer.delete();
 			}
 		}
 
@@ -937,7 +1086,7 @@ public class HeroScene extends Group {
 			@Override
 			public void draw() {
 				super.draw();
-				grid.paint(this, sides.length / 4, sides.length / 4);
+				grid.paint(this, sides.length / 4);
 			}
 		}
 
@@ -1139,7 +1288,7 @@ public class HeroScene extends Group {
 			public void draw() {
 				super.draw();
 				changed();
-				draw(flakes, count + extra, pictureAlpha());
+				draw(flakes, count + extra, air * stageAlpha());
 			}
 		}
 	}
