@@ -17,8 +17,11 @@ public final class Oni {
 
     public static final String SPRITES = "sprites/oni.png";
 
-    /** Her splash art, the size of the class ones. A png, as jpg would smudge its pixels. */
-    public static final String SPLASH = "splashes/oni.png";
+    /**
+     * Her splash art, the size of the class ones. It is only there until the moving one is
+     * loaded (see {@code com.cramdungeon.oni.OniScene}), or if a device can't show that.
+     */
+    public static final String SPLASH = "splashes/oni.jpg";
 
     /**
      * Her hair and horns reach outside the 12x15 hero frame, so they are a layer behind her.

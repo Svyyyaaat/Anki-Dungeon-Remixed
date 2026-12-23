@@ -23,6 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
 import com.cramdungeon.Kitsune;
 import com.cramdungeon.Oni;
+import com.cramdungeon.oni.OniScene;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -135,8 +136,16 @@ public class HeroSelectScene extends PixelScene {
 		PixelScene.align(background);
 		add(background);
 
-		OniSplash oniSplash = new OniSplash();
-		add(oniSplash);
+		//Cram Dungeon: the Oni's splash art moves, and is drawn right on top of the plain one
+		OniScene oniScene = new OniScene(){
+			@Override
+			public synchronized void draw() {
+				//the background moves in landscape
+				if (ready()) show(background, showing());
+				super.draw();
+			}
+		};
+		add(oniScene);
 
 		//Cram Dungeon: tapping the splash art 9 times starts the run with the Kitsune's look,
 		//holding it for 6 seconds starts it with the Oni's, while her splash art fades in over it.
@@ -146,6 +155,7 @@ public class HeroSelectScene extends PixelScene {
 			private float lastTap;
 			private HeroClass tappedClass;
 			private float held = -1; //seconds, or -1 when not held
+			private HeroClass lastClass;
 
 			@Override
 			protected void onPointerDown(PointerEvent event) {
@@ -161,14 +171,26 @@ public class HeroSelectScene extends PixelScene {
 			public void update() {
 				super.update();
 				HeroClass cl = GamesInProgress.selectedClass;
-				if (held < 0 || cl == null || !cl.isUnlocked()) {
-					oniSplash.show(oniSplash.am - 2*Game.elapsed);
-					return;
-				}
+				boolean holding = held >= 0 && cl != null && cl.isUnlocked();
+				if (holding) held += Game.elapsed;
+				if (held > 0.3f) oniScene.load(); //so that it is there in time
 
-				held += Game.elapsed;
-				//if it is still fading out from an earlier hold, carry on from there
-				oniSplash.show(Math.max(oniSplash.am, Oni.splashAlpha(held)));
+				float showing = oniScene.showing();
+				if (cl == HeroClass.ONI) {
+					//from the plain picture to the moving one, once that is loaded
+					showing = oniScene.ready() ? showing + 3*Game.elapsed : Math.max(showing, 0.01f);
+				} else if (cl != lastClass) {
+					showing = 0;
+				} else if (holding) {
+					//if it is still fading out from an earlier hold, carry on from there
+					showing = Math.max(showing, Oni.splashAlpha(held));
+				} else {
+					showing -= 2*Game.elapsed;
+				}
+				lastClass = cl;
+				oniScene.show(background, showing);
+				if (!holding) return;
+
 				if (held >= Oni.HOLD) {
 					held = -1;
 					Oni.selected = true;
@@ -482,40 +504,6 @@ public class HeroSelectScene extends PixelScene {
 			btnOptions.icon().hardlight(2f, 1.33f, 0.5f);
 		} else {
 			btnOptions.icon().resetColor();
-		}
-	}
-
-	//Cram Dungeon: the Oni's splash art, right on top of the class's
-	private class OniSplash extends Image {
-
-		private boolean loaded; //or at least tried to
-
-		{
-			alpha(0);
-			visible = false;
-		}
-
-		void show(float alpha){
-			alpha(GameMath.gate(0, alpha, 1));
-			//only loaded once it is needed
-			if (am > 0 && !loaded) {
-				loaded = true;
-				try {
-					texture(Oni.SPLASH);
-				} catch (Exception e){
-					Game.reportException(e);
-				}
-			}
-			visible = am > 0 && texture != null;
-		}
-
-		@Override
-		public void draw() {
-			//the background moves in landscape
-			x = background.x;
-			y = background.y;
-			scale.set(background.scale);
-			super.draw();
 		}
 	}
 
