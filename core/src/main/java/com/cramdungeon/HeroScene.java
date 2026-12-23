@@ -20,6 +20,9 @@ import com.watabou.noosa.Visual;
 import com.watabou.utils.GameMath;
 import com.watabou.utils.Random;
 
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
@@ -36,10 +39,12 @@ import java.util.Locale;
  * they are, which looks like a swaying camera;</li>
  * <li>the light that changes is a tiny second picture, added only where it is seen, and
  * so are beams of light, which stay straight;</li>
+ * <li>the Mage's fire isn't in the picture. It is made of squares that change their color,
+ * and the things in front of it are drawn once more;</li>
  * <li>everything in the air (snow, embers, leaves, dust) is drawn at once.</li>
  * </ul>
  * The hero is drawn on top, in whole screen pixels, so they stay sharp. If a phone still
- * can't keep up, the camera and the light stop moving.
+ * can't keep up, the camera, the light and the fire stop moving.
  *
  * Until the picture is loaded there is a small still of the same place behind the hero, and
  * for good if it can't be loaded. Each hero's scene slowly covers the one before.
@@ -68,7 +73,7 @@ public class HeroScene extends Group {
 	//the Oni's ball, and its shadow below it
 	private static final int BALL_LEFT = 132, BALL_SIZE = 11, SHADOW_HEIGHT = 4;
 
-	//if most frames take longer than at this many per second, the camera and the light stop moving
+	//if most frames take longer than at this many per second, all of this but the air stops moving
 	private static final float SLOW = 25;
 
 	//how far the camera goes to each side, and up and down
@@ -80,11 +85,15 @@ public class HeroScene extends Group {
 	//for those who tap through them faster than that
 	private static final int MAX_STAGES = 4;
 
+	//colors of fire, from the coolest to the hottest
+	private static final int[] FLAMES = {0xFF962808, 0xFFD63C0C, 0xFFF06E14, 0xFFF2BC1C,
+			0xFFF0EE34, 0xFFF4F37D, 0xFFF5F4E8, 0xFFFAFAF8};
+
 	private static boolean slow; //this phone can't keep up
 
 	/** Things in the air. */
 	private enum Air {
-		SNOW(0.6f), EMBER(0.5f), DUST(0.4f), LEAF(1.8f), PETAL(1.4f);
+		SNOW(0.6f), EMBER(0.8f), DUST(0.4f), LEAF(1.8f), PETAL(1.4f);
 
 		private final float size; //in the hero's pixels
 
@@ -131,6 +140,11 @@ public class HeroScene extends Group {
 
 		String dir() {
 			return "splashes/" + name().toLowerCase(Locale.ENGLISH) + "/";
+		}
+
+		//if there is a fire that isn't in the picture
+		boolean flames() {
+			return this == MAGE;
 		}
 
 		float feet() {
@@ -411,6 +425,31 @@ public class HeroScene extends Group {
 		}
 	}
 
+	/** Where the squares of one stream of fire are. */
+	private static class Stream {
+
+		private static final float UNIT = 8192; //the height of the picture
+
+		private final int length, width; //in squares
+		private final float tail, heat;  //the part of it that gets thinner, and how hot it is
+		private final float[] x, y, near; //of their corners
+
+		Stream(DataInputStream in) throws IOException {
+			length = in.readShort();
+			width = in.readByte();
+			tail = in.readShort() / 1000f;
+			heat = in.readShort() / 1000f;
+			x = new float[(length + 1) * (width + 1)];
+			y = new float[x.length];
+			near = new float[x.length];
+			for (int i = 0; i < x.length; i++) {
+				x[i] = in.readShort() / UNIT;
+				y[i] = in.readShort() / UNIT;
+				near[i] = in.readShort() / 100000f;
+			}
+		}
+	}
+
 	/**
 	 * The scene of one class. The still and the hero are there at once and slowly cover what
 	 * was there before. The rest slowly covers the still when it is loaded.
@@ -427,6 +466,8 @@ public class HeroScene extends Group {
 		private Pixmap[] maps; //what the place is drawn with
 		private Grid picture;
 		private Beams beams;
+		private Fire fire;
+		private Front inFront; //of the fire
 		private Flakes farFlakes, nearFlakes;
 		private final boolean tall;
 		private boolean failed;
@@ -481,6 +522,7 @@ public class HeroScene extends Group {
 				Grid grid = new Grid(maps[0], maps[3], maps[1]);
 				behind.add(grid);
 				if (place.beams) behind.add(beams = new Beams(maps[4]));
+				if (place.flames()) addFire(grid);
 				behind.add(farFlakes = new Flakes(flakes, 34, FOCUS, 15.5f, 0));
 				front.add(nearFlakes = new Flakes(flakes, 18, 4, FOCUS, 3));
 				picture = grid;
@@ -488,6 +530,17 @@ public class HeroScene extends Group {
 				failed = true;
 				behind.visible = front.visible = false;
 				Game.reportException(e);
+			}
+		}
+
+		private void addFire(Grid grid) throws IOException {
+			DataInputStream in = new DataInputStream(new BufferedInputStream(
+					Gdx.files.internal(place.dir() + "fire.bin").read()));
+			try {
+				behind.add(fire = new Fire(in, in.readShort()));
+				behind.add(inFront = new Front(in, in.readShort(), grid));
+			} finally {
+				in.close();
 			}
 		}
 
@@ -578,6 +631,7 @@ public class HeroScene extends Group {
 			if (picture != null) {
 				farFlakes.move(t);
 				nearFlakes.move(t);
+				if (fire != null) fire.move(moving * t);
 			}
 		}
 
@@ -619,6 +673,10 @@ public class HeroScene extends Group {
 		private void placePicture(float swayX, float swayY, float p) {
 			picture.place(swayX, swayY);
 			if (beams != null) beams.place();
+			if (fire != null) {
+				fire.place(swayX, swayY);
+				inFront.place(swayX, swayY);
+			}
 			farFlakes.place(swayX);
 			nearFlakes.place(swayX);
 			boolean turning = view > 0 && view < place.views - 1;
@@ -708,20 +766,178 @@ public class HeroScene extends Group {
 				changed();
 			}
 
+			//how far away something in the picture is, as in 'near'
+			float nearAt(float u, float v) {
+				float x = GameMath.gate(0, u, 0.9999f) * columns, y = GameMath.gate(0, v, 0.9999f) * rows;
+				int i = (int) y * (columns + 1) + (int) x;
+				float dx = x - (int) x, dy = y - (int) y;
+				return (near[i] * (1 - dx) + near[i + 1] * dx) * (1 - dy)
+						+ (near[i + columns + 1] * (1 - dx) + near[i + columns + 2] * dx) * dy;
+			}
+
 			@Override
 			public void draw() {
 				super.draw();
 				//nothing shines through it, which is less work for the phone
 				if (pictureAlpha() >= 1) Blending.disable();
-				draw(picture, used, pictureAlpha());
-				if (pictureAlpha() >= 1) Blending.enable();
+				paint(this, used, lit);
+			}
+
+			/** Draws parts of the picture, and the light that is on the first ones. */
+			void paint(Quads parts, int count, int lit) {
+				parts.draw(picture, count, pictureAlpha());
+				Blending.enable();
 
 				float more = moving * (light - MIN_LIGHT);
 				if (more > 0.004f && lit > 0) {
 					Blending.setLightMode();
-					draw(glow, lit, pictureAlpha() * more);
+					parts.draw(glow, lit, pictureAlpha() * more);
 					Blending.setNormalMode();
 				}
+			}
+		}
+
+		/** Streams of fire and the flames of candles: squares that change their color. */
+		private class Fire extends Quads {
+
+			private static final int STEPS = 12;    //how often they change, per second
+			private static final int CANDLE = 3;    //only candles are this short
+
+			private final byte[] noise = new byte[64 * 8];
+			private final Stream[] streams;
+			private final int[] stream, along, across; //where each square is, the nearest ones are last
+			private final float[] heat;                //how hot it is there on average
+			private final int[] color;                 //0 is the coolest one, -1 if there is no fire
+			private int used;
+			private float burning;
+			private int step = -1;
+
+			Fire(DataInputStream in, int count) throws IOException {
+				super(count);
+				in.readFully(noise);
+				streams = new Stream[in.readByte()];
+				for (int i = 0; i < streams.length; i++) streams[i] = new Stream(in);
+				stream = new int[count];
+				along = new int[count];
+				across = new int[count];
+				heat = new float[count];
+				color = new int[count];
+				for (int i = 0; i < count; i++) {
+					stream[i] = in.readByte();
+					along[i] = in.readShort();
+					across[i] = in.readByte();
+					Stream s = streams[stream[i]];
+					float u = (along[i] + 0.5f) / s.length, side = Math.abs((across[i] + 0.5f) / s.width * 2 - 1);
+					heat[i] = 1.02f * (float) (Math.pow(Math.min(1, u / 0.12f), 0.7f) * Math.pow(Math.min(1, (1 - u) / s.tail), 0.8f))
+							- 0.80f * side;
+				}
+				move(0);
+			}
+
+			//smooth noise from 0 to 1, that repeats
+			private float noise(float u, float v) {
+				int a = (int) Math.floor(u), b = (int) Math.floor(v);
+				float f = u - a, g = v - b;
+				f = f * f * (3 - 2 * f);
+				g = g * g * (3 - 2 * g);
+				return ((at(a, b) * (1 - f) + at(a + 1, b) * f) * (1 - g)
+						+ (at(a, b + 1) * (1 - f) + at(a + 1, b + 1) * f) * g) / 255f;
+			}
+
+			private int at(int a, int b) {
+				return noise[(a & 63) * 8 + (b & 7)] & 0xFF;
+			}
+
+			void move(float t) {
+				burning += t;
+				if (step == (int) (burning * STEPS)) return;
+				step = (int) (burning * STEPS);
+				float time = step / (float) STEPS;
+				for (int i = 0; i < color.length; i++) {
+					int s = stream[i];
+					color[i] = streams[s].length < CANDLE ? candle(s, along[i], time) : flowing(i, s, time);
+				}
+			}
+
+			//big flames are slower than small ones
+			private int flowing(int i, int s, float time) {
+				float a = along[i], b = across[i];
+				float n = (noise((a - 9 * time) / 12 + s * 7.3f, b / 2.4f + s)
+						+ 0.50f * noise((a - 14 * time) / 6 + s * 3.1f, b / 1.2f + s + 3)
+						+ 0.25f * noise((a - 20 * time) / 3 + s * 5.7f, b / 0.8f + s + 5)) / 1.75f;
+				float h = heat[i] + (n - 0.5f) * 1.55f - 0.18f;
+				return h <= 0 ? -1 : Math.min(7, (int) (h / 0.95f * streams[s].heat * 0.86f * 8.8f));
+			}
+
+			//a bright square, and the tip above it that is sometimes gone
+			private int candle(int s, int above, float time) {
+				float n = noise(time * 3.1f + s * 9.7f, s);
+				if (above == 0) return n > 0.3f ? 6 : 5;
+				return n > 0.62f ? 3 : n > 0.34f ? 2 : -1;
+			}
+
+			void place(float swayX, float swayY) {
+				int i = 0;
+				used = 0;
+				for (int n = 0; n < color.length; n++) {
+					if (color[n] < 0) continue;
+					used++;
+					Stream s = streams[stream[n]];
+					float u = (color[n] + 0.5f) / FLAMES.length;
+					for (int corner = 0; corner < 4; corner++) {
+						int c = (across[n] + (corner >= 2 ? 1 : 0)) * (s.length + 1) + along[n] + (corner == 1 || corner == 2 ? 1 : 0);
+						v[i++] = px + (s.x[c] - swayX / VIEW * s.near[c]) * ph;
+						v[i++] = py + (s.y[c] + swayY / VIEW * s.near[c]) * ph;
+						v[i++] = u;
+						v[i++] = 0.5f;
+					}
+				}
+				changed();
+			}
+
+			@Override
+			public void draw() {
+				super.draw();
+				if (used > 0) draw(TextureCache.createGradient(FLAMES), used, pictureAlpha());
+			}
+		}
+
+		/** The parts of the picture that are in front of the fire. */
+		private class Front extends Quads {
+
+			private final Grid grid;
+			private final float[] sides; //left, right, top and bottom of each
+
+			Front(DataInputStream in, int count, Grid grid) throws IOException {
+				super(count);
+				this.grid = grid;
+				sides = new float[4 * count];
+				for (int i = 0; i < sides.length; i++) sides[i] = in.readShort() / Stream.UNIT;
+			}
+
+			void place(float swayX, float swayY) {
+				float part = tall ? TALL_PART : 1;
+				for (int n = 0, i = 0; n < sides.length; n += 4) {
+					//in parts of the picture, which can be too narrow for it
+					float u1 = GameMath.gate(0, (sides[n] * 9/16f - 0.5f) / part + 0.5f, 1);
+					float u2 = GameMath.gate(0, (sides[n + 1] * 9/16f - 0.5f) / part + 0.5f, 1);
+					float near = grid.nearAt((u1 + u2) / 2, (sides[n + 2] + sides[n + 3]) / 2);
+					float left = px + ((1 - part) / 2 * 16/9f - swayX / VIEW * near) * ph, top = py + swayY / VIEW * near * ph;
+					for (int corner = 0; corner < 4; corner++) {
+						float u = corner == 1 || corner == 2 ? u2 : u1, y = corner >= 2 ? sides[n + 3] : sides[n + 2];
+						v[i++] = left + u * part * 16/9f * ph;
+						v[i++] = top + y * ph;
+						v[i++] = u;
+						v[i++] = y;
+					}
+				}
+				changed();
+			}
+
+			@Override
+			public void draw() {
+				super.draw();
+				grid.paint(this, sides.length / 4, sides.length / 4);
 			}
 		}
 
