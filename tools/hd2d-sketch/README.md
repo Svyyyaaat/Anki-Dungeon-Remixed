@@ -11,5 +11,10 @@ Open `index.html` through any web server (`python3 -m http.server` in this folde
 - `game.js` is walking, monsters, the card on attack and the interface.
 - `data.js` is made by `pack.py`: the game's pictures and five floors from its level generator.
 
+There are two cameras. While walking, the exact one puts every tile on the same square as the game's own
+map does, at the game's default size and with the tap rules of `CellSelector`; walls never hide the floor
+behind them. For a card it tilts into the scene, and back afterwards. This works because the light is worked
+out on the tiles and not on the screen, so it doesn't depend on the camera.
+
 The torches, fire bowls and light from above are placed by a rule in `level.js`; the game's floors
 don't have them. Cards, damage and monsters' behaviour are simplified.

@@ -12,7 +12,7 @@ class View {
     for (const [n, v, f] of [['bake', 'full', 'bake'], ['gather', 'full', 'gather'], ['lamp', 'full', 'lamp'], ['shadow', 'full', 'shadow'], ['world', 'worldV', 'worldF'], ['sprite', 'spriteV', 'spriteF'],
       ['glow', 'glowV', 'glowF'], ['down', 'full', 'down'], ['up', 'full', 'up'], ['final', 'full', 'final']]) this.p[n] = this.program(SH[v], SH[f], n);
     this.empty = gl.createVertexArray();
-    this.scale = 1; this.dark = 0; this.zoom = 1; this.t = 0;
+    this.scale = 1; this.dark = 0; this.zoom = 1; this.flat = 1; this.pinch = 1;
     this.fb = gl.createFramebuffer();
   }
   program(vs, fs, name) {
@@ -62,7 +62,7 @@ class View {
     this.trash = Object.values(this.T);
     this.F = { bake: [0, 1, 2, 3].map(l => this.frame([this.T.wa, l], [this.T.wb, l], [this.T.raw, l])), gather: [0, 1, 2, 3].map(l => this.frame([this.T.cold, l])), lamp: [0, 1, 2, 3].map(l => this.frame([this.T.lamp, l])), mask: [0, 1, 2, 3].map(l => this.frame([this.T.mask, l])) };
     gl.clearColor(0, 0, 0, 0); for (const f of Object.values(this.F).flat()) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clear(gl.COLOR_BUFFER_BIT); }
-    this.mesh = this.vao(lv.mesh, [3, 3, 2]);
+    this.mesh = this.vao(lv.mesh, [3, 3, 2, 4]);
     this.props = null; this.setProps();
     this.dyn = this.vao(new Float32Array(23 * 6 * 64), [3, 4, 4, 3, 3, 3, 3], true); this.glow = this.vao(new Float32Array(11 * 6 * 600), [3, 4, 4], true);
   }
@@ -114,7 +114,7 @@ class View {
 
   /* ---- one picture --------------------------------------------------------------------- */
   resize() {
-    const gl = this.gl, dpr = Math.min(window.devicePixelRatio || 1, 2) * this.scale, w = Math.max(2, Math.round(this.cv.clientWidth * dpr)), h = Math.max(2, Math.round(this.cv.clientHeight * dpr)); if (this.W === w && this.H === h) return;
+    const gl = this.gl, dpr = Math.min(window.devicePixelRatio || 1, 3) * this.scale, w = Math.max(2, Math.round(this.cv.clientWidth * dpr)), h = Math.max(2, Math.round(this.cv.clientHeight * dpr)); if (this.W === w && this.H === h) return;
     this.W = w; this.H = h; this.cv.width = w; this.cv.height = h; for (const t of this.pics || []) gl.deleteTexture(t.t); if (this.rb) gl.deleteRenderbuffer(this.rb);
     const F = [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], pic = (w, h) => { const t = this.tex2(w, h, F, null, gl.LINEAR); return { t, w, h, f: this.frame([t]) }; };
     this.S = pic(w, h); this.rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, this.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rb);
@@ -122,14 +122,25 @@ class View {
   }
   camera(x, z) {
     const asp = this.W / this.H, wide = asp > 1, fov = (wide ? 30 : 34) * Math.PI / 180, across = wide ? 0 : 8.4, th = Math.tan(fov / 2);
-    const D = (wide ? 11.5 / (2 * th) : across / (2 * th * asp)) / this.zoom, sp = Math.sin(PITCH), cp = Math.cos(PITCH), e = [x, D * sp, z + D * cp], f = 1 / th, n = D * .3, F = D * 3.2;
+    const D = (wide ? 11.5 / (2 * th) : across / (2 * th * asp)) / this.zoom / this.pinch, sp = Math.sin(PITCH), cp = Math.cos(PITCH), e = [x, D * sp, z + D * cp], f = 1 / th, n = D * .3, F = D * 3.2;
     const X = [1, 0, 0], Y = [0, cp, -sp], Z = [0, sp, cp], dot = v => -(v[0] * e[0] + v[1] * e[1] + v[2] * e[2]);
     const V = [X[0], Y[0], Z[0], 0, X[1], Y[1], Z[1], 0, X[2], Y[2], Z[2], 0, dot(X), dot(Y), dot(Z), 1], P = [f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (F + n) / (n - F), -1, 0, 0, 2 * F * n / (n - F), 0];
     const M = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += P[k * 4 + r] * V[c * 4 + k]; M[c * 4 + r] = s; }
-    this.VP = M; this.eye = e; this.dist = D; this.th = th; this.asp = asp; return M;
+    this.VP = M; this.eye = e; this.dist = D;
+    // the exact view: a pixel of the game is a whole number of screen pixels, as big as in the game
+    this.dot = Math.max(1, Math.round(this.base() * this.pinch)); const k = this.dot * 16, W = this.W, H = this.H, tx = (W >> 1) - Math.round(x * k), ty = (H >> 1) - Math.round(z * k);
+    this.map = [2 * k / W, -2 * k / H, 2 * tx / W - 1, 1 - 2 * ty / H];
   }
-  toScreen(x, y, z) { const M = this.VP, w = M[3] * x + M[7] * y + M[11] * z + M[15]; return [(M[0] * x + M[4] * y + M[8] * z + M[12]) / w * .5 + .5, .5 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w * .5]; }
-  toGround(px, py) { const sp = Math.sin(PITCH), cp = Math.cos(PITCH), a = (px * 2 - 1) * this.th * this.asp, b = (1 - py * 2) * this.th, d = [a, b * cp - sp, -b * sp - cp], k = -this.eye[1] / d[1]; return [this.eye[0] + d[0] * k, this.eye[2] + d[2] * k]; }
+  base() { const d = this.W / this.cv.clientWidth; return Math.max(2, Math.ceil(d * 2.5 - .01)); } // the game's own default size: 2.5 dp for a pixel
+  toScreen(x, y, z, up = 0) { // up: height of an upright sprite, in tiles
+    const M = this.VP, m = this.map, f = this.flat, D = this.dist * f, Y = y + up / Math.cos(PITCH), g = 1 - f, w = (M[3] * x + M[7] * Y + M[11] * z + M[15]) * g + D;
+    return [((M[0] * x + M[4] * Y + M[8] * z + M[12]) * g + (x * m[0] + m[2]) * D) / w * .5 + .5, .5 - ((M[1] * x + M[5] * Y + M[9] * z + M[13]) * g + ((z - y / WALL - up) * m[1] + m[3]) * D) / w * .5];
+  }
+  toGround(px, py) { // the floor under a point of the screen, whatever the camera is doing
+    const M = this.VP, m = this.map, f = this.flat, D = this.dist * f, g = 1 - f, X = px * 2 - 1, Y = 1 - py * 2;
+    const h = [[M[0] * g + m[0] * D, M[8] * g, M[12] * g + m[2] * D], [M[1] * g, M[9] * g + m[1] * D, M[13] * g + m[3] * D], [M[3] * g, M[11] * g, M[15] * g + D]];
+    const [a, b, c] = [0, 1, 2].map(i => h[0][i] - X * h[2][i]), [d, e, F] = [0, 1, 2].map(i => h[1][i] - Y * h[2][i]), q = a * e - b * d; return [(b * F - c * e) / q, (c * d - a * F) / q];
+  }
 
   draw(st) { // st: t, cam [x,z], lamp [x,y,z], actors, fow (Uint8Array), sparks
     const gl = this.gl, lv = this.lv, { TW, TH, R } = lv, T = this.T; this.resize(); this.camera(...st.cam);
@@ -149,7 +160,7 @@ class View {
 
     // the scene
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.S.f); gl.viewport(0, 0, this.W, this.H); gl.clearColor(...R.haze.map(v => v * .32), 1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const cam = [...this.eye, this.dist], lit = { uVP: this.VP, uCam: cam, uTex: [TW, TH], uFl: fl, uLampC: R.lamp, uHaze: R.haze, uT: st.t, uCold: T.cold, uWA: T.wa, uWB: T.wb, uLamp: T.lamp, uMask: T.mask, uFow: T.fow, uH: T.h, uStretch: 1 / Math.cos(PITCH) };
+    const cam = [...this.eye, this.dist], lit = { uVP: this.VP, uMap: this.map, uFlat: this.flat, uDist: this.dist, uFill: R.sky.map(v => v * .55 * this.flat), uMark: st.mark || [0, 0, 0, 0], uCam: cam, uTex: [TW, TH], uFl: fl, uLampC: R.lamp, uHaze: R.haze, uT: st.t, uCold: T.cold, uWA: T.wa, uWB: T.wb, uLamp: T.lamp, uMask: T.mask, uFow: T.fow, uH: T.h, uStretch: 1 / Math.cos(PITCH) };
     this.use('world', { ...lit, uAlb: T.alb, uWater: T.water, uWaterC: R.water, uCeil: R.ceil });
     gl.bindVertexArray(this.mesh.v); gl.drawArrays(gl.TRIANGLES, 0, lv.solid); for (const d of lv.doors) if (!d.open) gl.drawArrays(gl.TRIANGLES, d.start, d.count);
     const V = []; for (const a of st.actors) if (!a.hide) this.sprite(V, a, a.li); const nd = V.length / 23; gl.bindBuffer(gl.ARRAY_BUFFER, this.dyn.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(V));
@@ -176,7 +187,7 @@ class View {
     pass(this.B[1], 'down', { uS: this.D[0].t, uPx: [1 / this.D[0].w, 1 / this.D[0].h], uCut: 1.15 });
     for (let i = 2; i < 6; i++) pass(this.B[i], 'down', { uS: this.B[i - 1].t, uPx: [1 / this.B[i - 1].w, 1 / this.B[i - 1].h], uCut: 0 });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = 5; i > 1; i--) pass(this.B[i - 1], 'up', { uS: this.B[i].t, uPx: [1 / this.B[i].w, 1 / this.B[i].h], uK: .8 }); gl.disable(gl.BLEND);
-    pass(null, 'final', { uS: this.S.t, uBloom: this.B[1].t, uSoft1: this.D[0].t, uSoft2: this.D[1].t, uRes: [this.W, this.H], uTilt: st.tilt, uBloomK: .34, uExp: 1.95, uDark: this.dark, uShade: R.shade, uLightC: R.light });
+    pass(null, 'final', { uS: this.S.t, uBloom: this.B[1].t, uSoft1: this.D[0].t, uSoft2: this.D[1].t, uRes: [this.W, this.H], uTilt: st.tilt, uBlur: 1 - this.flat, uBloomK: .34, uExp: 1.95, uDark: this.dark, uShade: R.shade, uLightC: R.light });
   }
 }
 function wobble(t) { return Math.sin(t * 2.1) * .5 + Math.sin(t * 3.7 + 1.3) * .3 + Math.sin(t * 7.9 + .4) * .2; }

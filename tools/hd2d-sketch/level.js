@@ -243,38 +243,41 @@ function buildLevel(L, region, img, seed) {
   const drips = []; if (region === 0) for (let y = 0; y < h - 1; y++) for (let x = 0; x < w; x++) if (at(x, y) === T.WALL_DECO && open(x, y + 1)) drips.push({ x: x + .5, z: y + 1.12 });
 
   // --- mesh -----------------------------------------------------------------------------
-  const V = []; const quad = (a, b, c, d, layer, kind, da = 1, db = 1) => { // a,b top; d,c bottom: [x,y,z,u,v]
-    const p = (q, dim) => V.push(q[0], q[1], q[2], q[3], q[4], layer, kind, dim); p(a, da); p(b, da); p(c, db); p(a, da); p(c, db); p(d, db); };
+  // Every corner also knows its place in the exact view, S = [top, bottom, depth, v top, v bottom]. There
+  // each tile fills just its own square, like on the game's map: a wall shows its front and a thin rim
+  // of its top, and never hides the floor behind it. Without S a side isn't seen there.
+  const V = []; const quad = (a, b, c, d, layer, kind, S) => { // a,b top; d,c bottom: [x,y,z,u,v]
+    const p = (q, i) => V.push(q[0], q[1], q[2], q[3], q[4], layer, kind, 1, q[0], S ? S[i] : q[2], S ? S[2] : .95, S ? S[3 + i] : q[4]); p(a, 0); p(b, 0); p(c, 1); p(a, 0); p(c, 1); p(d, 1); };
   const heightOf = (x, y) => { if (!wall(x, y)) return 0; const low = !open(x - 1, y) && !open(x + 1, y) && !open(x, y + 1) && !open(x - 1, y + 1) && !open(x + 1, y + 1); return low ? .5 : WALL; };
-  const side = (x, y, dx, dz, y0, y1, dim0 = 1, dim1 = 1, kind = 0) => { // the wall side of tile (x,y) that faces (dx,dz)
+  const side = (x, y, dx, dz, y0, y1, kind = 0) => { // the wall side of tile (x,y) that faces (dx,dz)
     const vt = y * 16 + (y1 > 0 || y0 >= 0 ? (1 - y1 / WALL) * 16 : -y1 / WALL * 16), vb = y * 16 + (y1 > 0 || y0 >= 0 ? (1 - y0 / WALL) * 16 : -y0 / WALL * 16), u = x * 16;
-    if (dz > 0) quad([x, y1, y + 1, u, vt], [x + 1, y1, y + 1, u + 16, vt], [x + 1, y0, y + 1, u + 16, vb], [x, y0, y + 1, u, vb], 1, kind, dim1, dim0);
-    else if (dx > 0) quad([x + 1, y1, y + 1, u + 16, vt], [x + 1, y1, y, u, vt], [x + 1, y0, y, u, vb], [x + 1, y0, y + 1, u + 16, vb], 2, kind, dim1, dim0);
-    else quad([x, y1, y, u, vt], [x, y1, y + 1, u + 16, vt], [x, y0, y + 1, u + 16, vb], [x, y0, y, u, vb], 3, kind, dim1, dim0);
+    if (dz > 0) quad([x, y1, y + 1, u, vt], [x + 1, y1, y + 1, u + 16, vt], [x + 1, y0, y + 1, u + 16, vb], [x, y0, y + 1, u, vb], 1, kind, kind === 2 ? [y + 1, y + 2, .75, y * 16, y * 16 + 16] : y0 === 0 ? [y + .25, y + 1, .7, y * 16 + 4, y * 16 + 16] : null);
+    else if (dx > 0) quad([x + 1, y1, y + 1, u + 16, vt], [x + 1, y1, y, u, vt], [x + 1, y0, y, u, vb], [x + 1, y0, y + 1, u + 16, vb], 2, kind);
+    else quad([x, y1, y, u, vt], [x, y1, y + 1, u + 16, vt], [x, y0, y + 1, u + 16, vb], [x, y0, y, u, vb], 3, kind);
   };
-  const flat = (x, y, hgt, kind) => quad([x, hgt, y, x * 16, y * 16], [x + 1, hgt, y, x * 16 + 16, y * 16], [x + 1, hgt, y + 1, x * 16 + 16, y * 16 + 16], [x, hgt, y + 1, x * 16, y * 16 + 16], 0, kind);
+  const flat = (x, y, hgt, kind) => quad([x, hgt, y, x * 16, y * 16], [x + 1, hgt, y, x * 16 + 16, y * 16], [x + 1, hgt, y + 1, x * 16 + 16, y * 16 + 16], [x, hgt, y + 1, x * 16, y * 16 + 16], 0, kind, hgt > 0 && open(x, y + 1) ? [y, y + .25, .7, y * 16 + 12, y * 16 + 16] : [y, y + 1, hgt > 0 ? .7 : .8, y * 16, y * 16 + 16]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (wall(x, y)) {
       if (!near(x, y, open)) continue;
       const H = heightOf(x, y); flat(x, y, H, 0);
-      for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0]]) { const n = heightOf(x + dx, y + dz); if (n < H) side(x, y, dx, dz, n, H); if (chasm(x + dx, y + dz)) side(x, y, dx, dz, -WALL, 0, 1, 1, 2); }
-    } else if (chasm(x, y)) { quad([x, -1.1, y, 0, 0], [x + 1, -1.1, y, 0, 0], [x + 1, -1.1, y + 1, 0, 0], [x, -1.1, y + 1, 0, 0], 0, 3); } else {
+      for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0]]) { const n = heightOf(x + dx, y + dz); if (n < H) side(x, y, dx, dz, n, H); if (chasm(x + dx, y + dz)) side(x, y, dx, dz, -WALL, 0, 2); }
+    } else if (chasm(x, y)) { quad([x, -1.1, y, 0, 0], [x + 1, -1.1, y, 0, 0], [x + 1, -1.1, y + 1, 0, 0], [x, -1.1, y + 1, 0, 0], 0, 3, [y, y + 1, .9, 0, 0]); } else {
       flat(x, y, 0, water[id(x, y)] ? 1 : 0);
-      for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0]]) if (chasm(x + dx, y + dz)) side(x, y, dx, dz, -WALL, 0, 1, 1, 2);
+      for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0]]) if (chasm(x + dx, y + dz)) side(x, y, dx, dz, -WALL, 0, 2);
     }
   }
   // doors are little boxes of their own, so they can open
   const doors = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (DOORS.has(at(x, y))) {
-    const start = V.length / 8, ew = wall(x - 1, y) && wall(x + 1, y), u = x * 16, v = y * 16;
-    if (ew) { const z = y + .72; quad([x, WALL, z, u, v], [x + 1, WALL, z, u + 16, v], [x + 1, 0, z, u + 16, v + 16], [x, 0, z, u, v + 16], 1, 0);
+    const start = V.length / 12, ew = wall(x - 1, y) && wall(x + 1, y), u = x * 16, v = y * 16;
+    if (ew) { const z = y + .72; quad([x, WALL, z, u, v], [x + 1, WALL, z, u + 16, v], [x + 1, 0, z, u + 16, v + 16], [x, 0, z, u, v + 16], 1, 0, [y, y + 1, .65, v, v + 16]);
       quad([x, WALL, y + .5, u - 16, v], [x + 1, WALL, y + .5, u, v], [x + 1, WALL, z, u, v + 16], [x, WALL, z, u - 16, v + 16], 0, 0);
     } else for (const [s, l] of [[1, 2], [-1, 3]]) { const X = x + .5 + s * .14, a = s > 0 ? y + 1 : y, b = s > 0 ? y : y + 1;
       quad([X, WALL * .97, a, u, v], [X, WALL * .97, b, u + 16, v], [X, 0, b, u + 16, v + 16], [X, 0, a, u, v + 16], l, 0);
-      if (s > 0) quad([x + .36, WALL * .97, y, u, v - 16], [x + .64, WALL * .97, y, u + 16, v - 16], [x + .64, WALL * .97, y + 1, u + 16, v], [x + .36, WALL * .97, y + 1, u, v], 0, 0); }
-    doors.push({ x, y, start, count: V.length / 8 - start, open: 0 });
+      if (s > 0) quad([x + .36, WALL * .97, y, u + 4, v + 1], [x + .64, WALL * .97, y, u + 9, v + 1], [x + .64, WALL * .97, y + 1, u + 9, v + 15], [x + .36, WALL * .97, y + 1, u + 4, v + 15], 2, 0, [y, y + 1, .65, v + 1, v + 15]); }
+    doors.push({ x, y, start, count: V.length / 12 - start, open: 0 });
   }
-  const solid = doors.length ? doors[0].start : V.length / 8;
+  const solid = doors.length ? doors[0].start : V.length / 12;
 
   return { L, w, h, map, TW, TH, R, region, wall, chasm, at, id, albedo, hm, atlas, heroFrame, kinds, props, lamps, flames, beams, drips, doors, grates, mesh: new Float32Array(V), solid, vary, water };
 }

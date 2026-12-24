@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Dungeon in HD-2D</title>
-<meta name="claude:search" content="A playable sketch of a pixel-art dungeon crawler drawn as a lit 3D diorama, in the HD-2D look of Octopath Traveller. You tap to walk through real floors of five regions with torches, light beams, water and tall grass, and fight monsters by answering flashcards. Dark, warm and cold light. Also known as: HD-2D roguelike demo, Anki dungeon mock-up.">
+<meta name="claude:search" content="A playable sketch of a pixel-art dungeon crawler drawn as a lit 3D diorama, in the HD-2D look of Octopath Traveller. You tap to walk through real floors of five regions on an exact square grid, with torches, light beams, water and tall grass, and the camera tilts into the scene when you fight a monster by answering a flashcard. Dark, warm and cold light. Also known as: HD-2D roguelike demo, Anki dungeon mock-up.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
 :root { color-scheme: dark; --ink: #f0ece0; --muted: #a0a695; --stone: #2b2c27; --good: #7fd36a; --bad: #e05a4a; --title: #ffff44; }
@@ -18,7 +18,7 @@ button:active { filter: brightness(1.3); }
 button:focus-visible { outline: 3px solid var(--title); outline-offset: 1px; }
 button.grey { border-image-source: var(--grey); }
 button small { display: block; font-size: 13px; line-height: 1.1; color: #ffd9c8; }
-#places { position: fixed; right: 6px; top: 6px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 112px; }
+#places { position: fixed; right: 6px; top: 6px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 124px; }
 #list { display: none; flex-direction: column; gap: 2px; }
 #places.open #list { display: flex; }
 #list button[aria-current=true] { color: var(--title); }
@@ -47,7 +47,7 @@ button small { display: block; font-size: 13px; line-height: 1.1; color: #ffd9c8
 <canvas id="scene" tabindex="0" aria-label="The dungeon. Tap to walk, tap a monster to fight. Arrow keys also walk."></canvas>
 <div id="marks" aria-hidden="true"></div>
 <canvas id="hp" width="82" height="38" aria-hidden="true"></canvas>
-<nav id="places"><button id="place" class="grey" aria-expanded="false" aria-controls="list">Sewers</button><div id="list"></div></nav>
+<nav id="places"><button id="place" class="grey" aria-expanded="false" aria-controls="list">Sewers</button><div id="list"></div><button id="view" class="grey">View: exact</button></nav>
 <div id="log" role="status"></div>
 <div id="bar"><button id="potion" aria-label="Drink a healing potion"><i></i><b></b></button><button id="wait" aria-label="Wait a turn"><i></i></button></div>
 <section id="card" aria-label="Flashcard"><div id="panel"><h1 id="title"></h1><div id="content"><div id="q" lang="ja"></div><div id="r" lang="ja"></div><div id="a"></div></div><div id="buttons"></div></div></section>
