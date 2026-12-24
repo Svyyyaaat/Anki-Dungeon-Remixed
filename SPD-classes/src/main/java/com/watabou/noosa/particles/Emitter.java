@@ -172,6 +172,8 @@ public class Emitter extends Group {
 	
 	@Override
 	public void draw() {
+		//Cram Dungeon: sometimes only what shines is drawn, or only the rest
+		if (length == 0 || Blending.skips( lightMode )) return;
 		if (lightMode) {
 			Blending.setLightMode();
 			super.draw();

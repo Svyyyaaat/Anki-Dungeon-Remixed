@@ -13,10 +13,11 @@ public class LitSpriteScript extends NoosaScript {
 
     private final Uniform uShade = uniform("uShade"), uBright = uniform("uBright"), uSoft = uniform("uSoft"),
             uPixel = uniform("uPixel"), uFrame = uniform("uFrame"), uWay1 = uniform("uWay1"), uWay2 = uniform("uWay2"),
-            uLamp1 = uniform("uLamp1"), uLamp2 = uniform("uLamp2");
+            uLamp1 = uniform("uLamp1"), uLamp2 = uniform("uLamp2"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing");
 
     void region(RegionLight region) {
         uTex.value1i(0);
+        uGlow.value1i(1);
         uShade.value3f(region.shade[0], region.shade[1], region.shade[2]);
         uBright.value3f(region.bright[0], region.bright[1], region.bright[2]);
     }
@@ -28,6 +29,11 @@ public class LitSpriteScript extends NoosaScript {
         uLamp1.value3f(lamp1[0], lamp1[1], lamp1[2]);
         uWay2.value3f(way2[0], way2[1], way2[2]);
         uLamp2.value3f(lamp2[0], lamp2[1], lamp2[2]);
+    }
+
+    /** Fire and spells near: where to look in their picture, how strong they are, and how far to look to the sides. */
+    void glow(float u, float v, float strength, float side) {
+        uGlowing.value4f(u, v, strength, side);
     }
 
     @Override
@@ -56,6 +62,8 @@ public class LitSpriteScript extends NoosaScript {
             "uniform vec4 uColorA;\n" +
             "uniform vec4 uFrame;\n" +
             "uniform vec2 uPixel;\n" +
+            "uniform sampler2D uGlow;\n" +
+            "uniform vec4 uGlowing;\n" +
             "uniform vec3 uSoft, uWay1, uWay2, uLamp1, uLamp2;\n" +
             LitScript.TONE +
             //1 where the picture is empty
@@ -74,6 +82,10 @@ public class LitSpriteScript extends NoosaScript {
             "  float edge = max(max(l, r), max(u, d));\n" +
             "  vec3 facing = normalize(vec3(side * 1.25, .75));\n" +
             "  vec3 light = uSoft + uLamp1 * steps(dot(facing, uWay1)) + uLamp2 * steps(dot(facing, uWay2));\n" +
+            "  if (uGlowing.z > 0.) {\n" +
+            "    vec3 a = texture2D(uGlow, uGlowing.xy - vec2(uGlowing.w, 0)).rgb, b = texture2D(uGlow, uGlowing.xy + vec2(uGlowing.w, 0)).rgb;\n" +
+            "    light += (a * a * steps(.35 - side.x) + b * b * steps(.35 + side.x)) * uGlowing.z * .8;\n" +
+            "  }\n" +
             //enough color to belong here, but white hair stays white
             "  light = mix(vec3(dot(light, vec3(.35, .5, .15))), light, .62);\n" +
             "  vec3 rim = (uLamp1 * smoothstep(.25, .6, dot(side, normalize(uWay1.xy + 1e-4)))\n" +

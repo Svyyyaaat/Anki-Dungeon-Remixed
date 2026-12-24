@@ -24,6 +24,7 @@ package com.shatteredpixel.shatteredpixeldungeon.scenes;
 import com.cramdungeon.oni.OniHooks;
 import com.cramdungeon.light.DungeonLight;
 import com.cramdungeon.light.LitGroup;
+import com.cramdungeon.light.LitLayer;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -183,7 +184,8 @@ public class GameScene extends PixelScene {
 
 	private static CellSelector cellSelector;
 	
-	private Group terrain;
+	private LitLayer terrain;
+	private LitLayer raised; //Cram Dungeon: raisedTerrain, walls, customWalls and levelWallVisuals
 	private Group customTiles;
 	private Group levelVisuals;
 	private Group customTerrain;
@@ -253,11 +255,10 @@ public class GameScene extends PixelScene {
 		DungeonTileSheet.setupVariance(Dungeon.level.map.length, Dungeon.seedCurDepth());
 		tiles = new DungeonTerrainTilemap();
 
-		//Cram Dungeon: lights what is between begin() and end(), and in a LitGroup
+		//Cram Dungeon: lights what is in a LitLayer or a LitGroup
 		light = DungeonLight.of( Dungeon.level, tiles );
-		if (light != null) add( light.begin() );
 
-		terrain = new Group();
+		terrain = new LitLayer( light, false );
 		add( terrain );
 
 		water = new SkinnedBlock(
@@ -265,11 +266,11 @@ public class GameScene extends PixelScene {
 			Dungeon.level.height() * DungeonTilemap.SIZE,
 			Dungeon.level.waterTex() );
 		water.autoAdjust = true;
-		if (light != null) light.water( water );
 		terrain.add( water );
 
 		ripples = new Group();
 		terrain.add( ripples );
+		if (light != null) terrain.add( light.shore() );
 
 		terrain.add( tiles );
 
@@ -284,14 +285,20 @@ public class GameScene extends PixelScene {
 		terrain.add( occlusion );
 
 		terrainFeatures = new TerrainFeaturesTilemap(Dungeon.level.plants, Dungeon.level.traps);
+		if (light != null) terrain.add( light.sway( DungeonLight.FEATURES ) );
 		terrain.add(terrainFeatures);
+		if (light != null) terrain.add( light.sway( DungeonLight.NONE ) );
 
 		customTerrain = new Group();
 		terrain.add(customTerrain);
 
 		levelVisuals = Dungeon.level.addVisuals();
-		add(levelVisuals);
-		if (light != null) add( light.end() );
+		if (light != null) {
+			terrain.add( levelVisuals );
+			add( light.shining( levelVisuals ) );
+		} else {
+			add(levelVisuals);
+		}
 
 		floorEmitters = new Group();
 		add(floorEmitters);
@@ -321,22 +328,27 @@ public class GameScene extends PixelScene {
 			addMobSprite( mob );
 		}
 		
-		if (light != null) add( light.begin() );
-		raisedTerrain = new RaisedTerrainTilemap();
-		add( raisedTerrain );
+		raised = new LitLayer( light, true );
+		add( raised );
 
+		if (light != null) raised.add( light.sway( DungeonLight.RAISED ) );
+		raisedTerrain = new RaisedTerrainTilemap();
+		raised.add( raisedTerrain );
+
+		if (light != null) raised.add( light.sway( DungeonLight.WALLS ) );
 		walls = new DungeonWallsTilemap();
-		add(walls);
+		raised.add(walls);
+		if (light != null) raised.add( light.sway( DungeonLight.NONE ) );
 
 		customWalls = new Group();
-		add(customWalls);
-		if (light != null) {
-			add( light.end() );
-			add( light.torches() );
-		}
+		raised.add(customWalls);
 
 		levelWallVisuals = Dungeon.level.addWallVisuals();
-		add( levelWallVisuals );
+		raised.add( levelWallVisuals );
+		if (light != null) {
+			add( light.shining( levelWallVisuals ) );
+			add( light.torches() );
+		}
 
 		wallBlocking = new WallBlockingTilemap();
 		add (wallBlocking);
@@ -355,7 +367,7 @@ public class GameScene extends PixelScene {
 
 		fog = new FogOfWar( Dungeon.level.width(), Dungeon.level.height() );
 		add( fog );
-		if (light != null) add( light.flames() );
+		if (light != null) add( light.air() );
 
 		spells = new Group();
 		add( spells );
@@ -819,7 +831,7 @@ public class GameScene extends PixelScene {
 	@Override
 	public synchronized void draw() {
 		if (light != null) {
-			light.prepare( mobs );
+			light.prepare( mobs, terrain, raised, levelVisuals, floorEmitters, levelWallVisuals, emitters, effects, gases, spells, overFogEffects );
 			occlusion.visible = !light.works();
 		}
 		super.draw();

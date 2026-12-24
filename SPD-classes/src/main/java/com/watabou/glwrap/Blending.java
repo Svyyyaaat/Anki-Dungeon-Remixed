@@ -38,13 +38,46 @@ public class Blending {
 		Gdx.gl.glDisable( Gdx.gl.GL_BLEND );
 	}
 	
+	//Cram Dungeon: only what shines is drawn, or only the rest. See com.cramdungeon.light
+	public static final int ALL = 0, SHINING = 1, REST = 2;
+	private static int only = ALL;
+	private static boolean shone;
+
+	/** Returns whether there was anything that shines since the last time. */
+	public static boolean only( int what ){
+		boolean before = shone;
+		shone = false;
+		only = what;
+		Gdx.gl.glColorMask( true, true, true, true );
+		setNormalMode();
+		return before;
+	}
+
+	/** Whether something isn't drawn now anyway. */
+	public static boolean skips( boolean shines ){
+		if (shines) shone = true;
+		return only == (shines ? REST : SHINING);
+	}
+
+	private static void mask( boolean shines ){
+		boolean draws = !skips( shines );
+		Gdx.gl.glColorMask( draws, draws, draws, draws );
+	}
+	
 	//in this mode colors overwrite eachother, based on alpha value
 	public static void setNormalMode(){
+		if (only != ALL) {
+			mask( false );
+			//the picture this goes to is drawn over others later on, so it has to know how solid it is
+			Gdx.gl.glBlendFuncSeparate( Gdx.gl.GL_SRC_ALPHA, Gdx.gl.GL_ONE_MINUS_SRC_ALPHA, Gdx.gl.GL_ONE, Gdx.gl.GL_ONE_MINUS_SRC_ALPHA );
+			return;
+		}
 		Gdx.gl.glBlendFunc( Gdx.gl.GL_SRC_ALPHA, Gdx.gl.GL_ONE_MINUS_SRC_ALPHA );
 	}
 	
 	//in this mode colors add to eachother, eventually reaching pure white
 	public static void setLightMode(){
+		if (only != ALL) mask( true );
 		Gdx.gl.glBlendFunc( Gdx.gl.GL_SRC_ALPHA, Gdx.gl.GL_ONE );
 	}
 	

@@ -63,12 +63,12 @@ class Torches extends Group {
                 flame.frame(now * WIDTH, 0, WIDTH, HEIGHT);
             }
             holder.draw();
-            flame.am = light.shine();
+            flame.am = light.strength();
             flame.draw();
         }
 
         void drawFlame() {
-            float seen = light.seen(tileX, tileY) * light.shine();
+            float seen = light.seen(tileX, tileY) * light.strength();
             if (seen <= 0 || !light.known(tileX, tileY)) return;
             flame.am = seen;
             flame.draw();
@@ -94,6 +94,34 @@ class Torches extends Group {
         for (Torch torch : torches) {
             torch.holder.camera = torch.flame.camera = torch.glow.camera = camera;
             if (torch.onScreen(camera)) torch.draw();
+        }
+    }
+
+    /** Upside down in the water below them. */
+    void mirror(MirrorScript script) {
+        for (Torch torch : torches) {
+            if (torch.frame < 0 || !torch.onScreen(Camera.main) || !light.known(torch.tileX, torch.tileY) || !light.water(torch.tileX, torch.tileY)) continue;
+            light.mirror(script, torch.flame, torch.tileY * FloorLight.SIZE, .9f * light.strength());
+        }
+    }
+
+    /** Now and then one rises from a flame. */
+    void sparks(Air air, float time) {
+        for (int i = 0; i < torches.length; i++) {
+            Torch torch = torches[i];
+            if (!torch.onScreen(Camera.main) || !light.known(torch.tileX, torch.tileY)) continue;
+            float seen = light.seen(torch.tileX, torch.tileY) * light.strength();
+            if (seen <= 0) continue;
+            for (int k = 0; k < 4; k++) {
+                float each = 2.6f + k * .7f, all = time / each + Air.hash(i * 9 + k);
+                int turn = (int) all;
+                float age = (all - turn) / .45f;
+                if (age >= 1) continue;
+                float a = Air.hash(turn * 31 + i * 7 + k), b = Air.hash(turn * 17 + i * 5 + k + 90);
+                float x = torch.flame.x + WIDTH / 2f + (a - .5f) * 5 + (float) Math.sin(age * 5 + b * 6) * 2.5f * age;
+                float y = torch.flame.y + 5 - age * (12 + 10 * b);
+                air.mote(x, y, (1 - age) * (1 - age * .5f) * seen, 1);
+            }
         }
     }
 

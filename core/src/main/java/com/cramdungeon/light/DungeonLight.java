@@ -4,17 +4,18 @@ import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.PixmapTextureData;
 import com.badlogic.gdx.utils.BufferUtils;
 import com.cramdungeon.Txt;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTerrainTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.gltextures.TextureCache;
 import com.watabou.glwrap.Blending;
+import com.watabou.glwrap.Matrix;
 import com.watabou.glwrap.Quad;
 import com.watabou.glwrap.Texture;
 import com.watabou.noosa.Camera;
@@ -43,10 +44,14 @@ import java.util.concurrent.TimeoutException;
  * Lights the dungeon: torches on the walls, shadows, a lamp that goes with the hero, and characters that are
  * lit from the side the light comes from.
  *
- * <p>The game draws all it always did, in the same places. It only uses other scripts for it, which look up
- * how much light falls there: {@link LitScript} for tiles, {@link LitSpriteScript} for whoever stands on
- * them. {@link GameScene} says which parts are lit. The light itself comes from {@link FloorLight}, and what
- * changes all the time is added to it here, for the part of the map that is on the screen.
+ * <p>The game draws all it always did, in the same places. But the tiles, see {@link LitLayer}, go into a small
+ * picture first that has one point for each of their pixels. There the light is put on them, by
+ * {@link DevelopScript}, and the result is shown on the screen as big as it always was. So light, shadows and
+ * water have the same pixels as everything else, and all of it is a lot less work than on the whole screen.
+ * Who stands on the tiles is drawn right on the screen, with {@link LitSpriteScript}.
+ *
+ * <p>The light itself comes from {@link FloorLight}, and what changes all the time is added to it here, for the
+ * part of the map that is on the screen. {@link Air} draws what can be seen between the viewer and the floor.
  *
  * <p>All of this only looks at the level. Without it the game plays the same, see {@link #enabled()}.
  */
@@ -83,19 +88,35 @@ public final class DungeonLight {
     private final FloorLight floor;
 
     private final Pixmap baked, kinds, seen;
-    private final com.badlogic.gdx.graphics.Texture bakedTexture, kindsTexture, seenTexture;
-    private FrameBuffer light, mask;
+    private final com.badlogic.gdx.graphics.Texture bakedTexture, kindsTexture, seenTexture, noise;
+
+    /**
+     * What is drawn for each frame, one point for each pixel of the map: shadows of the characters, all the
+     * light, the ground (and above it on the same picture the walls) as the game draws it, and the same in this light.
+     */
+    private final Target mask = new Target(false), light = new Target(false), layers = new Target(false), picture = new Target(false);
+    /** Fire, spells and all else that shines, and the soft light around it, four times smaller. */
+    private final Target shine = new Target(true), small = new Target(true), across = new Target(true);
+    private Target glow = new Target(true), lastGlow = new Target(true);
+    private boolean glows, glowing;
+    private float glowTime;
+    private int glowX, glowY;
+    static final int GLOW = 4;
 
     private volatile boolean changed;
     private volatile boolean working;
     private Future<?> work; //the light of the whole floor, until it's done
-    private float shine; //0 to 1, when it comes later
+    private boolean misty;
+    private float strength; //0 to 1, when it comes later
     private int[] update; //part of the map that has to go to the graphics chip
 
     private final FloatBuffer quad = Quad.create();
     private final float[] corners = new float[16];
-    private int viewX, viewY, viewWidth, viewHeight;
+    private final View view = new View();
     private boolean ready;
+
+    private final Torches torches;
+    private final Air air;
 
     private float flickerA = 1, flickerB = 1;
     private float heroX, heroZ, lampReach;
@@ -156,7 +177,7 @@ public final class DungeonLight {
         try {
             work.get(PATIENCE, TimeUnit.MILLISECONDS);
             work = null;
-            shine = 1;
+            strength = 1;
         } catch (TimeoutException e) {
             //it goes on in the background
         } catch (InterruptedException | ExecutionException e) {
@@ -169,10 +190,14 @@ public final class DungeonLight {
         kinds = new Pixmap(width, height, Pixmap.Format.RGBA8888);
         seen = new Pixmap(width, height, Pixmap.Format.RGBA8888);
         copy(0, height);
-        fill(kinds, floor.kinds());
+        fillKinds();
         bakedTexture = texture(baked, com.badlogic.gdx.graphics.Texture.TextureFilter.Nearest);
         kindsTexture = texture(kinds, com.badlogic.gdx.graphics.Texture.TextureFilter.Nearest);
         seenTexture = texture(seen, com.badlogic.gdx.graphics.Texture.TextureFilter.Linear);
+        noise = texture(Noise.create(), com.badlogic.gdx.graphics.Texture.TextureFilter.Linear);
+        noise.setWrap(com.badlogic.gdx.graphics.Texture.TextureWrap.Repeat, com.badlogic.gdx.graphics.Texture.TextureWrap.Repeat);
+        torches = new Torches(this, floor.torches);
+        air = new Air(this, floor.grates, region);
         Texture.clear();
     }
 
@@ -191,14 +216,15 @@ public final class DungeonLight {
 
     public void destroy() {
         ready = false;
+        for (Target target : new Target[]{mask, light, layers, picture, shine, small, across, glow, lastGlow}) target.dispose();
+        air.dispose();
+        noise.dispose();
         bakedTexture.dispose();
         kindsTexture.dispose();
         seenTexture.dispose();
         baked.dispose();
         kinds.dispose();
         seen.dispose();
-        if (light != null) light.dispose();
-        if (mask != null) mask.dispose();
         Texture.clear();
     }
 
@@ -231,7 +257,7 @@ public final class DungeonLight {
             Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, area[1] * SIZE, baked.getWidth(), (area[3] - area[1]) * SIZE,
                     GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, pixels);
             ((Buffer) pixels).position(0);
-            fill(kinds, floor.kinds());
+            fillKinds();
             upload(kindsTexture, kinds);
         }
         synchronized (this) {
@@ -269,9 +295,17 @@ public final class DungeonLight {
         ((Buffer) pixels).position(0);
     }
 
-    private static void fill(Pixmap pixmap, byte[] values) {
-        ByteBuffer pixels = pixmap.getPixels();
-        for (int i = 0; i < values.length; i++) pixels.put(i * 4, values[i]);
+    /** What each tile is: walls in the first channel, and what is deep in the second. */
+    private void fillKinds() {
+        byte[] walls = floor.kinds();
+        ByteBuffer pixels = kinds.getPixels();
+        misty = false;
+        for (int i = 0; i < walls.length; i++) {
+            boolean deep = level.map[i] == Terrain.CHASM;
+            misty |= deep;
+            pixels.put(i * 4, walls[i]);
+            pixels.put(i * 4 + 1, (byte) (deep ? 255 : 0));
+        }
     }
 
     private static void upload(com.badlogic.gdx.graphics.Texture texture, Pixmap pixmap) {
@@ -298,8 +332,14 @@ public final class DungeonLight {
 
     // --- each frame
 
-    /** Gets the light ready for what is on the screen. This has to be done before anything else is drawn. */
-    public void prepare(Group characters) {
+    /**
+     * Gets everything ready for what is on the screen. This has to be done before anything else is drawn.
+     *
+     * @param ground    the floor and all that lies on it
+     * @param raised    what hides the characters
+     * @param shining   where things may be that shine
+     */
+    public void prepare(Group characters, LitLayer ground, LitLayer raised, Group... shining) {
         if (slow > 1) {
             ready = false;
             return;
@@ -309,22 +349,15 @@ public final class DungeonLight {
         followSight();
 
         time += Game.elapsed;
-        if (work == null && shine < 1) shine = Math.min(1, shine + Game.elapsed * 1.2f);
-        flickerA = (.9f + .1f * wobble(time * 1.7f)) * shine;
-        flickerB = (.9f + .1f * wobble(time * 1.5f + 40)) * shine;
+        if (work == null && strength < 1) strength = Math.min(1, strength + Game.elapsed * 1.2f);
+        flickerA = (.9f + .1f * wobble(time * 1.7f)) * strength;
+        flickerB = (.9f + .1f * wobble(time * 1.5f + 40)) * strength;
 
-        float[] m = Camera.main.matrix;
-        int mapWidth = baked.getWidth(), mapHeight = baked.getHeight();
-        viewX = Math.max(0, (int) Math.floor((-1 - m[12]) / m[0]) - 1);
-        viewY = Math.max(0, (int) Math.floor((1 - m[13]) / m[5]) - 1);
-        viewWidth = Math.min(mapWidth, (int) Math.ceil((1 - m[12]) / m[0]) + 1) - viewX;
-        viewHeight = Math.min(mapHeight, (int) Math.ceil((-1 - m[13]) / m[5]) + 1) - viewY;
-        if (viewWidth <= 0 || viewHeight <= 0) {
-            viewX = viewY = 0;
-            viewWidth = viewHeight = 1;
-        }
-        light = fit(light);
-        mask = fit(mask);
+        view.follow(Camera.main, baked.getWidth(), baked.getHeight());
+        CanvasScript.view(view);
+        float steps = (float) Math.floor(time % 640 * 5) / 5;
+        SwayScript.time(time % 6283);
+        MirrorScript.time(steps);
 
         lampReach = Math.max(1.8f, Math.min(5.2f, Dungeon.hero.viewDistance * .65f));
         if (Dungeon.hero.sprite != null) {
@@ -333,15 +366,24 @@ public final class DungeonLight {
         }
 
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
+        Gdx.gl.glClearColor(0, 0, 0, 0);
+        this.characters = characters;
+        boolean shines = slow == 0 && gather(shining);
+        glowTime = shines ? .7f : glowTime - Game.elapsed;
+        glows = slow == 0 && glowTime > 0;
+        if (glows) soften(shines);
+        else glowing = false;
         drawShadows(characters);
         mix();
+        drawLayers(ground, raised);
+        develop(steps);
+        Target.stop();
+        Gdx.gl.glClearColor(0, 0, 0, 1);
         Blending.useDefault();
 
-        light.getColorBufferTexture().bind(1);
+        if (glows) glow.bind(1);
         Texture.activate(0);
         Texture.clear();
-        lit(LitScript.class);
-        ((LitScript) NoosaScript.get()).view(viewX, viewY, light.getWidth(), light.getHeight(), region);
         lit(LitSpriteScript.class);
         ((LitSpriteScript) NoosaScript.get()).region(region);
         lit(null);
@@ -352,23 +394,10 @@ public final class DungeonLight {
         return (float) (Math.sin(t * 2.1) * .5 + Math.sin(t * 3.7 + 1.3) * .3 + Math.sin(t * 7.9 + .4) * .2);
     }
 
-    /** A picture that is big enough for what is on the screen now. */
-    private FrameBuffer fit(FrameBuffer old) {
-        if (old != null && old.getWidth() >= viewWidth && old.getHeight() >= viewHeight) return old;
-        int width = (viewWidth + 63) / 64 * 64, height = (viewHeight + 63) / 64 * 64;
-        if (old != null) {
-            width = Math.max(width, old.getWidth());
-            height = Math.max(height, old.getHeight());
-            old.dispose();
-        }
-        FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
-        buffer.getColorBufferTexture().setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.Nearest, com.badlogic.gdx.graphics.Texture.TextureFilter.Nearest);
-        return buffer;
-    }
-
-    private static void lit(Class<? extends NoosaScript> script) {
+    static NoosaScript lit(Class<? extends NoosaScript> script) {
         NoosaScript.lit = script;
         NoosaScript.get().resetCamera();
+        return NoosaScript.get();
     }
 
     private void quad(NoosaScript script, float left, float top, float right, float bottom, float u, float v) {
@@ -378,35 +407,170 @@ public final class DungeonLight {
         script.drawQuad(quad);
     }
 
-    private void mix() {
-        light.begin();
-        Gdx.gl.glViewport(0, 0, viewWidth, viewHeight);
+    private static void color(com.watabou.glwrap.Uniform uniform, float[] color, float strength) {
+        uniform.value3f(color[0] * strength, color[1] * strength, color[2] * strength);
+    }
+
+    /** Draws whatever shines, and nothing else. Returns false if there is no such thing. */
+    private boolean gather(Group[] shining) {
+        shine.start(view.width, view.height);
+        lit(CanvasScript.class);
+        Blending.enable();
+        Blending.only(Blending.SHINING);
+        for (Group group : shining) if (group != null && group.exists && group.isVisible()) group.draw();
+        if (characters instanceof LitGroup) ((LitGroup) characters).drawShining();
+        return Blending.only(Blending.ALL);
+    }
+
+    /** Spreads it, and lets it fade in and out: the light of a fire shouldn't jump about as its sparks do. */
+    private void soften(boolean shines) {
         Blending.disable();
-        lit(ComposeScript.class);
-        ComposeScript script = (ComposeScript) NoosaScript.get();
+        SpreadScript script = (SpreadScript) lit(SpreadScript.class);
+        script.uTex.value1i(0);
+        script.uBefore.value1i(1);
+        int width = (view.width + GLOW - 1) / GLOW, height = (view.height + GLOW - 1) / GLOW;
+        small.start(width, height);
+        if (shines) {
+            shine.bind(0);
+            script.uMode.value1f(0);
+            script.uStep.value2f(1f / shine.width(), 1f / shine.height());
+            quad(script, -1, -1, 1, 1, width * GLOW / (float) shine.width(), height * GLOW / (float) shine.height());
+        }
+        script.uMode.value1f(1);
+        across.start(width, height);
+        small.bind(0);
+        script.uStep.value2f(1f / small.width(), 0);
+        quad(script, -1, -1, 1, 1, width / (float) small.width(), height / (float) small.height());
+        Target before = glow;
+        glow = lastGlow;
+        lastGlow = before;
+        glow.start(width, height);
+        across.bind(0);
+        script.uMode.value1f(2);
+        if (glowing) {
+            before.bind(1);
+            script.uShift.value4f((view.x - glowX) / (float) GLOW, (view.y - glowY) / (float) GLOW, 1f / before.width(), 1f / before.height());
+        }
+        script.uLeft.value1f(glowing ? (float) Math.exp(-Game.elapsed * 9) : 0);
+        script.uStep.value2f(0, 1f / across.height());
+        quad(script, -1, -1, 1, 1, width / (float) across.width(), height / (float) across.height());
+        glowX = view.x;
+        glowY = view.y;
+        glowing = true;
+    }
+
+    /** Adds up all the light. */
+    private void mix() {
+        light.start(view.width, view.height);
+        Blending.disable();
+        ComposeScript script = (ComposeScript) lit(ComposeScript.class);
         bakedTexture.bind(0);
         kindsTexture.bind(1);
         seenTexture.bind(2);
-        mask.getColorBufferTexture().bind(3);
+        mask.bind(3);
         script.uBaked.value1i(0);
         script.uKinds.value1i(1);
         script.uSeen.value1i(2);
         script.uMask.value1i(3);
-        script.uOrigin.value2f(viewX, viewY);
+        script.uGlow.value1i(4);
+        if (glows) glow.bind(4);
+        script.uGlowing.value3f(glows ? GLOWING : 0, glows ? 1f / GLOW / glow.width() : 0, glows ? 1f / GLOW / glow.height() : 0);
+        script.uOrigin.value2f(view.x, view.y);
         script.uSize.value2f(level.width(), level.height());
         script.uHero.value4f(heroX, .85f, heroZ + .3f, lampReach);
         color(script.uSky, region.sky, 1);
         color(script.uFill, region.sky, .55f);
         color(script.uTorchA, region.torch, flickerA);
         color(script.uTorchB, region.torch, flickerB);
-        color(script.uGrate, region.grate, shine);
+        color(script.uGrate, region.grate, strength);
         color(script.uLamp, region.lamp, 1);
-        quad(script, -1, -1, 1, 1, viewWidth / (float) mask.getWidth(), viewHeight / (float) mask.getHeight());
-        light.end();
+        quad(script, -1, -1, 1, 1, view.width / (float) mask.width(), view.height / (float) mask.height());
     }
 
-    private static void color(com.watabou.glwrap.Uniform uniform, float[] color, float strength) {
-        uniform.value3f(color[0] * strength, color[1] * strength, color[2] * strength);
+    /** How much light comes from what shines. */
+    private static final float GLOWING = 34;
+
+    private Group characters;
+    private boolean drawing;
+
+    private void drawLayers(LitLayer ground, LitLayer raised) {
+        layers.start(view.width, view.height * 2);
+        Texture.activate(0);
+        Texture.clear();
+        drawing = true;
+        Blending.enable();
+        Blending.only(Blending.REST);
+        lit(CanvasScript.class);
+        Gdx.gl.glViewport(0, 0, view.width, view.height);
+        //water leaves this part of the picture empty, so that it can be told from the ground
+        Gdx.gl.glColorMask(true, true, true, false);
+        ground.drawAll();
+        Gdx.gl.glColorMask(true, true, true, true);
+        Gdx.gl.glViewport(0, view.height, view.width, view.height);
+        Blending.setNormalMode();
+        lit(CanvasScript.class);
+        raised.drawAll();
+        Blending.only(Blending.ALL);
+        drawing = false;
+    }
+
+    /** Puts the light on both. */
+    private void develop(float steps) {
+        picture.start(view.width, view.height * 2);
+        Blending.disable();
+        layers.bind(0);
+        light.bind(1);
+        kindsTexture.bind(2);
+        noise.bind(3);
+        Gdx.gl.glViewport(0, 0, view.width, view.height);
+        DevelopScript ground = (DevelopScript) lit(DevelopScript.class);
+        ground.uLayers.value1i(0);
+        ground.uLight.value1i(1);
+        ground.uKinds.value1i(2);
+        ground.uNoise.value1i(3);
+        ground.uPixel.value4f(1f / layers.width(), 1f / layers.height(), 1f / light.width(), 1f / light.height());
+        ground.uView.value4f(view.x, view.y, 0, 0);
+        ground.uSize.value2f(level.width(), level.height());
+        ground.uTime.value1f(steps);
+        color(ground.uShade, region.shade, 1);
+        color(ground.uBright, region.bright, 1);
+        color(ground.uWater, region.water, 1);
+        color(ground.uDeep, region.deep, 1);
+        color(ground.uHaze, region.haze, 1);
+        ground.uGlow.value4f(region.waterGlow[0], region.waterGlow[1], region.waterGlow[2], misty ? 1 : 0);
+        quad(ground, -1, -1, 1, 1, view.width, view.height);
+        Gdx.gl.glViewport(0, view.height, view.width, view.height);
+        RaisedScript raised = (RaisedScript) lit(RaisedScript.class);
+        raised.uLayers.value1i(0);
+        raised.uLight.value1i(1);
+        raised.uPixel.value4f(1f / layers.width(), 1f / layers.height(), 1f / light.width(), 1f / light.height());
+        raised.uOffset.value1f(view.height);
+        color(raised.uShade, region.shade, 1);
+        color(raised.uBright, region.bright, 1);
+        quad(raised, -1, -1, 1, 1, view.width, view.height);
+    }
+
+    private static final float[] IDENTITY = new float[16];
+
+    static {
+        Matrix.setIdentity(IDENTITY);
+    }
+
+    /** Shows the ground or what is raised, finished, in place of its tiles. */
+    void show(boolean isRaised) {
+        NoosaScript script = NoosaScript.get();
+        picture.bind(0);
+        Texture.clear();
+        script.uModel.valueM4(IDENTITY);
+        script.lighting(1, 1, 1, 1, 0, 0, 0, 0);
+        script.camera(null);
+        float top = isRaised ? view.height : 0, w = picture.width(), h = picture.height();
+        Quad.fill(corners, view.x, view.x + view.width, view.y, view.y + view.height, 0, view.width / w, top / h, (top + view.height) / h);
+        ((Buffer) quad).position(0);
+        quad.put(corners);
+        if (!isRaised) Blending.disable();
+        script.drawQuad(quad);
+        if (!isRaised) Blending.enable();
     }
 
     // --- characters
@@ -422,35 +586,27 @@ public final class DungeonLight {
     }
 
     private void drawShadows(Group characters) {
-        mask.begin();
-        Gdx.gl.glViewport(0, 0, viewWidth, viewHeight);
-        Gdx.gl.glClearColor(0, 0, 0, 0);
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-        if (slow == 0) {
-            Blending.enable();
-            Gdx.gl.glBlendFunc(GL20.GL_ONE, GL20.GL_ONE);
-            lit(ShadowScript.class);
-            ShadowScript script = (ShadowScript) NoosaScript.get();
-            kindsTexture.bind(2);
-            Texture.activate(0);
-            Texture.clear();
-            script.uTex.value1i(0);
-            script.uKinds.value1i(2);
-            script.uOrigin.value2f(viewX, viewY);
-            script.uSize.value2f(level.width(), level.height());
-            script.uView.value4f(viewX, viewY, 1f / viewWidth, 1f / viewHeight);
-            for (Gizmo g : LitGroup.members(characters)) {
-                if (g instanceof CharSprite && g.exists && g.isVisible()) drawShadow(script, (CharSprite) g);
-            }
+        mask.start(view.width, view.height);
+        if (slow > 0) return;
+        Blending.enable();
+        Gdx.gl.glBlendFunc(GL20.GL_ONE, GL20.GL_ONE);
+        ShadowScript script = (ShadowScript) lit(ShadowScript.class);
+        kindsTexture.bind(2);
+        Texture.activate(0);
+        Texture.clear();
+        script.uTex.value1i(0);
+        script.uKinds.value1i(2);
+        script.uOrigin.value2f(view.x, view.y);
+        script.uSize.value2f(level.width(), level.height());
+        script.uView.value4f(view.x, view.y, 1f / view.width, 1f / view.height);
+        for (Gizmo g : LitGroup.members(characters)) {
+            if (g instanceof CharSprite && g.exists && g.isVisible()) drawShadow(script, (CharSprite) g);
         }
-        Gdx.gl.glClearColor(0, 0, 0, 1);
-        mask.end();
     }
 
     private void drawShadow(ShadowScript script, CharSprite sprite) {
         float x = feetX(sprite), z = feetZ(sprite);
-        if (sprite.alpha() < .5f || (x + 3) * SIZE < viewX || (z + 3) * SIZE < viewY
-                || (x - 3) * SIZE > viewX + viewWidth || (z - 3) * SIZE > viewY + viewHeight) return;
+        if (sprite.alpha() < .5f || !view.shows((x - 3) * SIZE, (z - 3) * SIZE, (x + 3) * SIZE, (z + 3) * SIZE)) return;
         int count = floor.rays(x, .4f, z, rays);
         script.uFeet.value2f(x, z);
         for (int i = 0; i < count; i++) {
@@ -477,6 +633,49 @@ public final class DungeonLight {
         }
     }
 
+    boolean water(int x, int y) {
+        return level.map[x + y * level.width()] == Terrain.WATER;
+    }
+
+    private boolean water(float x, float y) {
+        int cell = (int) (x / SIZE) + (int) (y / SIZE) * level.width();
+        return x >= 0 && y >= 0 && x < level.width() * SIZE && cell < level.length() && level.map[cell] == Terrain.WATER;
+    }
+
+    /** Whoever stands at the water, and the torches above it, upside down in it. */
+    private void drawMirrored() {
+        MirrorScript script = (MirrorScript) lit(MirrorScript.class);
+        noise.bind(3);
+        Texture.activate(0);
+        Texture.clear();
+        script.camera(null);
+        script.uModel.valueM4(IDENTITY);
+        for (Gizmo g : LitGroup.members(characters)) {
+            if (!(g instanceof CharSprite) || !g.exists || !g.isVisible()) continue;
+            CharSprite sprite = (CharSprite) g;
+            float x = feetX(sprite) * SIZE, line = Math.round(feetZ(sprite) * SIZE);
+            if (sprite.alpha() < .5f || !(water(x, line + 1) || water(x, line + 6) || water(x - 7, line + 3) || water(x + 7, line + 3))) continue;
+            if (!view.shows(x - 20, line - 4, x + 20, line + 30)) continue;
+            for (Image part : sprite.outline()) {
+                if (part != null && part.texture != null) mirror(script, part, line - 1, .5f);
+            }
+        }
+        torches.mirror(script);
+    }
+
+    void mirror(MirrorScript script, Image image, float line, float share) {
+        RectF frame = image.frame();
+        image.texture.bind();
+        script.mirror(frame, line, share, 1f / image.texture.width);
+        script.lighting(image.rm, image.gm, image.bm, image.am, 0, 0, 0, 0);
+        float top = line + line - image.y - image.height();
+        Quad.fill(corners, image.x, image.x + image.width(), top, top + image.height(),
+                image.flipHorizontal ? frame.right : frame.left, image.flipHorizontal ? frame.left : frame.right, frame.bottom, frame.top);
+        ((Buffer) quad).position(0);
+        quad.put(corners);
+        script.drawQuad(quad);
+    }
+
     private final float[] soft = new float[3];
     private final float[][] ways = new float[2][3], lamps = new float[2][3];
 
@@ -487,10 +686,10 @@ public final class DungeonLight {
         for (int i = 0; i < 2; i++) {
             boolean used = i < count;
             boolean grate = used && rays[i].lamp.channel == FloorLight.GRATE;
-            float strength = !used ? 0 : grate ? rays[i].light * .42f * shine
+            float bright = !used ? 0 : grate ? rays[i].light * .42f * strength
                     : rays[i].light * 1.05f * (rays[i].lamp.channel == FloorLight.TORCH_A ? flickerA : flickerB);
             float[] color = grate ? region.grate : region.torch;
-            for (int c = 0; c < 3; c++) lamps[i][c] = color[c] * strength;
+            for (int c = 0; c < 3; c++) lamps[i][c] = color[c] * bright;
             ways[i][0] = used ? rays[i].x : 0;
             ways[i][1] = used ? rays[i].y : 1;
             ways[i][2] = used ? rays[i].z : 0;
@@ -500,22 +699,24 @@ public final class DungeonLight {
         lamp *= lamp * (3 - 2 * lamp) * (.85f / far + .35f) / 1.35f * 1.5f;
         int cell = (int) x + (int) z * level.width();
         if (cell < 0 || cell >= level.length() || !level.heroFOV[cell]) lamp = 0;
-        float torches = floor.light(x, z, FloorLight.TORCH_A) * flickerA + floor.light(x, z, FloorLight.TORCH_B) * flickerB;
-        float grates = floor.light(x, z, FloorLight.GRATE) * shine, sky = floor.light(x, z, FloorLight.SKY);
+        float fire = floor.light(x, z, FloorLight.TORCH_A) * flickerA + floor.light(x, z, FloorLight.TORCH_B) * flickerB;
+        float grates = floor.light(x, z, FloorLight.GRATE) * strength, sky = floor.light(x, z, FloorLight.SKY);
         for (int c = 0; c < 3; c++) {
-            soft[c] = DARKEST + (region.sky[c] * (sky + .8f) + region.grate[c] * grates) * .95f + (region.torch[c] * torches + region.lamp[c] * lamp) * .38f;
+            soft[c] = DARKEST + (region.sky[c] * (sky + .8f) + region.grate[c] * grates) * .95f + (region.torch[c] * fire + region.lamp[c] * lamp) * .38f;
         }
-        ((LitSpriteScript) NoosaScript.get()).light(soft, ways[0], lamps[0], ways[1], lamps[1]);
+        LitSpriteScript script = (LitSpriteScript) NoosaScript.get();
+        script.light(soft, ways[0], lamps[0], ways[1], lamps[1]);
+        if (glows) {
+            script.glow((x * SIZE - view.x) / GLOW / glow.width(), (z * SIZE - 4 - view.y) / GLOW / glow.height(), GLOWING, 5f / glow.width());
+        } else {
+            script.glow(0, 0, 0, 0);
+        }
     }
 
     // --- what is drawn in this light
 
     boolean ready() {
         return ready;
-    }
-
-    void tiles() {
-        lit(LitScript.class);
     }
 
     void sprites() {
@@ -526,42 +727,85 @@ public final class DungeonLight {
         lit(null);
     }
 
-    /** From here on everything is lit, until {@link #end()}. */
-    public Gizmo begin() {
+    /** Has to come after the water: all from here on is ground, and covers it. */
+    public Gizmo shore() {
         return new Gizmo() {
             @Override
             public void draw() {
-                if (ready) tiles();
+                if (!drawing) return;
+                if (slow == 0) drawMirrored();
+                lit(CanvasScript.class);
+                Gdx.gl.glColorMask(true, true, true, true);
             }
         };
     }
 
-    public Gizmo end() {
+    /** What shines is not part of the ground: it is drawn on it, as bright as always. */
+    public Gizmo shining(Group visuals) {
         return new Gizmo() {
             @Override
             public void draw() {
-                if (ready) done();
+                if (!ready || !visuals.exists || !visuals.isVisible()) return;
+                Blending.only(Blending.SHINING);
+                visuals.draw();
+                Blending.only(Blending.ALL);
             }
         };
     }
 
-    private Torches torches;
-    private Visual water;
+    public static final int NONE = SwayScript.NONE, FEATURES = SwayScript.FEATURES, RAISED = SwayScript.RAISED, WALLS = SwayScript.WALLS;
+
+    /** What comes next are plants, among other things: see {@link SwayScript}. */
+    public Gizmo sway(int kind) {
+        return new Gizmo() {
+            @Override
+            public void draw() {
+                if (!drawing) return;
+                if (kind == SwayScript.NONE) {
+                    lit(CanvasScript.class);
+                } else {
+                    ((SwayScript) lit(SwayScript.class)).sheet(kind);
+                }
+            }
+        };
+    }
 
     /** The torches on the walls. */
     public Group torches() {
-        return torches = new Torches(this, floor.torches);
+        return torches;
     }
 
-    /** Their flames once more, for above the fog: the dark behind a wall doesn't cut them off. */
-    public Gizmo flames() {
+    /** What is in the air, for above the fog: flames, beams of light, and dust. */
+    public Gizmo air() {
         return new Gizmo() {
             @Override
             public void draw() {
-                if (ready) torches.drawFlames();
+                if (!ready) return;
+                if (glows) showGlow();
+                air.draw(time, view, torches, noise);
+                torches.drawFlames();
             }
         };
     }
+
+    private void showGlow() {
+        BloomScript script = (BloomScript) lit(BloomScript.class);
+        glow.bind(0);
+        Texture.clear();
+        script.camera(null);
+        script.uTex.value1i(0);
+        script.uStrength.value1f(BLOOM);
+        Quad.fill(corners, view.x, view.x + view.width, view.y, view.y + view.height,
+                0, view.width / (float) GLOW / glow.width(), 0, view.height / (float) GLOW / glow.height());
+        ((Buffer) quad).position(0);
+        quad.put(corners);
+        Blending.setLightMode();
+        script.drawQuad(quad);
+        Blending.setNormalMode();
+        lit(null);
+    }
+
+    private static final float BLOOM = 3.5f;
 
     /** Whether the hero has been in sight of that tile. */
     boolean known(int x, int y) {
@@ -574,15 +818,9 @@ public final class DungeonLight {
         return (seen.getPixels().get((x + y * level.width()) * 4) & 0xFF) / 255f;
     }
 
-    /** Water lets some of the light through, and has the color of the place. */
-    public void water(Visual water) {
-        this.water = water;
-        water.hardlight(region.water[0], region.water[1], region.water[2]);
-    }
-
-    /** How bright the torches are, 0 to 1: they come on slowly. */
-    float shine() {
-        return shine;
+    /** How bright torches and grates are, 0 to 1: they come on slowly. */
+    float strength() {
+        return strength;
     }
 
     float flicker(int channel) {
@@ -601,7 +839,6 @@ public final class DungeonLight {
         slowFrames = 0;
         if (slow > 1) {
             GameSettings.put(KEY, false);
-            if (water != null) water.resetColor();
             GLog.w(Txt.get("light.slow"));
         }
     }

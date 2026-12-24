@@ -491,19 +491,19 @@ final class FloorLight {
         return fade * facing * seen / 4;
     }
 
-    private static float smooth(float from, float to, float x) {
+    static float smooth(float from, float to, float x) {
         x = Math.max(0, Math.min(1, (x - from) / (to - from)));
         return x * x * (3 - 2 * x);
     }
 
     /** How much light comes through a grate that far from the middle of it: it fades out to the sides. */
-    private static float pool(Lamp lamp, float x, float z) {
+    static float pool(Lamp lamp, float x, float z) {
         return (1 - smooth(lamp.halfWidth - .6f, lamp.halfWidth + .5f, Math.abs(x)))
                 * (1 - smooth(lamp.halfDepth - .6f, lamp.halfDepth + .5f, Math.abs(z)));
     }
 
     /** 1 below a bar of the grate, 0 between them. There are two for each tile. */
-    private static float bar(float x) {
+    static float bar(float x) {
         x = x * 2 + 100;
         return 1 - smooth(.05f, .3f, Math.abs(x - (int) x - .5f));
     }

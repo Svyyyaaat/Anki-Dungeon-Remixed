@@ -1,5 +1,8 @@
 package com.cramdungeon.light;
 
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.GhostSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
 import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.Visual;
@@ -35,13 +38,28 @@ public class LitGroup extends Group {
             super.draw();
             return;
         }
-        light.sprites();
+        boolean lit = false;
         for (int i = 0; i < length; i++) {
             Gizmo g = members.get(i);
             if (g == null || !g.exists || !g.isVisible()) continue;
-            if (g instanceof Visual) light.stand((Visual) g);
+            boolean stands = g instanceof CharSprite || g instanceof ItemSprite;
+            if (stands != lit) {
+                if (stands) light.sprites();
+                else light.done();
+                lit = stands;
+            }
+            if (stands) light.stand((Visual) g);
             g.draw();
         }
-        light.done();
+        if (lit) light.done();
+    }
+
+    /** Spells fly among the characters, and a few of those shine themselves. */
+    synchronized void drawShining() {
+        for (int i = 0; i < length; i++) {
+            Gizmo g = members.get(i);
+            if (g == null || !g.exists || !g.isVisible()) continue;
+            if (g instanceof GhostSprite || !(g instanceof CharSprite || g instanceof ItemSprite)) g.draw();
+        }
     }
 }
