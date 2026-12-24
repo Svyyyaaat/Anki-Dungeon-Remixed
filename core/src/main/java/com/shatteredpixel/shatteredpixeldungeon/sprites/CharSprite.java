@@ -155,6 +155,10 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		return skin != null;
 	}
 
+	public boolean wears( Skin skin ) {
+		return this.skin == skin;
+	}
+
 	@Override
 	public synchronized void play( Animation anim, boolean force ) {
 		super.play( anim, force );

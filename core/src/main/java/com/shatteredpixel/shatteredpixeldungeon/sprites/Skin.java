@@ -16,6 +16,10 @@ public class Skin extends CharSprite {
 	private final int bodyWidth;
 	private final int bodyHeight;
 
+	//the top of its head, in the original frame
+	private int headX;
+	private int headY;
+
 	private boolean idleNext;
 
 	/**
@@ -68,6 +72,28 @@ public class Skin extends CharSprite {
 		Image icon = new Image( texture );
 		icon.frame( idle.frames[0] );
 		return icon;
+	}
+
+	public void head( int x, int y ) {
+		headX = x;
+		headY = y;
+	}
+
+	/**
+	 * Puts a small picture over the head, where {@link #drawAs} is going to draw this.
+	 *
+	 * @return if there's room for it: someone asleep has their Zs there
+	 */
+	public boolean putOver( Image picture, CharSprite host ) {
+		if (host.sleeping) return false;
+		int column = host.flipHorizontal ? bodyWidth - 1 - headX : headX;
+		float dx = (host.width - bodyWidth) / 2f + column - (picture.width - 1) / 2f;
+		float dy = host.height - bodyHeight + headY - 1 - picture.height;
+		picture.scale.set( host.scale );
+		picture.x = host.x + host.origin.x + (dx - host.origin.x) * host.scale.x;
+		picture.y = host.y + host.origin.y + (dy - host.origin.y) * host.scale.y
+				+ (host.perspectiveRaise - perspectiveRaise) * 16;
+		return true;
 	}
 
 	/** Whoever wears this just started to do something. */

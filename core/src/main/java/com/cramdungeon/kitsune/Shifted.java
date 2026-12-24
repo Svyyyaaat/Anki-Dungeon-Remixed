@@ -163,7 +163,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     @Override
     public void fx(boolean on) {
         if (!(target.sprite instanceof HeroSprite)) return;
-        target.sprite.skin(on ? FoxSkin.of(shapes, ((Hero) target).tails) : null);
+        FoxFire.wear(target.sprite, on ? FoxSkin.of(shapes, ((Hero) target).tails) : null);
     }
 
     @Override

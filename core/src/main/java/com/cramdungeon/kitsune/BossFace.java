@@ -242,7 +242,7 @@ public class BossFace extends ArmorAbility {
 
         @Override
         public void fx(boolean on) {
-            if (target.sprite instanceof HeroSprite) target.sprite.skin(on ? FoxSkin.of(face) : null);
+            if (target.sprite instanceof HeroSprite) FoxFire.wear(target.sprite, on ? FoxSkin.of(face) : null);
         }
 
         @Override

@@ -14,8 +14,10 @@ import com.watabou.noosa.Image;
 import com.watabou.utils.RectF;
 import com.watabou.utils.Reflection;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * What the Kitsune looks like as something else: that monster, with her tails sticking out.
@@ -35,6 +37,9 @@ final class FoxSkin {
 
     /** Not a color: takes away what the monster has there, like a tail of its own. */
     private static final int NOTHING = 15;
+
+    /** Where the top of the head is, for every file. */
+    private static final Map<String, int[]> HEADS = new HashMap<>();
 
     private FoxSkin() {
     }
@@ -90,6 +95,8 @@ final class FoxSkin {
                             : palette.getPixel(index, colors) & 0xFFFFFF00 | pixel & 0xFF);
                 }
             }
+            HEADS.put(file, head(source, Math.round(frame.left * source.getWidth()),
+                    Math.round(frame.top * source.getHeight()), width, height, drawn, left, top));
             drawn.dispose();
             palette.dispose();
             put(key, sheet);
@@ -97,7 +104,10 @@ final class FoxSkin {
         final SmartTexture sheet = TextureCache.get(key);
         final int cellWidth = sheet.width / cols;
         final int cellHeight = sheet.height / rows;
-        return new Skin(sheet, model, cellWidth, cellHeight, cellWidth - width, cellHeight - height);
+        final Skin skin = new Skin(sheet, model, cellWidth, cellHeight, cellWidth - width, cellHeight - height);
+        final int[] head = HEADS.get(file);
+        skin.head(head[0], head[1]);
+        return skin;
     }
 
     /** Herself, for someone else. */
@@ -137,6 +147,33 @@ final class FoxSkin {
     }
 
     // --- pictures
+
+    /** The top of a monster's head in one frame of its sheet: in the middle of its highest pixels. */
+    private static int[] head(Pixmap sheet, int x, int y, int width, int height, Pixmap drawn, int left, int top) {
+        final int cellX = x / width * (width + left) + left;
+        final int cellY = y / height * (height + top) + top;
+        final int[] heights = new int[width];
+        int highest = height;
+        for (int i = 0; i < width; i++) {
+            int j = 0;
+            while (j < height && ((sheet.getPixel(x + i, y + j) & 0xFF) <= 40
+                    || drawn.getPixel(cellX + i, cellY + j) >>> 28 == NOTHING)) j++;
+            heights[i] = j;
+            highest = Math.min(highest, j);
+        }
+        int sum = 0;
+        int count = 0;
+        for (int i = 0; i < width; i++) {
+            for (int j = heights[i]; j < highest + 4; j++) {
+                sum += i;
+                count++;
+            }
+        }
+        final int middle = count == 0 ? width / 2 : Math.round(sum / (float) count);
+        int row = height;
+        for (int i = Math.max(0, middle - 1); i <= Math.min(width - 1, middle + 1); i++) row = Math.min(row, heights[i]);
+        return new int[]{middle, row};
+    }
 
     private static Pixmap blank(int width, int height) {
         final Pixmap pixmap = new Pixmap(width, height, Pixmap.Format.RGBA8888);
