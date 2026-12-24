@@ -46,6 +46,8 @@ final class FloorLight {
 
         private int left, top, width, height;
         private short[] light;
+        /** The same as an average for each tile. */
+        private float[] tiles;
 
         /** What it looks like, see {@link RegionLight}. */
         int look;
@@ -194,6 +196,12 @@ final class FloorLight {
 
     private boolean wall(int x, int y) {
         return at(x, y) == WALL;
+    }
+
+    /** Whether there is nothing but rock around this tile, so that it's always black. */
+    private boolean rock(int cellX, int cellY) {
+        for (int y = cellY - 1; y <= cellY + 1; y++) for (int x = cellX - 1; x <= cellX + 1; x++) if (!wall(x, y)) return false;
+        return true;
     }
 
     // --- where the lights are
@@ -382,6 +390,81 @@ final class FloorLight {
         return false;
     }
 
+    /** How many cells left and above of each are not open. */
+    private int[] blocked;
+
+    private void countBlocked() {
+        int[] count = new int[(width + 1) * (height + 1)];
+        for (int y = 0; y < height; y++) {
+            int row = 0;
+            for (int x = 0; x < width; x++) {
+                if (cells[x + y * width] != OPEN) row++;
+                count[x + 1 + (y + 1) * (width + 1)] = count[x + 1 + y * (width + 1)] + row;
+            }
+        }
+        blocked = count;
+    }
+
+    /** Whether nothing at all is between these two cells. Most of the time this saves the closer look. */
+    private boolean open(int x0, int y0, int x1, int y1) {
+        int left = Math.min(x0, x1), right = Math.max(x0, x1) + 1, top = Math.min(y0, y1) * (width + 1), bottom = (Math.max(y0, y1) + 1) * (width + 1);
+        return blocked[right + bottom] - blocked[left + bottom] - blocked[right + top] + blocked[left + top] == 0;
+    }
+
+    /**
+     * How much of a lamp is seen from places in one cell. For four by four pixels at once if it is the same
+     * in all of their corners.
+     */
+    private final class Sight {
+
+        private static final int BLOCK = 4, UNKNOWN = 0, MIXED = 1, SAME = 2;
+
+        final Lamp lamp;
+        final float sideX, back, front;
+        private final Spot corner = new Spot();
+        private final int[] blocks = new int[SIZE / BLOCK * SIZE / BLOCK];
+        private int cellX, cellY;
+
+        Sight(Lamp lamp) {
+            this.lamp = lamp;
+            sideX = lamp.channel == ABOVE ? .12f : .11f;
+            back = lamp.channel == ABOVE ? -.12f : -.06f;
+            front = lamp.channel == ABOVE ? .12f : .1f;
+        }
+
+        void cell(int x, int y) {
+            cellX = x;
+            cellY = y;
+            Arrays.fill(blocks, UNKNOWN);
+        }
+
+        float from(int column, int row, Spot spot) {
+            if (open((int) spot.frontX, (int) spot.frontZ, (int) lamp.x, (int) lamp.z)) return 1;
+            int block = column / BLOCK + row / BLOCK * (SIZE / BLOCK);
+            if (blocks[block] == UNKNOWN) {
+                int first = -1;
+                blocks[block] = MIXED;
+                for (int i = 0; i < 4; i++) {
+                    spot(cellX, cellY, column / BLOCK * BLOCK + (i & 1) * (BLOCK - 1), row / BLOCK * BLOCK + (i >> 1) * (BLOCK - 1), corner);
+                    int count = look(corner);
+                    if (i == 0) first = count;
+                    else if (count != first) break;
+                    if (i == 3) blocks[block] = SAME + count;
+                }
+            }
+            return (blocks[block] == MIXED ? look(spot) : blocks[block] - SAME) / 4f;
+        }
+
+        private int look(Spot spot) {
+            int count = 0;
+            float y = Math.min(spot.y + .02f, .85f);
+            for (int i = 0; i < 4; i++) {
+                if (clear(spot.frontX, y, spot.frontZ, lamp.x + (i % 2 == 0 ? -sideX : sideX), lamp.y, lamp.z + (i < 2 ? back : front))) count++;
+            }
+            return count;
+        }
+    }
+
     // --- the picture
 
     /** Only the light from everywhere, as long as there is nothing better. */
@@ -398,6 +481,7 @@ final class FloorLight {
     }
 
     private void bake(List<Lamp> lamps, ExecutorService helpers) {
+        countBlocked();
         List<Future<?>> parts = new ArrayList<>();
         for (Lamp lamp : lamps) parts.add(helpers.submit(() -> bake(lamp)));
         await(parts);
@@ -545,8 +629,11 @@ final class FloorLight {
         int w = (right - left) * SIZE, h = (bottom - top) * SIZE;
         short[] light = new short[w * h];
         Spot spot = new Spot();
+        Sight sight = new Sight(lamp);
         for (int cellY = top; cellY < bottom; cellY++) {
             for (int cellX = left; cellX < right; cellX++) {
+                if (rock(cellX, cellY)) continue;
+                sight.cell(cellX, cellY);
                 for (int row = 0; row < SIZE; row++) {
                     int to = ((cellY - top) * SIZE + row) * w + (cellX - left) * SIZE;
                     for (int column = 0; column < SIZE; column++) {
@@ -557,7 +644,7 @@ final class FloorLight {
                             bumpX = relief.x(visuals[cellX + cellY * width], column, row);
                             bumpY = relief.y(visuals[cellX + cellY * width], column, row);
                         }
-                        float value = lamp.channel == ABOVE ? hung() ? fromHung(lamp, spot, bumpX, bumpY) : fromGrate(lamp, spot, bumpX, bumpY) : fromTorch(lamp, spot, bumpX, bumpY);
+                        float value = lamp.channel == ABOVE ? hung() ? fromHung(lamp, spot, bumpX, bumpY, sight, column, row) : fromGrate(lamp, spot, bumpX, bumpY) : fromTorch(lamp, spot, bumpX, bumpY, sight, column, row);
                         if (value > 0) light[to + column] = (short) Math.min(32767, value * 16384);
                     }
                 }
@@ -568,6 +655,7 @@ final class FloorLight {
         lamp.width = w;
         lamp.height = h;
         lamp.light = light;
+        lamp.tiles = average(lamp);
     }
 
     /** How directly the light of a lamp in that direction falls on a surface with these scratches, 0 or less if it doesn't. */
@@ -584,7 +672,7 @@ final class FloorLight {
         return spot.kind == EDGE ? facing * .55f : (facing + .22f) / 1.22f;
     }
 
-    private float fromTorch(Lamp lamp, Spot spot, float bumpX, float bumpY) {
+    private float fromTorch(Lamp lamp, Spot spot, float bumpX, float bumpY, Sight sight, int column, int row) {
         float dx = lamp.x - spot.x, dz = lamp.z - spot.z;
         float dy = (spot.kind == EDGE ? WALL_HEIGHT + .35f : lamp.y) - spot.y;
         float far = dx * dx + dy * dy + dz * dz, max = region.reach * region.reach;
@@ -593,13 +681,7 @@ final class FloorLight {
         fade = fade * fade / (1 + far * .55f);
         float facing = facing(spot, dx, dy, dz, bumpX, bumpY);
         if (facing <= 0) return 0;
-        int seen = 0;
-        float y = Math.min(spot.y + .02f, .85f);
-        for (int i = 0; i < 4; i++) {
-            float x = lamp.x + (i % 2 == 0 ? -.11f : .11f), z = lamp.z + (i < 2 ? -.06f : .1f);
-            if (clear(spot.frontX, y, spot.frontZ, x, lamp.y, z)) seen++;
-        }
-        return fade * facing * seen / 4;
+        return fade * facing * sight.from(column, row, spot);
     }
 
     static float smooth(float from, float to, float x) {
@@ -625,15 +707,16 @@ final class FloorLight {
         if (region.above == RegionLight.WORMS) return .8f * (1 - smooth(0, wide + .7f, away));
         float light = 1 - smooth(wide - .75f, wide + .2f, away);
         //dwarves cut patterns into their stones
-        if (region.above == RegionLight.STONE) {
+        if (region.above == RegionLight.STONE && light > 0) {
             float ring = 1 - smooth(.05f, .16f, Math.abs(away - wide * .62f));
-            float rays = smooth(.55f, .9f, (float) Math.cos(Math.atan2(z, x) * 8)) * smooth(wide * .62f, wide * .75f, away);
+            float rays = smooth(wide * .62f, wide * .75f, away);
+            if (rays > 0) rays *= smooth(.55f, .9f, (float) Math.cos(Math.atan2(z, x) * 8));
             light *= .86f + .34f * Math.max(ring, rays);
         }
         return light;
     }
 
-    private float fromHung(Lamp lamp, Spot spot, float bumpX, float bumpY) {
+    private float fromHung(Lamp lamp, Spot spot, float bumpX, float bumpY, Sight sight, int column, int row) {
         float dx = lamp.x - spot.x, dy = lamp.y - spot.y, dz = lamp.z - spot.z;
         float facing = facing(spot, dx, dy, dz, bumpX * .5f, bumpY * .5f);
         if (facing <= 0) return 0;
@@ -642,13 +725,7 @@ final class FloorLight {
         float away = (float) Math.sqrt(dx * dx + dz * dz);
         float light = hung(lamp, dx * on, dz * on) + .17f * (float) Math.exp(-.9 * Math.max(0, away - lamp.halfWidth * .6f)) - .012f;
         if (light <= 0) return 0;
-        int seen = 0;
-        float y = Math.min(spot.y + .02f, .85f);
-        for (int i = 0; i < 4; i++) {
-            float x = lamp.x + (i % 2 == 0 ? -.12f : .12f), z = lamp.z + (i < 2 ? -.12f : .12f);
-            if (clear(spot.frontX, y, spot.frontZ, x, lamp.y, z)) seen++;
-        }
-        return light * facing * seen / 4;
+        return light * facing * sight.from(column, row, spot);
     }
 
     private float fromGrate(Lamp lamp, Spot spot, float bumpX, float bumpY) {
@@ -675,42 +752,58 @@ final class FloorLight {
 
     /** Adds up the lamps and all the soft light, in this part of the map. */
     private void compose(int left, int top, int right, int bottom, ExecutorService helpers) {
-        int w = (right - left) * SIZE, h = (bottom - top) * SIZE;
-        float[][] sum = new float[3][w * h];
-        List<Lamp> all = new ArrayList<>(torches);
-        all.addAll(above);
-        for (Lamp lamp : all) {
-            if (lamp.light == null || !lamp.on) continue;
-            int x0 = Math.max(lamp.left, left * SIZE), x1 = Math.min(lamp.left + lamp.width, right * SIZE);
-            int y0 = Math.max(lamp.top, top * SIZE), y1 = Math.min(lamp.top + lamp.height, bottom * SIZE);
-            float[] to = sum[lamp.channel];
-            for (int y = y0; y < y1; y++) {
-                int from = (y - lamp.top) * lamp.width + x0 - lamp.left, at = (y - top * SIZE) * w + x0 - left * SIZE;
-                for (int x = x0; x < x1; x++) to[at++] += lamp.light[from++] / 16384f;
-            }
-        }
-
         //lit places light up what is around them, but not through walls
+        average(left, top, right, bottom);
         float[][] soft = new float[3][];
-        for (int i = 0; i < 3; i++) {
-            average(sum[i], averages[i], left, top, right, bottom, i);
-            soft[i] = soften(averages[i]);
-        }
+        for (int i = 0; i < 3; i++) soft[i] = soften(averages[i]);
 
+        //in strips, because all of it at once would need a lot of memory
         List<Future<?>> parts = new ArrayList<>();
-        for (int y = top; y < bottom; y += 8) {
-            int from = y, to = Math.min(bottom, y + 8);
-            parts.add(helpers.submit(() -> compose(left, top, right, bottom, from, to, sum, soft)));
+        for (int y = top; y < bottom; y += STRIP) {
+            int from = y, to = Math.min(bottom, y + STRIP);
+            parts.add(helpers.submit(() -> compose(left, right, from, to, soft)));
         }
         await(parts);
     }
 
-    private void compose(int left, int top, int right, int bottom, int fromY, int toY, float[][] sum, float[][] soft) {
+    private static final int STRIP = 6;
+
+    /** What all lamps give to this strip, for each kind of light. */
+    private float[][] sum(int left, int top, int right, int bottom) {
+        int w = (right - left) * SIZE, h = (bottom - top) * SIZE;
+        float[][] sum = new float[3][w * h];
+        for (int k = 0; k < 2; k++) {
+            for (Lamp lamp : k == 0 ? torches : above) {
+                if (lamp.light == null || !lamp.on) continue;
+                int x0 = Math.max(lamp.left, left * SIZE), x1 = Math.min(lamp.left + lamp.width, right * SIZE);
+                int y0 = Math.max(lamp.top, top * SIZE), y1 = Math.min(lamp.top + lamp.height, bottom * SIZE);
+                float[] to = sum[lamp.channel];
+                for (int y = y0; y < y1; y++) {
+                    int from = (y - lamp.top) * lamp.width + x0 - lamp.left, at = (y - top * SIZE) * w + x0 - left * SIZE;
+                    for (int x = x0; x < x1; x++) to[at++] += lamp.light[from++] / 16384f;
+                }
+            }
+        }
+        return sum;
+    }
+
+    private void compose(int left, int right, int top, int bottom, float[][] soft) {
+        float[][] sum = sum(left, top, right, bottom);
         int w = (right - left) * SIZE;
         Spot spot = new Spot();
         float[] nearby = new float[3];
-        for (int cellY = fromY; cellY < toY; cellY++) {
+        boolean[] isSoft = new boolean[3];
+        for (int cellY = top; cellY < bottom; cellY++) {
             for (int cellX = left; cellX < right; cellX++) {
+                if (rock(cellX, cellY)) {
+                    for (int row = 0; row < SIZE; row++) {
+                        int to = ((cellY * SIZE + row) * width * SIZE + cellX * SIZE) * 4;
+                        Arrays.fill(picture, to, to + SIZE * 4, (byte) 0);
+                    }
+                    continue;
+                }
+                boolean open = cellX > 0 && cellY > 0 && cellX < width - 1 && cellY < height - 1 && open(cellX - 1, cellY - 1, cellX + 1, cellY + 1);
+                for (int i = 0; i < 3; i++) isSoft[i] = any(soft[i], cellX, cellY);
                 for (int row = 0; row < SIZE; row++) {
                     int from = ((cellY - top) * SIZE + row) * w + (cellX - left) * SIZE;
                     int to = ((cellY * SIZE + row) * width * SIZE + cellX * SIZE) * 4;
@@ -720,8 +813,8 @@ final class FloorLight {
                             picture[to] = picture[to + 1] = picture[to + 2] = picture[to + 3] = 0;
                             continue;
                         }
-                        float corner = corners(cellX, cellY, spot);
-                        for (int i = 0; i < 3; i++) nearby[i] = soft(soft[i], spot.frontX, spot.frontZ);
+                        float corner = open ? 1 : corners(cellX, cellY, spot);
+                        for (int i = 0; i < 3; i++) nearby[i] = isSoft[i] ? soft(soft[i], spot.frontX, spot.frontZ) : 0;
                         float way = way(cellX, cellY, column, row);
                         float back = region.bounce * 1.5f * corner * (spot.kind == EDGE ? .35f : 1);
                         for (int i = 0; i < 3; i++) picture[to + i] = root(sum[i][from] + nearby[i] * back + (i == TORCH_A ? way : 0));
@@ -767,21 +860,50 @@ final class FloorLight {
         }
     }
 
+    /** Whether there is any soft light that reaches this tile. */
+    private boolean any(float[] tiles, int cellX, int cellY) {
+        for (int y = Math.max(0, cellY - 2); y <= Math.min(height - 1, cellY + 2); y++) {
+            for (int x = Math.max(0, cellX - 2); x <= Math.min(width - 1, cellX + 2); x++) if (tiles[x + y * width] > 0) return true;
+        }
+        return false;
+    }
+
     /** Takes over the average light of the tiles in this part of the map. */
-    private void average(float[] light, float[] tiles, int left, int top, int right, int bottom, int channel) {
-        int w = (right - left) * SIZE;
-        for (int y = top; y < bottom; y++) {
-            for (int x = left; x < right; x++) {
-                float total = 0;
-                if (!wall(x, y)) {
-                    for (int j = 0; j < SIZE; j += 2) {
-                        int at = ((y - top) * SIZE + j) * w + (x - left) * SIZE + (j / 2 & 1);
-                        for (int i = 0; i < SIZE; i += 2) total += light[at + i];
-                    }
-                }
-                tiles[x + y * width] = total / (SIZE * SIZE / 4f) + own(glows[x + y * width], channel);
+    private void average(int left, int top, int right, int bottom) {
+        for (int i = 0; i < 3; i++) {
+            for (int y = top; y < bottom; y++) {
+                for (int x = left; x < right; x++) averages[i][x + y * width] = own(glows[x + y * width], i);
             }
         }
+        for (int k = 0; k < 2; k++) {
+            for (Lamp lamp : k == 0 ? torches : above) {
+                if (lamp.light == null || !lamp.on) continue;
+                int x0 = lamp.left / SIZE, y0 = lamp.top / SIZE, across = lamp.width / SIZE;
+                for (int y = Math.max(top, y0); y < Math.min(bottom, y0 + lamp.height / SIZE); y++) {
+                    for (int x = Math.max(left, x0); x < Math.min(right, x0 + across); x++) {
+                        averages[lamp.channel][x + y * width] += lamp.tiles[x - x0 + (y - y0) * across];
+                    }
+                }
+            }
+        }
+    }
+
+    /** The average light one lamp gives to each tile around it. */
+    private float[] average(Lamp lamp) {
+        int across = lamp.width / SIZE, down = lamp.height / SIZE;
+        float[] tiles = new float[across * down];
+        for (int y = 0; y < down; y++) {
+            for (int x = 0; x < across; x++) {
+                if (wall(x + lamp.left / SIZE, y + lamp.top / SIZE)) continue;
+                int total = 0;
+                for (int j = 0; j < SIZE; j += 2) {
+                    int at = (y * SIZE + j) * lamp.width + x * SIZE + (j / 2 & 1);
+                    for (int i = 0; i < SIZE; i += 2) total += lamp.light[at + i];
+                }
+                tiles[x + y * across] = total / (16384f * SIZE * SIZE / 4);
+            }
+        }
+        return tiles;
     }
 
     /** How many tiles away {@link #soften} and what reads it can still make a difference. */

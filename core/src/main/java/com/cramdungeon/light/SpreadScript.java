@@ -10,7 +10,7 @@ public class SpreadScript extends NoosaScript {
 
     @Override
     protected String shader() {
-        return DevelopScript.VERTEX + LitScript.PRECISION +
+        return DevelopScript.VERTEX + Shaders.PRECISION +
             "varying vec2 vUV;\n" +
             "uniform sampler2D uTex;\n" +
             "uniform vec2 uStep;\n" +

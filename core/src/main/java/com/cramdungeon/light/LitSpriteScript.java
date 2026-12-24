@@ -55,7 +55,7 @@ public class LitSpriteScript extends NoosaScript {
             "  vUV = aUV;\n" +
             "}\n" +
             "//\n" +
-            LitScript.PRECISION +
+            Shaders.PRECISION +
             "varying vec2 vUV;\n" +
             "uniform sampler2D uTex;\n" +
             "uniform vec4 uColorM;\n" +
@@ -65,7 +65,7 @@ public class LitSpriteScript extends NoosaScript {
             "uniform sampler2D uGlow;\n" +
             "uniform vec4 uGlowing;\n" +
             "uniform vec3 uSoft, uWay1, uWay2, uLamp1, uLamp2;\n" +
-            LitScript.TONE +
+            Shaders.TONE +
             //1 where the picture is empty
             "float gap(vec2 by) {\n" +
             "  vec2 p = vUV + by * uPixel;\n" +

@@ -11,10 +11,10 @@ public class RaisedScript extends NoosaScript {
 
     @Override
     protected String shader() {
-        return DevelopScript.VERTEX + LitScript.PRECISION +
+        return DevelopScript.VERTEX + Shaders.PRECISION +
             "varying vec2 vUV;\n" +
             "uniform float uOffset;\n" + //where these layers begin in the picture
-            DevelopScript.LIGHT + LitScript.TONE +
+            DevelopScript.LIGHT + Shaders.TONE +
             "void main() {\n" +
             "  vec2 at = floor(vUV) + .5;\n" +
             "  vec4 g = texture2D(uLayers, (at + vec2(0, uOffset)) * uPixel.xy);\n" +

@@ -39,7 +39,7 @@ public class ComposeScript extends NoosaScript {
             "varying vec2 vUV;\n" +
             "void main() { gl_Position = vec4(aXYZW.xy, 0, 1); vUV = aUV; }\n" +
             "//\n" +
-            LitScript.PRECISION +
+            Shaders.PRECISION +
             "varying vec2 vUV;\n" +
             "uniform sampler2D uBaked, uSeen, uMask, uGlow;\n" +
             "uniform vec3 uGlowing;\n" + //how much light comes from what shines, and 1 / size of that picture

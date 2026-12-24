@@ -18,7 +18,7 @@ public class BeamScript extends NoosaScript {
             "varying vec2 vMap;\n" +
             "void main() { gl_Position = uCamera * vec4(aXYZW.xy, 0, 1); vUV = aUV; vMap = aXYZW.xy; }\n" +
             "//\n" +
-            LitScript.PRECISION +
+            Shaders.PRECISION +
             "varying vec2 vUV;\n" +
             "varying vec2 vMap;\n" +
             "uniform sampler2D uTex, uNoise;\n" +

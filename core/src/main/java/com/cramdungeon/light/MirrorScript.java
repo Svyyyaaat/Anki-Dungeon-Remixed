@@ -28,7 +28,7 @@ public class MirrorScript extends CanvasScript {
 
     @Override
     protected String shader() {
-        return VERTEX + LitScript.PRECISION +
+        return VERTEX + Shaders.PRECISION +
             "varying vec2 vUV;\n" +
             "varying vec2 vMap;\n" +
             "uniform sampler2D uTex, uNoise;\n" +

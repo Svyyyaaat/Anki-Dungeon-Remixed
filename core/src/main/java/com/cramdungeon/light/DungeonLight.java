@@ -141,6 +141,7 @@ public final class DungeonLight {
     public static DungeonLight of(Level level, DungeonTerrainTilemap tiles) {
         RegionLight region = RegionLight.of(level);
         if (region == null || !enabled() || slow > 1 || !precise()) return null;
+        if (Math.max(level.width(), level.height()) * SIZE > largest()) return null;
         try {
             return current = new DungeonLight(level, tiles, region);
         } catch (RuntimeException e) {
@@ -156,6 +157,13 @@ public final class DungeonLight {
         IntBuffer range = BufferUtils.newIntBuffer(2), precision = BufferUtils.newIntBuffer(1);
         Gdx.gl.glGetShaderPrecisionFormat(GL20.GL_FRAGMENT_SHADER, GL20.GL_HIGH_FLOAT, range, precision);
         return precision.get(0) > 0;
+    }
+
+    /** How big a picture may be for this phone. */
+    private static int largest() {
+        IntBuffer size = BufferUtils.newIntBuffer(16);
+        Gdx.gl.glGetIntegerv(GL20.GL_MAX_TEXTURE_SIZE, size);
+        return size.get(0);
     }
 
     private DungeonLight(Level level, DungeonTerrainTilemap tiles, RegionLight region) {
@@ -494,7 +502,7 @@ public final class DungeonLight {
         Blending.only(Blending.SHINING);
         for (Group group : shining) if (group != null && group.exists && group.isVisible()) group.draw();
         if (characters instanceof LitGroup) ((LitGroup) characters).drawShining();
-        drawWakes();
+        drawWakes(1.8f);
         return Blending.only(Blending.ALL);
     }
 
@@ -814,7 +822,7 @@ public final class DungeonLight {
     private Group ripples;
 
     /** Where someone moves in water full of tiny creatures, they shine. */
-    private void drawWakes() {
+    private void drawWakes(float strength) {
         if (ripples == null || region.algae[1] == 0) return;
         boolean any = false;
         for (Gizmo g : LitGroup.members(ripples)) {
@@ -823,7 +831,7 @@ public final class DungeonLight {
             if (!any) Blending.setLightMode();
             any = true;
             float am = ripple.am;
-            ripple.hardlight(region.algae[0], region.algae[1], region.algae[2]);
+            ripple.hardlight(region.algae[0] * strength, region.algae[1] * strength, region.algae[2] * strength);
             ripple.am = Math.min(1, am * 1.6f);
             ripple.draw();
             ripple.resetColor();
@@ -836,7 +844,7 @@ public final class DungeonLight {
         return new Gizmo() {
             @Override
             public void draw() {
-                if (ready) drawWakes();
+                if (ready) drawWakes(1);
             }
         };
     }

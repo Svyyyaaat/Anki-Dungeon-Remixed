@@ -17,7 +17,7 @@ public class BloomScript extends NoosaScript {
             "varying vec2 vUV;\n" +
             "void main() { gl_Position = uCamera * vec4(aXYZW.xy, 0, 1); vUV = aUV; }\n" +
             "//\n" +
-            LitScript.PRECISION +
+            Shaders.PRECISION +
             "varying vec2 vUV;\n" +
             "uniform sampler2D uTex;\n" +
             "uniform float uStrength;\n" +

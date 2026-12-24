@@ -32,7 +32,7 @@ public class DevelopScript extends NoosaScript {
 
     @Override
     protected String shader() {
-        return VERTEX + LitScript.PRECISION +
+        return VERTEX + Shaders.PRECISION +
             "varying vec2 vUV;\n" + //in pixels of the picture
             "uniform sampler2D uKinds, uNoise;\n" +
             "uniform vec4 uView;\n" + //where the picture begins on the map
@@ -41,7 +41,7 @@ public class DevelopScript extends NoosaScript {
             "uniform vec3 uWater, uDeep, uHaze;\n" +
             "uniform vec3 uAlgae;\n" +
             "uniform vec4 uWhat;\n" + //whether there is mist, whether this is lava, and how strong cracks glow
-            LIGHT + LitScript.TONE +
+            LIGHT + Shaders.TONE +
             "float land(vec2 at) { return step(.5, texture2D(uLayers, at * uPixel.xy).a); }\n" +
             "vec3 lava(vec2 at, vec2 q, vec3 own) {\n" +
             "  float a = texture2D(uNoise, vec2(q.x * .5 + uTime * .5, q.y * .8 - uTime * .35) / 64.).r;\n" +
