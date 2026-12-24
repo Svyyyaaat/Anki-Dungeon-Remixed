@@ -55,7 +55,6 @@ public class HeroScene extends Group {
 
 	//where things are in the pictures, from the 3D camera. 0,0 is the top left, 1 the height
 	private static final float FEET_X = 0.5f * 16/9f;
-	private static final float BALL_X = 1.0394f, BALL_Y = 0.7720f;
 	private static final float PIXEL  = 0.0107f;    //one of the hero's pixels
 	private static final float FOCUS  = 8.961f;     //how far away the hero is
 	private static final float VIEW   = 0.9123f;    //height of the picture, one unit away
@@ -71,9 +70,6 @@ public class HeroScene extends Group {
 	//is slower but not sharper
 	private static final int TALL_HEIGHT = 2048, WIDE_HEIGHT = 1152;
 	private static final float[] SIZES = {0.5f, 0.75f, 1};
-
-	//the Oni's ball, and its shadow below it
-	private static final int BALL_LEFT = 132, BALL_SIZE = 11, SHADOW_HEIGHT = 4;
 
 	//if most frames take longer than at this many per second, all of this but the air stops moving
 	private static final float SLOW = 25;
@@ -116,7 +112,7 @@ public class HeroScene extends Group {
 	private enum Place {
 		//the hero's picture: size and where their feet are, how many views. Then if the light
 		//is a fire, and if there are pictures of the changing light and of beams
-		WARRIOR	(HeroClass.WARRIOR,		36, 23, 18, 17, 2, false, true,  false, Air.SNOW,  Air.SNOW),
+		WARRIOR	(HeroClass.WARRIOR,		26, 23, 18, 17, 2, false, true,  false, Air.SNOW,  Air.SNOW),
 		MAGE	(HeroClass.MAGE,		22, 30, 7, 21, 2, true,  true,  false, Air.EMBER, Air.EMBER),
 		ROGUE	(HeroClass.ROGUE,		14, 31, 7, 16, 2, true,  true,  true,  Air.DUST,  Air.DUST),
 		HUNTRESS(HeroClass.HUNTRESS,	27, 25, 13, 17, 2, false, false, true,  Air.LEAF,  Air.DUST),
@@ -162,6 +158,12 @@ public class HeroScene extends Group {
 		//if there are torches or candles
 		boolean flames() {
 			return this == MAGE || this == ROGUE || this == CLERIC;
+		}
+
+		//if what is in the air gets round when it's out of focus. Where the hero's thing lies
+		//around, everything is made of squares
+		boolean discs() {
+			return this != WARRIOR && this != ONI;
 		}
 
 		//how many monsters they can turn into
@@ -400,10 +402,6 @@ public class HeroScene extends Group {
 		return tx;
 	}
 
-	private static float arc(float x) {
-		return 4 * x * (1 - x);
-	}
-
 	private static float align(float v) {
 		return Math.round(v * Camera.main.zoom) / Camera.main.zoom;
 	}
@@ -542,7 +540,6 @@ public class HeroScene extends Group {
 		private final Pixmap people;
 		private final Image still;
 		private final Image hero, heroLit;
-		private Image ball, ballLit, ballShadow;
 		private final Group scenery = new Group(), behind = new Group(), front = new Group(); //of the hero
 
 		private Pixmap[] maps; //what the place is drawn with
@@ -570,7 +567,6 @@ public class HeroScene extends Group {
 		private float light = 1, lightGoal = 1, lightDelay;
 		private int view, nextView; //0 is to the right, the last one to the left
 		private float viewDelay = 5;
-		private float hop = -1, hopDelay = 9;
 		private Image smoke;
 		private int shape = -1, nextShape = -1, lastShape = -1; //the monster, -1 is herself
 		private int shown;
@@ -588,11 +584,6 @@ public class HeroScene extends Group {
 			add(scenery);
 			add(still);
 			add(behind);
-			if (place == Place.ONI) {
-				add(ballShadow = new Image(tx, BALL_LEFT, 2 * BALL_SIZE, BALL_SIZE, SHADOW_HEIGHT));
-				add(ball = new Image(tx, BALL_LEFT, 0, BALL_SIZE, BALL_SIZE));
-				add(ballLit = new Image(tx, BALL_LEFT, BALL_SIZE, BALL_SIZE, BALL_SIZE));
-			}
 			add(hero = new Image(tx, 0, 0, place.width, place.height));
 			add(heroLit = new Image(tx, 0, place.height, place.width, place.height));
 			if (place.shapes() > 0) {
@@ -734,16 +725,6 @@ public class HeroScene extends Group {
 				heroLit.frame(view * place.width, place.height, place.width, place.height);
 			}
 
-			if (hop >= 0) {
-				hop += t / 0.8f;
-				if (hop >= 1) {
-					hop = -1;
-					hopDelay = Random.Float(12, 22);
-				}
-			} else if ((hopDelay -= t) <= 0) {
-				hop = 0;
-			}
-
 			breathDelay -= t;
 			breath += t;
 			if (breathDelay <= 0) {
@@ -821,14 +802,6 @@ public class HeroScene extends Group {
 				smoke.x = hero.x;
 				smoke.y = hero.y;
 				smoke.am = stageAlpha();
-			}
-			if (ball != null) {
-				float up = hop < 0 ? 0 : hop < 0.7f ? 4 * arc(hop / 0.7f) : arc((hop - 0.7f) / 0.3f);
-				put(ball, ballLit, p, px + BALL_X * ph - 5.5f * p, py + BALL_Y * ph - (9 + Math.round(up)) * p);
-				ballShadow.scale.set(p);
-				ballShadow.x = ball.x;
-				ballShadow.y = align(py + BALL_Y * ph - p);
-				ballShadow.am = stageAlpha() * (1 - up / 8);
 			}
 
 			if (picture != null) placePicture(swayX, swayY, p);
@@ -1312,7 +1285,7 @@ public class HeroScene extends Group {
 			}
 		}
 
-		/** Things in the air, bigger and blurry the further they are from the focus. */
+		/** Things in the air, fainter the further they are from the focus, and in some places blurry. */
 		private class Flakes extends Quads {
 
 			private final SmartTexture flakes;
@@ -1408,8 +1381,8 @@ public class HeroScene extends Group {
 
 					float size = kind.size / 16f / (VIEW * z[i]);
 					float blur = 0.10f * Math.abs(1 / z[i] - 1 / FOCUS);
-					boolean sharp = blur < size * 0.7f;
-					int strength = sharp || blur < size * 1.5f ? 3 : blur < size * 2.5f ? 2 : 1;
+					boolean sharp = blur < size * 0.7f || !place.discs();
+					int strength = blur < size * 1.5f ? 3 : blur < size * 2.5f ? 2 : 1;
 					if (!sharp) size += blur;
 
 					int r = row[i];
