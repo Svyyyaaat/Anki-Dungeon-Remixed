@@ -13,44 +13,54 @@ import java.nio.FloatBuffer;
 import java.util.List;
 
 /**
- * What is between the floor and the eye: light that falls in through grates, dust that floats in it, and
- * sparks above the torches. None of it is remembered from one frame to the next, time alone says where it is.
+ * What is between the floor and the eye: light that falls in through above or out of lamps, dust that floats
+ * in it, threads of glowworms, and sparks. None of it is remembered from one frame to the next, time alone
+ * says where it is.
  */
 final class Air {
 
     private static final int SIZE = FloorLight.SIZE;
 
-    /** How far up a beam is seen, in tiles, and how many pixels one tile of height is on the map. */
-    private static final float TOP = 5.2f, UP = 14;
+    /** How far up daylight is seen, in tiles, and how many pixels one tile of height is on the map. */
+    private static final float TOP = 5.2f;
+    static final float UP = 14;
 
     private final DungeonLight light;
     private final RegionLight region;
-    private final List<FloorLight.Lamp> grates;
+    private final List<FloorLight.Lamp> above;
     /** The way a beam goes on the map, from its foot to its top, in pixels. */
     private final float wayX, wayY;
     private final Shaft wide, small;
+    /** Whether the light comes from lamps, and not from far above. */
+    private final boolean hung;
 
     private final FloatBuffer quad = Quad.create();
     private final float[] corners = new float[16];
 
-    private static final int MOST = 400;
+    private static final int MOST = 700;
     private final FloatBuffer motes = Quad.createSet(MOST);
     private int count;
 
-    Air(DungeonLight light, List<FloorLight.Lamp> grates, RegionLight region) {
+    Air(DungeonLight light, List<FloorLight.Lamp> above, RegionLight region) {
         this.light = light;
         this.region = region;
-        this.grates = grates;
-        float[] from = region.grateFrom;
-        wayX = from[0] / from[1] * TOP * SIZE;
-        wayY = from[2] / from[1] * TOP * SIZE - TOP * UP;
+        this.above = above;
+        hung = region.above > RegionLight.DAYLIGHT;
+        float[] from = region.from;
+        float up = hung ? region.height : TOP;
+        wayX = from[0] / from[1] * up * SIZE;
+        wayY = from[2] / from[1] * up * SIZE - up * UP;
         FloorLight.Lamp a = null, b = null;
-        for (FloorLight.Lamp lamp : grates) {
-            if (lamp.halfWidth > 1) a = lamp;
+        for (FloorLight.Lamp lamp : above) {
+            if (wide(lamp)) a = lamp;
             else b = lamp;
         }
         wide = a == null ? null : new Shaft(a);
         small = b == null ? null : new Shaft(b);
+    }
+
+    private boolean wide(FloorLight.Lamp lamp) {
+        return hung ? lamp.halfWidth >= region.wide : lamp.halfWidth > 1;
     }
 
     /** A picture of one beam. For each point it adds up all the lit air that is seen there. */
@@ -75,7 +85,16 @@ final class Air {
                     for (int i = 0; i < steps; i++) {
                         float up = (i + .5f) / steps;
                         float px = (left + x + .5f - wayX * up) / SIZE, py = (top + y + .5f - wayY * up) / SIZE;
-                        float air = FloorLight.pool(lamp, px, py);
+                        float air;
+                        if (hung) {
+                            //a cone, the brightest near the lamp
+                            float round = lamp.halfWidth + (region.top - lamp.halfWidth) * up;
+                            air = 1 - FloorLight.smooth(.45f, 1, (float) Math.sqrt(px * px + py * py) / round);
+                            if (air <= 0) continue;
+                            sum += air * (.25f + .75f * FloorLight.smooth(0, .4f, up)) * (region.above == RegionLight.WORMS ? 1 : 1 + 1.6f * up * up * up);
+                            continue;
+                        }
+                        air = FloorLight.pool(lamp, px, py);
                         if (air <= 0) continue;
                         air *= (1 - .75f * FloorLight.bar(px)) * (1 - .75f * FloorLight.bar(py));
                         sum += air * FloorLight.smooth(1, .35f, up) * (.35f + .65f * FloorLight.smooth(0, .3f, up));
@@ -102,12 +121,12 @@ final class Air {
         BeamScript script = null;
         count = 0;
         ((Buffer) motes).position(0);
-        for (int n = 0; n < grates.size(); n++) {
-            FloorLight.Lamp lamp = grates.get(n);
-            Shaft shaft = lamp.halfWidth > 1 ? wide : small;
+        for (int n = 0; n < above.size(); n++) {
+            FloorLight.Lamp lamp = above.get(n);
+            Shaft shaft = wide(lamp) ? wide : small;
             float x = Math.round(lamp.x * SIZE), y = Math.round(lamp.z * SIZE);
             if (!view.shows(x + shaft.left, y + shaft.top, x + shaft.left + shaft.width, y + shaft.top + shaft.height)) continue;
-            float strength = seen((int) lamp.x, (int) lamp.z) * light.strength();
+            float strength = seen((int) lamp.x, (int) lamp.z) * light.flicker(FloorLight.ABOVE);
             if (strength <= 0) continue;
             if (script == null) {
                 script = (BeamScript) DungeonLight.lit(BeamScript.class);
@@ -122,14 +141,28 @@ final class Air {
             script.uColor.value3f(region.beam[0] * strength, region.beam[1] * strength, region.beam[2] * strength);
             shaft.texture.bind(0);
             Quad.fill(corners, x + shaft.left, x + shaft.left + shaft.width, y + shaft.top, y + shaft.top + shaft.height, 0, 1, 0, 1);
+            float swing = light.swing(lamp);
+            if (hung && region.above != RegionLight.WORMS) {
+                //the lamp swings less far than its light on the ground
+                script.uFan.value3f(-wayY, swing * .6f, 14);
+                float high = swing + swing * .4f * (shaft.top / -wayY), low = swing + swing * .4f * ((shaft.top + shaft.height) / -wayY);
+                corners[0] += high;
+                corners[4] += high;
+                corners[8] += low;
+                corners[12] += low;
+            } else {
+                script.uFan.value3f(0, 0, 0);
+            }
             ((Buffer) quad).position(0);
             quad.put(corners);
             script.drawQuad(quad);
-            dust(lamp, n, x, y, strength, time);
+            if (region.above == RegionLight.WORMS) worms(n, x, y + wayY, strength, time);
+            else dust(lamp, n, x + swing, y, strength, time);
         }
         Texture.activate(0);
         Texture.clear();
         torches.sparks(this, time);
+        if (region.many > 0) drift(view, time);
         if (count > 0) {
             MoteScript small = (MoteScript) DungeonLight.lit(MoteScript.class);
             small.camera(null);
@@ -153,17 +186,62 @@ final class Air {
     }
 
     private void dust(FloorLight.Lamp lamp, int index, float x, float y, float strength, float time) {
-        int amount = lamp.halfWidth > 1 ? 16 : 8;
+        int amount = wide(lamp) ? 16 : 8;
         for (int i = 0; i < amount; i++) {
             int seed = (index * 40 + i) * 5;
             float a = hash(seed), b = hash(seed + 1), c = hash(seed + 2), d = hash(seed + 3);
             float up = a - time * (.012f + .014f * b);
             up -= (float) Math.floor(up);
-            float px = x + (c * 2 - 1) * lamp.halfWidth * SIZE + wayX * up + (float) Math.sin(time * (.25 + .2 * b) + a * 20) * 4;
-            float py = y + (d * 2 - 1) * lamp.halfDepth * SIZE + wayY * up + (float) Math.sin(time * (.2 + .2 * c) + b * 20) * 2;
+            float side = hung ? 1 + (region.top / lamp.halfWidth - 1) * up : 1;
+            float px = x + (c * 2 - 1) * side * lamp.halfWidth * SIZE + wayX * up + (float) Math.sin(time * (.25 + .2 * b) + a * 20) * 4;
+            float py = y + (d * 2 - 1) * side * lamp.halfDepth * SIZE + wayY * up + (float) Math.sin(time * (.2 + .2 * c) + b * 20) * 2;
             float bright = Math.min(1, up * 6) * Math.min(1, (1 - up) * 1.8f) * (.55f + .45f * (float) Math.sin(time * (.5 + d) + c * 30));
             mote(px, py, bright * strength, 0);
         }
+    }
+
+    /** Threads hang from the ceiling, with glowing drops on them and a worm at the end of each. */
+    private void worms(int index, float x, float y, float strength, float time) {
+        for (int i = 0; i < 15; i++) {
+            int seed = (index * 20 + i) * 7 + 3;
+            float a = hash(seed), b = hash(seed + 1), c = hash(seed + 2), d = hash(seed + 3);
+            float bright = (.55f + .45f * (float) Math.sin(time * (.35 + .3 * a) + b * 30)) * strength;
+            float px = (float) Math.floor(x + (i - 7) * 2.6f + a * 2), top = (float) Math.floor(y - 22 + b * 12), length = 7 + c * 15;
+            float sway = (float) Math.sin(time * .7 + px * .15);
+            line(px, top, length, 0, .30f * bright);
+            for (float k = .35f + .2f * d; k < .95f; k += .27f) mote(px, top + length * k, .5f * bright, 0);
+            px += Math.round(sway * .6f);
+            mote(px, top + length, bright * 1.1f, 0);
+            mote(px, top + length + 1, bright * .8f, 0);
+        }
+    }
+
+    /** What floats around everywhere, in the parts of the map that are seen now. */
+    private void drift(View view, float time) {
+        int size = 3 * SIZE;
+        for (int cellY = Math.max(0, view.y / size); cellY * size < view.y + view.height; cellY++) {
+            for (int cellX = Math.max(0, view.x / size); cellX * size < view.x + view.width; cellX++) {
+                for (int i = 0; i < region.many; i++) {
+                    int seed = (cellX * 57 + cellY * 131 + i) * 11;
+                    float each = 5 + 4 * hash(seed), all = time / each + hash(seed + 1);
+                    int turn = (int) all;
+                    float age = all - turn;
+                    float a = hash(seed + turn * 13 + 2), b = hash(seed + turn * 17 + 3);
+                    float x = (cellX + a) * size + (float) Math.sin(age * 6 + b * 6) * 5, y = (cellY + b) * size - age * each * region.rise;
+                    float bright = Math.min(1, age * 5) * (1 - age) * (.6f + .4f * (float) Math.sin(time * (2 + a) + b * 20));
+                    mote(x, y, bright * light.inSight(x, y), region.embers ? 1 : 0);
+                }
+            }
+        }
+    }
+
+    /** A line down that gets brighter. */
+    private void line(float x, float y, float length, float from, float to) {
+        if (count == MOST) return;
+        Quad.fill(corners, x, x + 1, y, y + length, from, from, 0, 0);
+        corners[10] = corners[14] = to;
+        motes.put(corners);
+        count++;
     }
 
     /** Adds a small square of light. */

@@ -11,7 +11,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Characters or items, each in the light where they stand. Without a light it is like any other group. */
+/** Characters or items, each in the light where they stand. Without a light it is like any other group,
+ * but the light can still look at what is in it. */
 public class LitGroup extends Group {
 
     private final DungeonLight light;

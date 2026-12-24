@@ -38,6 +38,7 @@ public class Assets {
 		//Cram Dungeon: made by tools/art/torch.py
 		public static final String TORCH                = "environment/torch.png";
 		public static final String TORCH_GLOW           = "environment/torch_glow.png";
+		public static final String LAMPS                = "environment/lamps.png";
 
 		public static final String VISUAL_GRID          = "environment/visual_grid.png";
 		public static final String WALL_BLOCKING        = "environment/wall_blocking.png";

@@ -12,7 +12,7 @@ public class DevelopScript extends NoosaScript {
     final Uniform uLayers = uniform("uLayers"), uLight = uniform("uLight"), uKinds = uniform("uKinds"), uNoise = uniform("uNoise"),
             uView = uniform("uView"), uPixel = uniform("uPixel"), uSize = uniform("uSize"), uTime = uniform("uTime"),
             uShade = uniform("uShade"), uBright = uniform("uBright"), uWater = uniform("uWater"), uDeep = uniform("uDeep"),
-            uHaze = uniform("uHaze"), uGlow = uniform("uGlow");
+            uHaze = uniform("uHaze"), uAlgae = uniform("uAlgae"), uWhat = uniform("uWhat");
 
     /** Light at a point of the picture. */
     static final String LIGHT =
@@ -39,9 +39,18 @@ public class DevelopScript extends NoosaScript {
             "uniform vec2 uSize;\n" +
             "uniform float uTime;\n" +
             "uniform vec3 uWater, uDeep, uHaze;\n" +
-            "uniform vec4 uGlow;\n" +
+            "uniform vec3 uAlgae;\n" +
+            "uniform vec4 uWhat;\n" + //whether there is mist, whether this is lava, and how strong cracks glow
             LIGHT + LitScript.TONE +
             "float land(vec2 at) { return step(.5, texture2D(uLayers, at * uPixel.xy).a); }\n" +
+            "vec3 lava(vec2 at, vec2 q, vec3 own) {\n" +
+            "  float a = texture2D(uNoise, vec2(q.x * .5 + uTime * .5, q.y * .8 - uTime * .35) / 64.).r;\n" +
+            "  float b = texture2D(uNoise, vec2(q.x * 1.1 - uTime * .4, q.y * 1.5 + uTime * .25) / 64. + .37).g;\n" +
+            "  float heat = own.g * 2.2 + a * .62 + b * .30;\n" +
+            "  vec3 c = heat > .98 ? vec3(2.5, .95, .16) : heat > .80 ? vec3(1.55, .33, .035) : heat > .62 ? vec3(.80, .10, .018) : heat > .46 ? vec3(.36, .035, .012) : vec3(.13, .014, .012);\n" +
+            "  float above = land(at - vec2(0, 1)) * .5 + land(at - vec2(0, 2)) * .25;\n" +
+            "  return c * (1. - above) + own * lightAt(at) * .12;\n" +
+            "}\n" +
             "vec3 water(vec2 at, vec2 q, vec3 own) {\n" +
             "  vec3 light = lightAt(at);\n" +
             "  float a = texture2D(uNoise, vec2(q.x * .35 + uTime * 1.1, q.y * .9 - uTime * 1.6) / 64.).r;\n" +
@@ -69,7 +78,8 @@ public class DevelopScript extends NoosaScript {
             "  c += light * shore * (1. - touch) * step(.5, b) * .10;\n" +
             "  float spark = step(.68, wave) * step(.72, texture2D(uNoise, (floor(q * vec2(.5, 1.)) + .5 + floor(uTime) * 7.) / 64.).b);\n" +
             "  c += light * spark * .32;\n" +
-            "  return c * (.88 + .3 * wave) + own * uGlow.rgb * (.5 + wave);\n" +
+            "  c += uAlgae * step(.962, texture2D(uNoise, (q + .5) / 64.).b) * smoothstep(.55, .75, a);\n" +
+            "  return c * (.88 + .3 * wave);\n" +
             "}\n" +
             "void main() {\n" +
             "  vec2 at = floor(vUV) + .5;\n" +
@@ -78,13 +88,18 @@ public class DevelopScript extends NoosaScript {
             "  vec3 c;\n" +
             "  if (g.a > .5) {\n" +
             "    c = g.rgb * lightAt(at);\n" +
-            "    if (uGlow.a > 0. && texture2D(uKinds, (floor(q / 16.) + .5) / uSize).g > .9) {\n" + //mist deep down
+            "    if (uWhat.z > 0. && g.g > .85 && g.r > .9) c = vec3(3.4, 2.1, .7) * (.6 + g.b);\n" + //the flame of a candle
+            "    if (uWhat.z > 0. && g.r > .3 && g.g < g.r * .2) {\n" +
+            "      float heat = texture2D(uNoise, (floor(q / 4.) * 1.3 + uTime * .55) / 64.).r;\n" +
+            "      c = g.rgb * vec3(1.3, 1., 1.) + vec3(2.6, .62, .10) * g.r * g.r * uWhat.z * (.4 + 1.2 * heat);\n" +
+            "    }\n" +
+            "    if (uWhat.x > 0. && texture2D(uKinds, (floor(q / 16.) + .5) / uSize).g > .9) {\n" + //mist deep down
             "      float n = texture2D(uNoise, vec2(q.x * .17 + uTime * .2, q.y * .34 + uTime * .1) / 64.).r * .65 + texture2D(uNoise, vec2(q.x * .5 - uTime * .2, q.y * .9) / 64.).g * .35;\n" +
             "      n = floor(n * 8.) / 8.;\n" +
             "      float deep = 1. - smoothstep(.05, .22, max(max(g.r, g.g), g.b));\n" +
             "      c = mix(c, uHaze * (.25 + 2.4 * n * n), deep);\n" +
             "    }\n" +
-            "  } else c = water(at, q, g.rgb);\n" +
+            "  } else c = uWhat.y > 0. ? lava(at, q, g.rgb) : water(at, q, g.rgb);\n" +
             "  gl_FragColor = vec4(tone(c), 1.);\n" +
             "}\n";
     }

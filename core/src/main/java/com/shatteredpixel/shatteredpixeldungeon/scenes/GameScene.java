@@ -268,9 +268,9 @@ public class GameScene extends PixelScene {
 		water.autoAdjust = true;
 		terrain.add( water );
 
-		ripples = new Group();
+		ripples = new LitGroup( null );
 		terrain.add( ripples );
-		if (light != null) terrain.add( light.shore() );
+		if (light != null) terrain.add( light.shore( ripples ) );
 
 		terrain.add( tiles );
 
@@ -295,6 +295,7 @@ public class GameScene extends PixelScene {
 		levelVisuals = Dungeon.level.addVisuals();
 		if (light != null) {
 			terrain.add( levelVisuals );
+			add( light.wakes() );
 			add( light.shining( levelVisuals ) );
 		} else {
 			add(levelVisuals);
@@ -1407,6 +1408,7 @@ public class GameScene extends PixelScene {
 			scene.terrainFeatures.map(Dungeon.level.map, Dungeon.level.width() );
 			scene.raisedTerrain.map(Dungeon.level.map, Dungeon.level.width() );
 			scene.walls.map(Dungeon.level.map, Dungeon.level.width() );
+			if (scene.light != null) scene.light.mapReplaced();
 		}
 		updateFog();
 	}

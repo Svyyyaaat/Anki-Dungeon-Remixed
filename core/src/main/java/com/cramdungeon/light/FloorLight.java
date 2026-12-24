@@ -35,10 +35,10 @@ final class FloorLight {
     static final byte OPEN = 0, WALL = 1, DOOR = 2, SIDE_DOOR = 3, LOW = 4;
 
     /** Which of the picture's channels a light is in: torches flicker in two groups. */
-    static final int TORCH_A = 0, TORCH_B = 1, GRATE = 2, SKY = 3;
+    static final int TORCH_A = 0, TORCH_B = 1, ABOVE = 2, SKY = 3;
 
     static final class Lamp {
-        /** In tiles, y is up. For a grate it is the middle of the light on the ground. */
+        /** In tiles, y is up. For daylight it is the middle of the light on the ground. */
         final float x, y, z;
         final int channel;
         /** Half the size of a grate, and where it is above the ground. */
@@ -46,6 +46,13 @@ final class FloorLight {
 
         private int left, top, width, height;
         private short[] light;
+
+        /** What it looks like, see {@link RegionLight}. */
+        int look;
+        /** Lamps that swing don't do it all at once. */
+        float phase;
+        /** Not if its wall is gone. */
+        boolean on = true;
 
         private Lamp(float x, float y, float z, int channel) {
             this.x = x;
@@ -67,13 +74,20 @@ final class FloorLight {
     final int width, height;
     /** The picture: the square root of each kind of light, so dark places have more steps. */
     final byte[] picture;
-    final List<Lamp> torches = new ArrayList<>(), grates = new ArrayList<>();
+    final List<Lamp> torches = new ArrayList<>(), above = new ArrayList<>();
 
     private final RegionLight region;
     private final byte[] cells;
     /** Ways out of a room, as far as they are known. They are always a little brighter, so they can be found. */
     private final boolean[] ways;
-    private final float[] grateFrom;
+    /** Lava, and crystals that shine. */
+    private final byte[] glows;
+    private static final byte LAVA = 1, CRYSTAL = 2, CRACK = 3, CANDLE = 4;
+    /** Where candles are on the floor: the map itself doesn't know. */
+    private volatile boolean[] candles;
+    private final long seed;
+    private final float every;
+    private final float[] day;
     private final PixelRelief relief;
     private int[] visuals;
     /** The light that falls on each tile, one list for each kind. */
@@ -82,9 +96,9 @@ final class FloorLight {
     /**
      * @param map     the terrain of the level
      * @param visuals which picture of the tile sheet each tile shows, for {@code relief}
-     * @param torchlit false if the floor is meant to be dark
+     * @param every   how far apart the torches are at least, or 0 if the floor is meant to be dark
      */
-    FloorLight(int width, int height, int[] map, int[] visuals, PixelRelief relief, RegionLight region, long seed, boolean torchlit) {
+    FloorLight(int width, int height, int[] map, int[] visuals, PixelRelief relief, RegionLight region, long seed, float every) {
         this.width = width;
         this.height = height;
         this.region = region;
@@ -94,14 +108,19 @@ final class FloorLight {
         averages = new float[3][width * height];
         cells = new byte[width * height];
         ways = new boolean[width * height];
+        glows = new byte[width * height];
+        candles = new boolean[width * height];
+        this.seed = seed;
+        this.every = every;
         for (int i = 0; i < cells.length; i++) {
             cells[i] = kind(map, i);
             ways[i] = isWay(map[i]);
+            glows[i] = glow(map, i);
         }
-        float[] g = region.grateFrom;
+        float[] g = region.from;
         float length = (float) Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
-        grateFrom = new float[]{g[0] / length, g[1] / length, g[2] / length};
-        if (torchlit) hang(map, new Random(seed * 31 + 7));
+        day = new float[]{g[0] / length, g[1] / length, g[2] / length};
+        hang(map, new Random(seed * 31 + 7), every);
     }
 
     // --- the map
@@ -137,6 +156,14 @@ final class FloorLight {
         return isDoor(terrain) || terrain == Terrain.ENTRANCE || terrain == Terrain.ENTRANCE_SP || terrain == Terrain.EXIT;
     }
 
+    private byte glow(int[] map, int cell) {
+        int terrain = map[cell];
+        if (candles[cell]) return CANDLE;
+        if (terrain == Terrain.WATER && region.lava) return LAVA;
+        if (terrain == Terrain.EMPTY_DECO && region.cracks) return CRACK;
+        return terrain == Terrain.MINE_CRYSTAL ? CRYSTAL : 0;
+    }
+
     private byte kind(int[] map, int cell) {
         int terrain = map[cell];
         if (isWall(terrain)) return WALL;
@@ -152,6 +179,8 @@ final class FloorLight {
             case Terrain.ALCHEMY:
             case Terrain.REGION_DECO:
             case Terrain.REGION_DECO_ALT:
+            case Terrain.MINE_CRYSTAL:
+            case Terrain.MINE_BOULDER:
                 return LOW;
             default:
                 return OPEN;
@@ -176,7 +205,32 @@ final class FloorLight {
         return !isWall(terrain) && !isDoor(terrain);
     }
 
-    private void hang(int[] map, Random random) {
+    private boolean near(float x, float y, float distance) {
+        for (Lamp lamp : torches) {
+            float dx = x + .5f - lamp.x, dy = (y + 1.34f - lamp.z) * 1.2f;
+            if (dx * dx + dy * dy < distance * distance) return true;
+        }
+        return false;
+    }
+
+    private void hang(float x, float y) {
+        boolean first = torches.size() % 2 == 0;
+        int look = first ? region.firstLook : region.secondLook;
+        if (look == RegionLight.CRYSTAL && torches.size() % 4 == 1) look = RegionLight.MUSHROOM;
+        //mushrooms grow lower than crystals
+        Lamp lamp = new Lamp(x + .5f, look == RegionLight.MUSHROOM ? .6f : TORCH_HEIGHT, y + 1.34f, first ? TORCH_A : TORCH_B);
+        lamp.look = look;
+        torches.add(lamp);
+    }
+
+    private void hang(int[] map, Random random, float every) {
+        //niches with torches in them are there even if the floor is dark
+        if (region.niches) {
+            for (int i = 0; i < map.length - width; i++) {
+                if (map[i] == Terrain.WALL_DECO && !isWall(map[i + width])) hang(i % width, i / width);
+            }
+        }
+        if (every == 0) return;
         List<float[]> spots = new ArrayList<>();
         for (int y = 0; y < height - 1; y++) {
             for (int x = 1; x < width - 1; x++) {
@@ -191,18 +245,11 @@ final class FloorLight {
         }
         Collections.sort(spots, (a, b) -> Float.compare(b[0], a[0]));
         for (float[] spot : spots) {
-            boolean alone = true;
-            for (Lamp lamp : torches) {
-                float x = spot[1] + .5f - lamp.x, y = (spot[2] + 1.34f - lamp.z) * 1.2f;
-                if (x * x + y * y < region.every * region.every) {
-                    alone = false;
-                    break;
-                }
-            }
-            if (alone) torches.add(new Lamp(spot[1] + .5f, TORCH_HEIGHT, spot[2] + 1.34f, torches.size() % 2 == 0 ? TORCH_A : TORCH_B));
+            if (!near(spot[1], spot[2], every)) hang(spot[1], spot[2]);
         }
 
         //light from above, where the rooms are the widest
+        if (region.above == RegionLight.NOTHING) return;
         List<float[]> middles = new ArrayList<>();
         for (int y = 1; y < height - 1; y++) {
             for (int x = 1; x < width - 1; x++) {
@@ -216,27 +263,69 @@ final class FloorLight {
                         if (map[x + i + (y + j) * width] == Terrain.CHASM) deep++;
                     }
                 }
+                if (hung() && hides(map, x, y)) continue;
                 if (deep < 4) middles.add(new float[]{Math.min(free, 3) + chance - deep * .2f, x, y, free});
             }
         }
         Collections.sort(middles, (a, b) -> Float.compare(b[0], a[0]));
         for (float[] middle : middles) {
             boolean alone = true;
-            for (Lamp lamp : grates) {
+            for (Lamp lamp : above) {
                 float x = middle[1] + .5f - lamp.x, y = middle[2] + .5f - lamp.z;
-                if (x * x + y * y < 6.7f * 6.7f) {
+                if (x * x + y * y < region.apart * region.apart) {
                     alone = false;
                     break;
                 }
             }
             if (!alone) continue;
-            Lamp lamp = new Lamp(middle[1] + .5f, 4.2f, middle[2] + .5f, GRATE);
             boolean wide = middle[3] >= 3;
+            if (hung()) {
+                Lamp lamp = new Lamp(middle[1] + .5f, region.height, middle[2] + .5f, ABOVE);
+                lamp.halfWidth = lamp.halfDepth = region.wide * (wide ? 1 : .8f);
+                lamp.phase = random.nextFloat();
+                above.add(lamp);
+                continue;
+            }
+            Lamp lamp = new Lamp(middle[1] + .5f, 4.2f, middle[2] + .5f, ABOVE);
             lamp.halfWidth = wide ? 1.25f : .75f;
             lamp.halfDepth = wide ? 1 : .75f;
-            lamp.aboveX = lamp.x + grateFrom[0] / grateFrom[1] * lamp.y;
-            lamp.aboveZ = lamp.z + grateFrom[2] / grateFrom[1] * lamp.y;
-            grates.add(lamp);
+            lamp.aboveX = lamp.x + day[0] / day[1] * lamp.y;
+            lamp.aboveZ = lamp.z + day[2] / day[1] * lamp.y;
+            above.add(lamp);
+        }
+    }
+
+    /** Whether the light from above comes from a lamp there, and not from the sky. */
+    boolean hung() {
+        return region.above > RegionLight.DAYLIGHT;
+    }
+
+    /** Whether a lamp there would hang in front of something. */
+    private boolean hides(int[] map, int x, int y) {
+        float seenAt = y + .5f - region.height * Air.UP / SIZE;
+        if (seenAt < 0 || !plain(map[x + (int) seenAt * width])) return true;
+        for (Lamp torch : torches) {
+            if (Math.abs(torch.x - x - .5f) < 1 && Math.abs(torch.z - 1.6f - seenAt) < 1.4f) return true;
+        }
+        return false;
+    }
+
+    private static boolean plain(int terrain) {
+        switch (terrain) {
+            case Terrain.STATUE:
+            case Terrain.STATUE_SP:
+            case Terrain.WELL:
+            case Terrain.EMPTY_WELL:
+            case Terrain.PEDESTAL:
+            case Terrain.ALCHEMY:
+            case Terrain.REGION_DECO:
+            case Terrain.REGION_DECO_ALT:
+            case Terrain.ENTRANCE:
+            case Terrain.ENTRANCE_SP:
+            case Terrain.EXIT:
+                return false;
+            default:
+                return true;
         }
     }
 
@@ -303,7 +392,7 @@ final class FloorLight {
     /** Works out the whole picture, with the help of these threads. */
     void bake(ExecutorService helpers) {
         List<Lamp> all = new ArrayList<>(torches);
-        all.addAll(grates);
+        all.addAll(above);
         bake(all, helpers);
         compose(0, 0, width, height, helpers);
     }
@@ -324,6 +413,15 @@ final class FloorLight {
         }
     }
 
+    void candles(boolean[] candles) {
+        this.candles = candles;
+    }
+
+    /** The light for quite another map, with lamps in other places. It isn't worked out yet. */
+    FloorLight another(int[] map, int[] visuals) {
+        return new FloorLight(width, height, map, visuals, relief, region, seed, every);
+    }
+
     /** Takes over what changed, and returns the part of the picture this touched in tiles: left, top, right, bottom. */
     int[] change(int[] map, int[] visuals, ExecutorService helpers) {
         this.visuals = visuals;
@@ -332,16 +430,24 @@ final class FloorLight {
         for (int i = 0; i < cells.length; i++) {
             byte kind = kind(map, i);
             boolean way = isWay(map[i]);
-            if (kind == cells[i] && way == ways[i]) continue;
+            byte glow = glow(map, i);
+            if (kind == cells[i] && way == ways[i] && glow == glows[i]) continue;
             int x = i % width, y = i / width;
             area = union(area, x - 2, y - 2, x + 3, y + 3);
             ways[i] = way;
+            glows[i] = glow;
             if (kind == cells[i]) continue;
             cells[i] = kind;
             for (Lamp lamp : torches) if (lamp.light != null && reaches(lamp, x, y) && !touched.contains(lamp)) touched.add(lamp);
-            for (Lamp lamp : grates) if (lamp.light != null && reaches(lamp, x, y) && !touched.contains(lamp)) touched.add(lamp);
+            for (Lamp lamp : above) if (lamp.light != null && reaches(lamp, x, y) && !touched.contains(lamp)) touched.add(lamp);
         }
         if (area == null) return null;
+        for (Lamp lamp : torches) {
+            boolean on = wall((int) lamp.x, (int) lamp.z - 1) && !wall((int) lamp.x, (int) lamp.z);
+            if (on == lamp.on) continue;
+            lamp.on = on;
+            if (!touched.contains(lamp)) touched.add(lamp);
+        }
         bake(touched, helpers);
         for (Lamp lamp : touched) {
             area = union(area, lamp.left / SIZE - 1, lamp.top / SIZE - 1,
@@ -433,7 +539,7 @@ final class FloorLight {
 
     /** Works out the light of one lamp. */
     private void bake(Lamp lamp) {
-        float reach = lamp.channel == GRATE ? 3 : region.reach;
+        float reach = lamp.channel == ABOVE ? hung() ? 4.6f : 3 : region.reach;
         int left = Math.max(0, (int) Math.floor(lamp.x - reach)), top = Math.max(0, (int) Math.floor(lamp.z - reach));
         int right = Math.min(width, (int) Math.ceil(lamp.x + reach)), bottom = Math.min(height, (int) Math.ceil(lamp.z + reach + 1));
         int w = (right - left) * SIZE, h = (bottom - top) * SIZE;
@@ -451,7 +557,7 @@ final class FloorLight {
                             bumpX = relief.x(visuals[cellX + cellY * width], column, row);
                             bumpY = relief.y(visuals[cellX + cellY * width], column, row);
                         }
-                        float value = lamp.channel == GRATE ? fromGrate(lamp, spot, bumpX, bumpY) : fromTorch(lamp, spot, bumpX, bumpY);
+                        float value = lamp.channel == ABOVE ? hung() ? fromHung(lamp, spot, bumpX, bumpY) : fromGrate(lamp, spot, bumpX, bumpY) : fromTorch(lamp, spot, bumpX, bumpY);
                         if (value > 0) light[to + column] = (short) Math.min(32767, value * 16384);
                     }
                 }
@@ -464,14 +570,9 @@ final class FloorLight {
         lamp.light = light;
     }
 
-    private float fromTorch(Lamp lamp, Spot spot, float bumpX, float bumpY) {
-        float dx = lamp.x - spot.x, dz = lamp.z - spot.z;
-        float dy = (spot.kind == EDGE ? WALL_HEIGHT + .35f : lamp.y) - spot.y;
-        float far = dx * dx + dy * dy + dz * dz, max = region.reach * region.reach;
-        if (far >= max) return 0;
-        float fade = 1 - far / max;
-        fade = fade * fade / (1 + far * .55f);
-        float length = (float) Math.sqrt(far), facing;
+    /** How directly the light of a lamp in that direction falls on a surface with these scratches, 0 or less if it doesn't. */
+    private static float facing(Spot spot, float dx, float dy, float dz, float bumpX, float bumpY) {
+        float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz), facing;
         if (spot.kind == GROUND) {
             facing = (dx * bumpX + dy + dz * bumpY) / (length * (float) Math.sqrt(1 + bumpX * bumpX + bumpY * bumpY));
         } else if (spot.kind == FRONT) {
@@ -480,7 +581,17 @@ final class FloorLight {
         } else {
             facing = dy / length;
         }
-        facing = spot.kind == EDGE ? facing * .55f : (facing + .22f) / 1.22f;
+        return spot.kind == EDGE ? facing * .55f : (facing + .22f) / 1.22f;
+    }
+
+    private float fromTorch(Lamp lamp, Spot spot, float bumpX, float bumpY) {
+        float dx = lamp.x - spot.x, dz = lamp.z - spot.z;
+        float dy = (spot.kind == EDGE ? WALL_HEIGHT + .35f : lamp.y) - spot.y;
+        float far = dx * dx + dy * dy + dz * dz, max = region.reach * region.reach;
+        if (far >= max) return 0;
+        float fade = 1 - far / max;
+        fade = fade * fade / (1 + far * .55f);
+        float facing = facing(spot, dx, dy, dz, bumpX, bumpY);
         if (facing <= 0) return 0;
         int seen = 0;
         float y = Math.min(spot.y + .02f, .85f);
@@ -508,20 +619,52 @@ final class FloorLight {
         return 1 - smooth(.05f, .3f, Math.abs(x - (int) x - .5f));
     }
 
+    /** The light of a lamp above the ground, that far from the place below it: a circle, with an edge that isn't sharp. */
+    private float hung(Lamp lamp, float x, float z) {
+        float away = (float) Math.sqrt(x * x + z * z), wide = lamp.halfWidth;
+        if (region.above == RegionLight.WORMS) return .8f * (1 - smooth(0, wide + .7f, away));
+        float light = 1 - smooth(wide - .75f, wide + .2f, away);
+        //dwarves cut patterns into their stones
+        if (region.above == RegionLight.STONE) {
+            float ring = 1 - smooth(.05f, .16f, Math.abs(away - wide * .62f));
+            float rays = smooth(.55f, .9f, (float) Math.cos(Math.atan2(z, x) * 8)) * smooth(wide * .62f, wide * .75f, away);
+            light *= .86f + .34f * Math.max(ring, rays);
+        }
+        return light;
+    }
+
+    private float fromHung(Lamp lamp, Spot spot, float bumpX, float bumpY) {
+        float dx = lamp.x - spot.x, dy = lamp.y - spot.y, dz = lamp.z - spot.z;
+        float facing = facing(spot, dx, dy, dz, bumpX * .5f, bumpY * .5f);
+        if (facing <= 0) return 0;
+        //where it would reach the ground
+        float on = spot.kind == EDGE ? 1 : lamp.y / dy;
+        float away = (float) Math.sqrt(dx * dx + dz * dz);
+        float light = hung(lamp, dx * on, dz * on) + .17f * (float) Math.exp(-.9 * Math.max(0, away - lamp.halfWidth * .6f)) - .012f;
+        if (light <= 0) return 0;
+        int seen = 0;
+        float y = Math.min(spot.y + .02f, .85f);
+        for (int i = 0; i < 4; i++) {
+            float x = lamp.x + (i % 2 == 0 ? -.12f : .12f), z = lamp.z + (i < 2 ? -.12f : .12f);
+            if (clear(spot.frontX, y, spot.frontZ, x, lamp.y, z)) seen++;
+        }
+        return light * facing * seen / 4;
+    }
+
     private float fromGrate(Lamp lamp, Spot spot, float bumpX, float bumpY) {
         //this light is too soft to show every scratch in the stone
         bumpX *= .35f;
         bumpY *= .35f;
-        float facing = spot.kind == FRONT ? grateFrom[0] * bumpX - grateFrom[1] * bumpY + grateFrom[2] : grateFrom[0] * bumpX + grateFrom[1] + grateFrom[2] * bumpY;
+        float facing = spot.kind == FRONT ? day[0] * bumpX - day[1] * bumpY + day[2] : day[0] * bumpX + day[1] + day[2] * bumpY;
         facing /= (float) Math.sqrt(1 + bumpX * bumpX + bumpY * bumpY);
         if (facing <= 0) return 0;
-        float x = spot.x + grateFrom[0] / grateFrom[1] * (lamp.y - spot.y) - lamp.aboveX;
-        float z = spot.z + grateFrom[2] / grateFrom[1] * (lamp.y - spot.y) - lamp.aboveZ;
+        float x = spot.x + day[0] / day[1] * (lamp.y - spot.y) - lamp.aboveX;
+        float z = spot.z + day[2] / day[1] * (lamp.y - spot.y) - lamp.aboveZ;
         float light = pool(lamp, x, z);
         if (light > 0) {
             light *= (1 - .4f * bar(x)) * (1 - .4f * bar(z));
             float up = WALL_HEIGHT - spot.y;
-            if (up > .01f && !clear(spot.frontX, spot.y, spot.frontZ, spot.frontX + grateFrom[0] / grateFrom[1] * up, WALL_HEIGHT, spot.frontZ + grateFrom[2] / grateFrom[1] * up)) light = 0;
+            if (up > .01f && !clear(spot.frontX, spot.y, spot.frontZ, spot.frontX + day[0] / day[1] * up, WALL_HEIGHT, spot.frontZ + day[2] / day[1] * up)) light = 0;
         }
         x = Math.max(0, Math.abs(x) - lamp.halfWidth);
         z = Math.max(0, Math.abs(z) - lamp.halfDepth);
@@ -535,9 +678,9 @@ final class FloorLight {
         int w = (right - left) * SIZE, h = (bottom - top) * SIZE;
         float[][] sum = new float[3][w * h];
         List<Lamp> all = new ArrayList<>(torches);
-        all.addAll(grates);
+        all.addAll(above);
         for (Lamp lamp : all) {
-            if (lamp.light == null) continue;
+            if (lamp.light == null || !lamp.on) continue;
             int x0 = Math.max(lamp.left, left * SIZE), x1 = Math.min(lamp.left + lamp.width, right * SIZE);
             int y0 = Math.max(lamp.top, top * SIZE), y1 = Math.min(lamp.top + lamp.height, bottom * SIZE);
             float[] to = sum[lamp.channel];
@@ -550,7 +693,7 @@ final class FloorLight {
         //lit places light up what is around them, but not through walls
         float[][] soft = new float[3][];
         for (int i = 0; i < 3; i++) {
-            average(sum[i], averages[i], left, top, right, bottom);
+            average(sum[i], averages[i], left, top, right, bottom, i);
             soft[i] = soften(averages[i]);
         }
 
@@ -608,8 +751,24 @@ final class FloorLight {
         return (byte) Math.min(255, Math.round(Math.sqrt(light) * 255));
     }
 
+    /** The light that comes from a tile itself. */
+    private static float own(byte glow, int channel) {
+        switch (glow) {
+            case LAVA:
+                return channel == TORCH_A ? .95f : 0;
+            case CANDLE:
+                return channel == TORCH_A ? .42f : 0;
+            case CRYSTAL:
+                return channel == TORCH_B ? .38f : 0;
+            case CRACK:
+                return channel == ABOVE ? .62f : 0;
+            default:
+                return 0;
+        }
+    }
+
     /** Takes over the average light of the tiles in this part of the map. */
-    private void average(float[] light, float[] tiles, int left, int top, int right, int bottom) {
+    private void average(float[] light, float[] tiles, int left, int top, int right, int bottom, int channel) {
         int w = (right - left) * SIZE;
         for (int y = top; y < bottom; y++) {
             for (int x = left; x < right; x++) {
@@ -620,7 +779,7 @@ final class FloorLight {
                         for (int i = 0; i < SIZE; i += 2) total += light[at + i];
                     }
                 }
-                tiles[x + y * width] = total / (SIZE * SIZE / 4f);
+                tiles[x + y * width] = total / (SIZE * SIZE / 4f) + own(glows[x + y * width], channel);
             }
         }
     }
@@ -721,17 +880,19 @@ final class FloorLight {
     int rays(float x, float y, float z, Ray[] rays) {
         int count = 0;
         for (int k = 0; k < 2; k++) {
-            List<Lamp> lamps = k == 0 ? torches : grates;
+            List<Lamp> lamps = k == 0 ? torches : above;
             for (int n = 0; n < lamps.size(); n++) {
                 Lamp lamp = lamps.get(n);
+                if (!lamp.on) continue;
                 float dx = lamp.x - x, dz = lamp.z - z, light;
                 float dirX, dirY, dirZ, ground = 1;
-                if (lamp.channel == GRATE) {
-                    light = pool(lamp, dx, dz);
-                    if (light < .02f) continue;
-                    dirX = grateFrom[0];
-                    dirY = grateFrom[1];
-                    dirZ = grateFrom[2];
+                if (lamp.channel == ABOVE) {
+                    light = hung() ? hung(lamp, dx, dz) : pool(lamp, dx, dz);
+                    if (light < .02f || (hung() && !clear(x, y, z, lamp.x, lamp.y, lamp.z))) continue;
+                    float dy = lamp.y - y, length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+                    dirX = hung() ? dx / length : day[0];
+                    dirY = hung() ? dy / length : day[1];
+                    dirZ = hung() ? dz / length : day[2];
                 } else {
                     float dy = lamp.y - y, far = dx * dx + dy * dy + dz * dz, max = region.reach * region.reach;
                     if (far >= max) continue;
@@ -774,8 +935,23 @@ final class FloorLight {
         return kinds;
     }
 
+    /** Which part of its swing the nearest lamp is in, for each tile. */
+    byte[] phases() {
+        byte[] phases = new byte[width * height];
+        for (int i = 0; i < phases.length; i++) {
+            float nearest = Float.MAX_VALUE;
+            for (Lamp lamp : above) {
+                float dx = lamp.x - i % width - .5f, dz = lamp.z - i / width - .5f, away = dx * dx + dz * dz;
+                if (away >= nearest) continue;
+                nearest = away;
+                phases[i] = (byte) Math.round(lamp.phase * 255);
+            }
+        }
+        return phases;
+    }
+
     @Override
     public String toString() {
-        return width + "x" + height + ", " + torches.size() + " torches, " + grates.size() + " grates, " + Arrays.hashCode(picture);
+        return width + "x" + height + ", " + torches.size() + " torches, " + above.size() + " above, " + Arrays.hashCode(picture);
     }
 }

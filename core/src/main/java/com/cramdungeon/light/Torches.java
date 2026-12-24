@@ -18,20 +18,28 @@ class Torches extends Group {
     private static final int GLOW = 64;
 
     private final DungeonLight light;
-    private final Torch[] torches;
+    private Torch[] torches;
     private float time;
 
     Torches(DungeonLight light, List<FloorLight.Lamp> lamps) {
         this.light = light;
+        hang(lamps);
+    }
+
+    void hang(List<FloorLight.Lamp> lamps) {
+        if (torches != null) forget();
         torches = new Torch[lamps.size()];
         Random random = new Random(lamps.size());
         for (int i = 0; i < torches.length; i++) torches[i] = new Torch(lamps.get(i), random.nextInt(FRAMES));
     }
 
     private class Torch {
-        final Image holder = new Image(Assets.Environment.TORCH, 0, HEIGHT, 7, 9);
+        final Image holder;
         final Image flame = new Image(Assets.Environment.TORCH, 0, 0, WIDTH, HEIGHT);
         final Image glow = new Image(Assets.Environment.TORCH_GLOW);
+        final FloorLight.Lamp lamp;
+        /** Crystals and mushrooms have no flame. */
+        final boolean crystal;
         final int channel, start, tileX, tileY;
         int frame = -1;
 
@@ -41,17 +49,37 @@ class Torches extends Group {
             tileX = (int) lamp.x;
             tileY = (int) lamp.z; //the floor in front of it: the wall can be seen from behind, and that would give it away
             float middle = lamp.x * FloorLight.SIZE, ground = (float) Math.floor(lamp.z) * FloorLight.SIZE;
-            holder.x = middle - 3.5f - .5f;
-            holder.y = ground - 14;
+            this.lamp = lamp;
+            boolean mushroom = lamp.look == RegionLight.MUSHROOM;
+            crystal = lamp.look == RegionLight.CRYSTAL || mushroom;
+            if (mushroom) {
+                holder = new Image(Assets.Environment.LAMPS, 80 + start % 2 * 16, 0, 16, 12);
+                holder.x = middle - 8;
+                holder.y = ground - 12;
+            } else if (crystal) {
+                holder = new Image(Assets.Environment.TERRAIN_FEATURES, start % 2 * 16 + 32, 208, 16, 16);
+                holder.x = middle - 8;
+                holder.y = ground - 13;
+                holder.flipHorizontal = start % 4 < 2;
+                holder.frame(holder.frame());
+            } else {
+                holder = new Image(Assets.Environment.TORCH, 0, HEIGHT, 7, 9);
+                holder.x = middle - 3.5f - .5f;
+                holder.y = ground - 14;
+            }
+            if (lamp.look == RegionLight.RED_TORCH) flame.hardlight(1, .72f, .62f);
             flame.x = middle - WIDTH / 2f;
             flame.y = ground - 11 - HEIGHT;
             glow.x = middle - GLOW / 2f;
-            glow.y = ground - 15 - GLOW / 2f;
-            glow.hardlight(1, .56f, .2f);
+            glow.y = ground - (mushroom ? 7 : 15) - GLOW / 2f;
+            if (mushroom) glow.hardlight(.2f, .85f, .7f);
+            else if (crystal) glow.hardlight(.2f, .8f, .9f);
+            else if (lamp.look == RegionLight.RED_TORCH) glow.hardlight(1, .42f, .16f);
+            else glow.hardlight(1, .56f, .2f);
         }
 
         boolean onScreen(Camera camera) {
-            return glow.x < camera.scroll.x + camera.width + 16 && glow.x + GLOW > camera.scroll.x - 16
+            return lamp.on && glow.x < camera.scroll.x + camera.width + 16 && glow.x + GLOW > camera.scroll.x - 16
                     && glow.y < camera.scroll.y + camera.height + 16 && glow.y + GLOW > camera.scroll.y - 16;
         }
 
@@ -63,6 +91,7 @@ class Torches extends Group {
                 flame.frame(now * WIDTH, 0, WIDTH, HEIGHT);
             }
             holder.draw();
+            if (crystal) return;
             flame.am = light.strength();
             flame.draw();
         }
@@ -70,8 +99,10 @@ class Torches extends Group {
         void drawFlame() {
             float seen = light.seen(tileX, tileY) * light.strength();
             if (seen <= 0 || !light.known(tileX, tileY)) return;
-            flame.am = seen;
-            flame.draw();
+            if (!crystal) {
+                flame.am = seen;
+                flame.draw();
+            }
             Blending.setLightMode();
             float flicker = light.flicker(channel);
             glow.am = .34f * flicker * flicker * seen;
@@ -100,8 +131,8 @@ class Torches extends Group {
     /** Upside down in the water below them. */
     void mirror(MirrorScript script) {
         for (Torch torch : torches) {
-            if (torch.frame < 0 || !torch.onScreen(Camera.main) || !light.known(torch.tileX, torch.tileY) || !light.water(torch.tileX, torch.tileY)) continue;
-            light.mirror(script, torch.flame, torch.tileY * FloorLight.SIZE, .9f * light.strength());
+            if (torch.frame < 0 && !torch.crystal || !torch.onScreen(Camera.main) || !light.known(torch.tileX, torch.tileY) || !light.water(torch.tileX, torch.tileY)) continue;
+            light.mirror(script, torch.crystal ? torch.holder : torch.flame, torch.tileY * FloorLight.SIZE, .9f * light.strength());
         }
     }
 
@@ -109,7 +140,7 @@ class Torches extends Group {
     void sparks(Air air, float time) {
         for (int i = 0; i < torches.length; i++) {
             Torch torch = torches[i];
-            if (!torch.onScreen(Camera.main) || !light.known(torch.tileX, torch.tileY)) continue;
+            if (torch.crystal || !torch.onScreen(Camera.main) || !light.known(torch.tileX, torch.tileY)) continue;
             float seen = light.seen(torch.tileX, torch.tileY) * light.strength();
             if (seen <= 0) continue;
             for (int k = 0; k < 4; k++) {
@@ -134,6 +165,10 @@ class Torches extends Group {
     @Override
     public synchronized void destroy() {
         super.destroy();
+        forget();
+    }
+
+    private void forget() {
         for (Torch torch : torches) {
             torch.holder.destroy();
             torch.flame.destroy();

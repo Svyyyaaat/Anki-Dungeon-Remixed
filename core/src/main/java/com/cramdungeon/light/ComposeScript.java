@@ -9,8 +9,8 @@ public class ComposeScript extends NoosaScript {
     final Uniform uBaked = uniform("uBaked"), uKinds = uniform("uKinds"), uSeen = uniform("uSeen"), uMask = uniform("uMask"),
             uOrigin = uniform("uOrigin"), uSize = uniform("uSize"), uView = uniform("uView"), uHero = uniform("uHero"),
             uSky = uniform("uSky"), uFill = uniform("uFill"), uTorchA = uniform("uTorchA"), uTorchB = uniform("uTorchB"),
-            uGrate = uniform("uGrate"), uLamp = uniform("uLamp"),
-            uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing");
+            uAbove = uniform("uAbove"), uLamp = uniform("uLamp"),
+            uSwing = uniform("uSwing"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing");
 
     /** Where a point of the picture is in the world, and which way the surface there faces. */
     static final String PLACE =
@@ -43,16 +43,18 @@ public class ComposeScript extends NoosaScript {
             "varying vec2 vUV;\n" +
             "uniform sampler2D uBaked, uSeen, uMask, uGlow;\n" +
             "uniform vec3 uGlowing;\n" + //how much light comes from what shines, and 1 / size of that picture
-            "uniform vec3 uSky, uFill, uTorchA, uTorchB, uGrate, uLamp;\n" +
+            "uniform vec3 uSky, uFill, uTorchA, uTorchB, uAbove, uLamp;\n" +
+            "uniform vec2 uSwing;\n" + //lamps that hang there move: when, and how far
             "uniform vec4 uHero;\n" + //x, up, z, how far the lamp shines
             PLACE +
             "void main() {\n" +
             "  place();\n" +
             "  vec4 b = texture2D(uBaked, pixel / (uSize * 16.));\n" +
+            "  if (uSwing.y > 0.) b.b = texture2D(uBaked, (pixel - vec2(floor(sin(uSwing.x + texture2D(uKinds, (floor(pixel / 16.) + .5) / uSize).b * 6.2832) * uSwing.y + .5), 0.)) / (uSize * 16.)).b;\n" +
             "  b *= b;\n" +
             "  vec4 m = texture2D(uMask, vUV);\n" +
             "  float blocked = max(m.r, m.g);\n" +
-            "  vec3 light = uSky * b.a * (1. - blocked * .3) + uTorchA * b.r * (1. - m.r) + uTorchB * b.g * (1. - m.g) + uGrate * b.b * (1. - m.b * .9);\n" +
+            "  vec3 light = uSky * b.a * (1. - blocked * .3) + uTorchA * b.r * (1. - m.r) + uTorchB * b.g * (1. - m.g) + uAbove * b.b * (1. - m.b * .9);\n" +
             //the hero's lamp, only where they can see
             "  vec3 way = uHero.xyz - P;\n" +
             "  float far = length(way);\n" +

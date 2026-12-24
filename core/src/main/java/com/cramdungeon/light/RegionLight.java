@@ -1,60 +1,222 @@
 package com.cramdungeon.light;
 
-import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
-import com.shatteredpixel.shatteredpixeldungeon.levels.SewerBossLevel;
-import com.shatteredpixel.shatteredpixeldungeon.levels.SewerLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel;
 
-/** The colors of the light in one part of the dungeon. 1 shows a picture as bright as it is. */
-final class RegionLight {
+/** Which colors the light has in a part of the dungeon, and what it comes from. Colors are red, green and blue; 1 is as bright as the tiles are painted. */
+final class RegionLight implements Cloneable {
 
     /** Cold light that comes from everywhere. */
     float[] sky;
-    float[] torch;
-    /** Light that falls through a grate in the ceiling, and where it comes from: x, up, z. */
-    float[] grate, grateFrom;
+    /** There are two kinds of lamps on the walls, and what each of them looks like. */
+    float[] first, second;
+    int firstLook = TORCH, secondLook = TORCH;
+    static final int TORCH = 0, CRYSTAL = 1, RED_TORCH = 2, MUSHROOM = 3;
+    /** If this part of the dungeon has places for torches already, they hang there. */
+    boolean niches;
+    /**
+     * What lights the middle of large rooms from above: daylight through a grate right below the city, and
+     * deeper down, where no day ever gets, a lantern on a chain, threads of glowworms, or a floating stone.
+     */
+    int above = NOTHING;
+    static final int NOTHING = 0, DAYLIGHT = 1, LANTERN = 2, WORMS = 3, STONE = 4;
+    /** The color of that light, and for daylight where it comes from: x, up, z. */
+    float[] fall, from = {0, 1, 0};
+    /** How high a lamp hangs, how far its light reaches on the ground, and how wide it is at the top, in tiles. */
+    float height = 1, wide = 1, top;
+    /** How far apart these are at least, in tiles. */
+    float apart = 6.7f;
+    /** How far its light swings on the ground, in pixels, and how fast. */
+    float swing, swingSpeed;
     /** The same light in the dusty air, and the dust. */
-    float[] beam, dust;
-    /** Tint of the water, what shows in it where nothing is near, and light of its own. */
-    float[] water, deep, waterGlow = {0, 0, 0};
+    float[] beam = {0, 0, 0}, dust = {0, 0, 0};
+    /** Cracks in the floor glow, in the color of {@link #fall}. */
+    boolean cracks;
+    /** Tiny things in the water that shine when it moves. */
+    float[] algae = {0, 0, 0};
+    /** Tint of the water, and what shows in it where nothing is near. */
+    float[] water, deep;
+    boolean lava;
     /** Mist far down in a chasm. */
     float[] haze;
     /** Sparks above a torch. */
     float[] spark = {1, .55f, .15f};
+    /** What floats around everywhere: how many for every nine tiles, how fast they rise, and if they look like sparks or like dust. */
+    int many;
+    float rise;
+    boolean embers;
     /** The lamp that goes with the hero. */
-    float[] lamp;
+    float[] lamp = {.78f, .62f, .46f};
     /** Tints of dark and of bright places. */
     float[] shade, bright;
     /** How much of the light lit places give to what is around them. */
-    float bounce;
+    float bounce = .5f;
     /** How far a torch shines, and how far apart they are at least, in tiles. */
-    float reach, every;
+    float reach = 6.6f, every = 5.5f;
 
     private RegionLight() {
     }
 
-    private static final RegionLight SEWERS = new RegionLight();
-
-    static {
-        SEWERS.sky = new float[]{.115f, .18f, .26f};
-        SEWERS.torch = new float[]{2.5f, 1.22f, .42f};
-        SEWERS.grate = new float[]{.58f, .87f, 1.05f};
-        SEWERS.grateFrom = new float[]{.42f, 1, .30f};
-        SEWERS.beam = new float[]{.42f, .72f, .85f};
-        SEWERS.dust = new float[]{.55f, .75f, .8f};
-        SEWERS.water = new float[]{.74f, .95f, 1};
-        SEWERS.deep = new float[]{.012f, .035f, .045f};
-        SEWERS.haze = new float[]{.010f, .024f, .034f};
-        SEWERS.lamp = new float[]{.78f, .62f, .46f};
-        SEWERS.shade = new float[]{.88f, .98f, 1.1f};
-        SEWERS.bright = new float[]{1.05f, 1, .95f};
-        SEWERS.bounce = .5f;
-        SEWERS.reach = 6.6f;
-        SEWERS.every = 5.5f;
+    private RegionLight copy() {
+        try {
+            return (RegionLight) clone();
+        } catch (CloneNotSupportedException e) {
+            throw new RuntimeException(e);
+        }
     }
 
-    /** The light of that level, or null if it has none yet: only the sewers do. */
+    private static float[] rgb(float r, float g, float b) {
+        return new float[]{r, g, b};
+    }
+
+    private static final RegionLight SEWERS = new RegionLight(), PRISON = new RegionLight(), CAVES = new RegionLight(),
+            CITY = new RegionLight(), HALLS = new RegionLight(), DEAD_END = new RegionLight(), CRYSTAL_MINE, VAULT;
+
+    static {
+        RegionLight r = SEWERS;
+        r.sky = rgb(.115f, .18f, .26f);
+        r.first = r.second = rgb(2.5f, 1.22f, .42f);
+        r.fall = rgb(.58f, .87f, 1.05f);
+        r.from = rgb(.42f, 1, .30f);
+        r.above = DAYLIGHT;
+        r.beam = rgb(.42f, .72f, .85f);
+        r.dust = rgb(.55f, .75f, .8f);
+        r.water = rgb(.74f, .95f, 1);
+        r.deep = rgb(.012f, .035f, .045f);
+        r.haze = rgb(.010f, .024f, .034f);
+        r.shade = rgb(.88f, .98f, 1.1f);
+        r.bright = rgb(1.05f, 1, .95f);
+
+        r = PRISON;
+        r.sky = rgb(.12f, .14f, .245f);
+        r.first = r.second = rgb(2.6f, 1.18f, .36f);
+        r.niches = true;
+        r.above = LANTERN;
+        r.fall = rgb(1.12f, .76f, .36f);
+        r.height = 1.9f;
+        r.wide = 1.9f;
+        r.top = .16f;
+        r.swing = 3.4f;
+        r.swingSpeed = 1.15f;
+        r.beam = rgb(.36f, .235f, .095f);
+        r.dust = rgb(.9f, .68f, .36f);
+        r.water = rgb(1, 1.15f, 1.35f);
+        r.deep = rgb(.018f, .03f, .055f);
+        r.haze = rgb(.012f, .018f, .036f);
+        r.shade = rgb(.92f, .95f, 1.12f);
+        r.bright = rgb(1.06f, 1, .92f);
+        r.bounce = .55f;
+        r.reach = 6.2f;
+        r.every = 5;
+
+        r = CAVES;
+        r.sky = rgb(.10f, .165f, .235f);
+        r.first = rgb(2.5f, 1.15f, .36f);
+        r.second = rgb(.34f, 1.5f, 1.65f);
+        r.secondLook = CRYSTAL;
+        r.above = WORMS;
+        r.fall = rgb(.42f, .98f, 1.25f);
+        r.height = 2.4f;
+        r.wide = 2.3f;
+        r.top = 1.1f;
+        r.apart = 8.2f;
+        r.beam = rgb(.08f, .20f, .25f);
+        r.dust = rgb(.45f, .95f, 1);
+        r.algae = rgb(.06f, .55f, .62f);
+        r.many = 1;
+        r.rise = 5;
+        r.water = rgb(1.1f, 1.7f, 1.75f);
+        r.deep = rgb(.012f, .04f, .05f);
+        r.haze = rgb(.010f, .028f, .036f);
+        r.shade = rgb(.88f, 1, 1.08f);
+        r.bright = rgb(1.05f, 1.01f, .94f);
+        r.bounce = .6f;
+        r.reach = 6.2f;
+        r.every = 5.2f;
+
+        r = CITY;
+        r.sky = rgb(.13f, .14f, .225f);
+        r.first = r.second = rgb(2.5f, 1.32f, .52f);
+        r.above = STONE;
+        r.fall = rgb(.66f, .92f, .98f);
+        r.height = 1.8f;
+        r.wide = 2.2f;
+        r.top = .2f;
+        r.beam = rgb(.105f, .15f, .17f);
+        r.dust = rgb(.75f, .9f, 1);
+        r.water = rgb(.80f, 1.35f, 1.65f);
+        r.deep = rgb(.022f, .022f, .042f);
+        r.haze = rgb(.018f, .018f, .034f);
+        r.shade = rgb(.93f, .95f, 1.12f);
+        r.bright = rgb(1.05f, 1, .93f);
+
+        r = HALLS;
+        r.sky = rgb(.175f, .105f, .15f);
+        r.first = r.second = rgb(2.6f, .88f, .30f);
+        r.firstLook = r.secondLook = RED_TORCH;
+        r.cracks = true;
+        r.fall = rgb(2.1f, .46f, .14f);
+        r.many = 3;
+        r.rise = 11;
+        r.embers = true;
+        r.water = rgb(.9f, .8f, .8f);
+        r.lava = true;
+        r.deep = rgb(.06f, .008f, .004f);
+        r.haze = rgb(.050f, .010f, .016f);
+        r.spark = rgb(1, .35f, .1f);
+        r.lamp = rgb(.80f, .60f, .5f);
+        r.shade = rgb(1.03f, .9f, 1.08f);
+        r.bright = rgb(1.06f, .98f, .94f);
+        r.bounce = .55f;
+        r.reach = 6.4f;
+
+        //lamps shouldn't look like what matters there: crystals that can be mined, and crystals that keep watch
+        CRYSTAL_MINE = CAVES.copy();
+        CRYSTAL_MINE.secondLook = MUSHROOM;
+        VAULT = CITY.copy();
+        VAULT.above = NOTHING;
+
+        r = DEAD_END;
+        r.sky = CAVES.sky;
+        r.first = r.second = CAVES.first;
+        r.fall = CAVES.fall;
+        r.from = CAVES.from;
+        r.above = WORMS;
+        r.height = CAVES.height;
+        r.wide = CAVES.wide;
+        r.top = CAVES.top;
+        r.beam = CAVES.beam;
+        r.dust = CAVES.dust;
+        r.water = HALLS.water;
+        r.lava = true;
+        r.deep = HALLS.deep;
+        r.haze = CAVES.haze;
+        r.shade = CAVES.shade;
+        r.bright = CAVES.bright;
+    }
+
+    /** The light of that level, or null if it has none. */
     static RegionLight of(Level level) {
-        return level instanceof SewerLevel && !(level instanceof SewerBossLevel) && Dungeon.branch == 0 ? SEWERS : null;
+        String tiles = level.tilesTex(), water = level.waterTex();
+        if (tiles == null) return null;
+        switch (tiles) {
+            case Assets.Environment.TILES_SEWERS:
+                return SEWERS;
+            case Assets.Environment.TILES_PRISON:
+                return PRISON;
+            case Assets.Environment.TILES_CAVES:
+                return Assets.Environment.WATER_HALLS.equals(water) ? DEAD_END : CAVES;
+            case Assets.Environment.TILES_CAVES_CRYSTAL:
+                return CRYSTAL_MINE;
+            case Assets.Environment.TILES_CAVES_GNOLL:
+                return CAVES;
+            case Assets.Environment.TILES_CITY:
+                return level instanceof VaultLevel ? VAULT : CITY;
+            case Assets.Environment.TILES_HALLS:
+                return HALLS;
+            default:
+                return null;
+        }
     }
 }
