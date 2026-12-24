@@ -95,6 +95,11 @@ public class HeroScene extends Group {
 	//one of their glow covers
 	private static final int MAX_PIECES = 16, GLOW_SIZE = 8;
 
+	//how long the Kitsune stays a monster, and how fast the smoke around her is, in pictures per
+	//second. She changes when it is the thickest. The monsters have two pictures each
+	private static final float SHAPE_TIME = 0.85f, SMOKE_SPEED = 18, MONSTER_SPEED = 4;
+	private static final int SMOKE = 7, THICKEST = 2;
+
 	private static boolean slow; //this phone can't keep up
 
 	/** Things in the air. */
@@ -117,7 +122,8 @@ public class HeroScene extends Group {
 		HUNTRESS(HeroClass.HUNTRESS,	27, 25, 13, 17, 2, false, false, true,  Air.LEAF,  Air.DUST),
 		DUELIST	(HeroClass.DUELIST,		32, 22, 14, 16, 2, false, false, true,  Air.PETAL, Air.DUST),
 		CLERIC	(HeroClass.CLERIC,		15, 25, 7, 17, 2, false, false, true,  Air.DUST,  Air.DUST),
-		ONI		(HeroClass.ONI,			44, 30, 28, 24, 3, true,  true,  false, Air.SNOW,  Air.SNOW);
+		ONI		(HeroClass.ONI,			44, 30, 28, 24, 3, true,  true,  false, Air.SNOW,  Air.SNOW),
+		KITSUNE	(HeroClass.KITSUNE,		44, 34, 24, 28, 2, false, false, true,  Air.LEAF,  Air.DUST);
 
 		private final HeroClass cls;
 		private final int width, height, feetX, feetY, views;
@@ -158,8 +164,13 @@ public class HeroScene extends Group {
 			return this == MAGE || this == ROGUE || this == CLERIC;
 		}
 
+		//how many monsters they can turn into
+		int shapes() {
+			return this == KITSUNE ? 5 : 0;
+		}
+
 		float feet() {
-			return this == ONI ? 0.76003f : 0.75420f;
+			return this == ONI || this == KITSUNE ? 0.76003f : 0.75420f;
 		}
 
 		//those in the cold can see their breath: where their mouth is, from their feet. 0 if not
@@ -560,6 +571,10 @@ public class HeroScene extends Group {
 		private int view, nextView; //0 is to the right, the last one to the left
 		private float viewDelay = 5;
 		private float hop = -1, hopDelay = 9;
+		private Image smoke;
+		private int shape = -1, nextShape = -1, lastShape = -1; //the monster, -1 is herself
+		private int shown;
+		private float shapeTime, shapeDelay = Random.Float(3, 5), smoking = SMOKE;
 		private float breath = 9, breathDelay = 3;
 
 		Stage(Place place) {
@@ -580,6 +595,11 @@ public class HeroScene extends Group {
 			}
 			add(hero = new Image(tx, 0, 0, place.width, place.height));
 			add(heroLit = new Image(tx, 0, place.height, place.width, place.height));
+			if (place.shapes() > 0) {
+				add(smoke = new Image(tx, 0, 2 * place.height, place.width, place.height));
+				smoke.visible = false;
+				viewDelay = 2;
+			}
 			add(front);
 		}
 
@@ -695,7 +715,8 @@ public class HeroScene extends Group {
 			light += (lightGoal - light) * Math.min(1, t * (place.fire ? 5 : 0.7f));
 
 			//they stand still and look to the right, and only now and then to the other side
-			viewDelay -= t;
+			if (smoke != null) changeShape(t);
+			if (smoke == null || isCalm()) viewDelay -= t;
 			if (viewDelay <= 0) {
 				int left = place.views - 1;
 				boolean turning = view > 0 && view < left;
@@ -703,6 +724,8 @@ public class HeroScene extends Group {
 				if (turning || left == 1) {
 					view = nextView;
 					viewDelay = view == 0 ? Random.Float(4.5f, 5.5f) : Random.Float(2.5f, 3.5f);
+					//the Kitsune has less time for it between her changes
+					if (smoke != null) viewDelay -= view == 0 ? 2 : 1;
 				} else {
 					view = 1;
 					viewDelay = 0.22f;
@@ -737,6 +760,40 @@ public class HeroScene extends Group {
 			}
 		}
 
+		/** The Kitsune is herself, and does not change right before or after this. */
+		private boolean isCalm() {
+			return shape < 0 && smoking >= SMOKE && shapeTime > 0.6f && shapeTime < shapeDelay - 0.6f;
+		}
+
+		/** The Kitsune turns into a monster now and then, only for a moment, and keeps her tail. */
+		private void changeShape(float t) {
+			int before = (int) smoking;
+			smoking = Math.min(SMOKE, smoking + SMOKE_SPEED * t);
+			if (before < THICKEST && smoking >= THICKEST) {
+				shape = nextShape;
+				shapeTime = 0;
+			}
+			if (smoking >= SMOKE || shape != -1) shapeTime += t;
+			if (smoking >= THICKEST && shape == nextShape && shapeTime >= (shape < 0 ? shapeDelay : SHAPE_TIME)) {
+				if (shape < 0) {
+					//all of them once, in any order, before one comes again
+					if (shown == (1 << place.shapes()) - 1) shown = 0;
+					do nextShape = Random.Int(place.shapes()); while (nextShape == lastShape || (shown & 1 << nextShape) != 0);
+					lastShape = nextShape;
+					shown |= 1 << nextShape;
+				} else {
+					nextShape = -1;
+					shapeDelay = Random.Float(3, 5);
+				}
+				smoking = 0;
+			}
+			int column = shape < 0 ? view : place.views + 2 * shape + (int) (shapeTime * MONSTER_SPEED) % 2;
+			hero.frame(column * place.width, 0, place.width, place.height);
+			heroLit.frame(column * place.width, place.height, place.width, place.height);
+			smoke.visible = smoking < SMOKE;
+			if (smoke.visible) smoke.frame((int) smoking * place.width, 2 * place.height, place.width, place.height);
+		}
+
 		@Override
 		public synchronized void draw() {
 			//only now, as the plain picture moves in landscape
@@ -759,6 +816,12 @@ public class HeroScene extends Group {
 			float p = Math.max(1, Math.round(PIXEL * ph * zoom)) / zoom;
 
 			put(hero, heroLit, p, px + FEET_X * ph - place.feetX * p, py + place.feet() * ph - place.feetY * p);
+			if (smoke != null) {
+				smoke.scale.set(p);
+				smoke.x = hero.x;
+				smoke.y = hero.y;
+				smoke.am = stageAlpha();
+			}
 			if (ball != null) {
 				float up = hop < 0 ? 0 : hop < 0.7f ? 4 * arc(hop / 0.7f) : arc((hop - 0.7f) / 0.3f);
 				put(ball, ballLit, p, px + BALL_X * ph - 5.5f * p, py + BALL_Y * ph - (9 + Math.round(up)) * p);
@@ -1285,7 +1348,7 @@ public class HeroScene extends Group {
 			}
 
 			private void reset(int i) {
-				row[i] = Random.Int(2) == 0 ? 3 : Random.Int(3);
+				row[i] = Random.Int(place.shapes() > 0 ? 9 : 2) != 0 == place.shapes() > 0 ? 3 : Random.Int(3);
 				z[i] = nearest * (float) Math.pow(farthest / nearest, Random.Float());
 				float w = Math.min(16/9f, Camera.main.width / (float) Camera.main.height) * 1.15f;
 				cx[i] = Random.Float(-0.5f, 0.5f) * w * VIEW * z[i];

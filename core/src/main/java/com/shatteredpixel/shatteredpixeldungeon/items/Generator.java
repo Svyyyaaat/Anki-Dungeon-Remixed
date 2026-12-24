@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items;
 
+import com.cramdungeon.kitsune.KitsuneArmor;
 import com.cramdungeon.oni.OniArmor;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
@@ -487,9 +488,10 @@ public class Generator {
 					HuntressArmor.class,
 					DuelistArmor.class,
 					ClericArmor.class,
-					OniArmor.class
+					OniArmor.class,
+					KitsuneArmor.class
 			};
-			ARMOR.probs = new float[]{ 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0 };
+			ARMOR.probs = new float[]{ 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 };
 			
 			//see Generator.randomMissile
 			MISSILE.classes = new Class<?>[]{};

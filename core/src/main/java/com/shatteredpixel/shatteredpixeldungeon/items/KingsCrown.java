@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -121,6 +122,7 @@ public class KingsCrown extends Item {
 
 		hero.armorAbility = ability;
 		Talent.initArmorTalents(hero);
+		KitsuneHooks.countTails(hero);
 
 		hero.sprite.operate( hero.pos );
 		Sample.INSTANCE.play( Assets.Sounds.MASTERY );

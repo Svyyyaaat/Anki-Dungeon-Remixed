@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.cramdungeon.Kitsune;
 import com.cramdungeon.Oni;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -417,15 +418,19 @@ public class SurfaceScene extends PixelScene {
 		private static final int HEIGHT	= 32;
 		
 		public Avatar( HeroClass cl ) {
-			super( oni( cl ) ? Oni.AVATAR : Assets.Sprites.AVATARS );
-			if (!oni( cl )) {
+			super( oni( cl ) ? Oni.AVATAR : kitsune( cl ) ? Kitsune.AVATAR : Assets.Sprites.AVATARS );
+			if (!oni( cl ) && !kitsune( cl )) {
 				frame( new TextureFilm( texture, WIDTH, HEIGHT ).get( cl.ordinal() ) );
 			}
 		}
 
-		//she isn't on the sheet of the others, whatever she looks like in the dungeon
+		//they aren't on the sheet of the others, whatever they look like in the dungeon
 		private static boolean oni( HeroClass cl ) {
 			return cl == HeroClass.ONI || Oni.is( Dungeon.hero );
+		}
+
+		private static boolean kitsune( HeroClass cl ) {
+			return cl == HeroClass.KITSUNE || Kitsune.is( Dungeon.hero );
 		}
 	}
 	

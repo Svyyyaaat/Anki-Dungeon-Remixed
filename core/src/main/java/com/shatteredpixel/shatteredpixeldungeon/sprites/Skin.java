@@ -1,0 +1,138 @@
+package com.shatteredpixel.shatteredpixeldungeon.sprites;
+
+import com.watabou.gltextures.SmartTexture;
+import com.watabou.noosa.Image;
+import com.watabou.utils.RectF;
+
+/**
+ * Cram Dungeon: how someone looks while they're something else. It moves like the sprite it was
+ * made from, but whoever wears it still does everything else: walking, falling, burning and so on.
+ */
+public class Skin extends CharSprite {
+
+	//space around the original frame in each cell of the sheet
+	private final int left;
+	private final int top;
+	private final int bodyWidth;
+	private final int bodyHeight;
+
+	private boolean idleNext;
+
+	/**
+	 * @param sheet  has a cell for each frame of the model, at the same place in the grid
+	 * @param model  only used for its animations, must not be in a scene
+	 * @param left   where the model's own frame starts in a cell
+	 */
+	public Skin( SmartTexture sheet, CharSprite model, int cellWidth, int cellHeight, int left, int top ) {
+		super();
+		listener = null;
+
+		this.left = left;
+		this.top = top;
+		RectF first = model.idle.frames[0];
+		bodyWidth = Math.round( first.width() * model.texture.width );
+		bodyHeight = Math.round( first.height() * model.texture.height );
+
+		texture( sheet );
+		perspectiveRaise = model.perspectiveRaise;
+		shadowWidth = model.shadowWidth;
+		shadowHeight = model.shadowHeight;
+		shadowOffset = model.shadowOffset;
+		renderShadow = true;
+
+		idle = convert( model.idle, model, cellWidth, cellHeight );
+		run = convert( model.run, model, cellWidth, cellHeight );
+		attack = convert( model.attack, model, cellWidth, cellHeight );
+		zap = convert( model.zap, model, cellWidth, cellHeight );
+		operate = convert( model.operate, model, cellWidth, cellHeight );
+		if (attack == null) attack = zap;
+		if (zap == null) zap = attack;
+		play( idle );
+	}
+
+	private Animation convert( Animation anim, CharSprite model, int cellWidth, int cellHeight ) {
+		if (anim == null) return null;
+		RectF[] frames = new RectF[anim.frames.length];
+		for (int i = 0; i < frames.length; i++) {
+			int col = Math.round( anim.frames[i].left * model.texture.width / bodyWidth );
+			int row = Math.round( anim.frames[i].top * model.texture.height / bodyHeight );
+			frames[i] = texture.uvRectBySize( col * cellWidth, row * cellHeight, cellWidth, cellHeight );
+		}
+		Animation converted = new Animation( 1, anim.looped ).frames( frames );
+		converted.delay = anim.delay;
+		return converted;
+	}
+
+	/** Its first picture. */
+	public Image icon() {
+		Image icon = new Image( texture );
+		icon.frame( idle.frames[0] );
+		return icon;
+	}
+
+	/** Whoever wears this just started to do something. */
+	void follow( CharSprite host, Animation anim ) {
+		idleNext = false;
+		if (anim == host.attack) {
+			play( attack );
+		} else if (anim == host.zap) {
+			play( zap );
+		} else if (anim == host.operate && operate != null) {
+			play( operate );
+		} else if (anim == host.run || host.isMoving) {
+			play( run );
+		} else if (curAnim != null && !curAnim.looped && !finished) {
+			//monsters take their time with some things
+			idleNext = true;
+		} else {
+			play( idle );
+		}
+	}
+
+	void updateWith( CharSprite host ) {
+		if (host.paused) return;
+		updateAnimation();
+		if (idleNext && finished) {
+			idleNext = false;
+			play( idle );
+		}
+	}
+
+	/** Draws this right where {@code host} is, with both feet in the same place. */
+	void drawAs( CharSprite host ) {
+		if (flipHorizontal != host.flipHorizontal) {
+			flipHorizontal = host.flipHorizontal;
+			frame( frame );
+		}
+		float feetX = bodyCenter() - host.width / 2f;
+		float feetY = top + bodyHeight - host.height;
+		scale.set( host.scale );
+		origin.set( host.origin.x + feetX, host.origin.y + feetY );
+		angle = host.angle;
+		x = host.x - feetX;
+		y = host.y - feetY + (host.perspectiveRaise - perspectiveRaise) * 16;
+
+		shadowOffset = host.shadowOffset;
+		renderShadow = host.renderShadow;
+
+		rm = host.rm;
+		gm = host.gm;
+		bm = host.bm;
+		am = host.am;
+		ra = host.ra;
+		ga = host.ga;
+		ba = host.ba;
+		aa = host.aa;
+		camera = host.camera();
+		draw();
+	}
+
+	private float bodyCenter() {
+		return (flipHorizontal ? width - left - bodyWidth : left) + bodyWidth / 2f;
+	}
+
+	@Override
+	protected float shadowCenter() {
+		return bodyCenter();
+	}
+}

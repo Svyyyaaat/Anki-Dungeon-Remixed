@@ -883,6 +883,21 @@ public class ItemSpriteSheet {
 		assignItemRect(BURST_BALL,          14, 10);
 	}
 
+	//Cram Dungeon: the Kitsune
+	public static final int KITSUNE_TAIL        = CUST+5;
+	public static final int ARMOR_KITSUNE       = CUST+6;
+	public static final int TUFT_OF_FUR         = CUST+7;
+	//the tail in the colors of every monster, in the order of com.cramdungeon.kitsune.Shape
+	public static final int KITSUNE_TAILS       = CUST+16;
+	static {
+		assignItemRect(KITSUNE_TAIL,        14, 14);
+		assignItemRect(ARMOR_KITSUNE,       14, 13);
+		assignItemRect(TUFT_OF_FUR,         14, 10);
+		for (int i = 0; i < 40; i++) {
+			assignItemRect(KITSUNE_TAILS + i, 14, 14);
+		}
+	}
+
 	//for smaller 8x8 icons that often accompany an item sprite
 	public static class Icons {
 

@@ -7,6 +7,8 @@ package com.cramdungeon;
  */
 public class CheckResult {
     public static final CheckResult SKIPPED = new CheckResult(true, false, 0.5f);
+    /** Nobody can know a card they've never seen: missing one plays out as if no card was asked. */
+    public static final CheckResult NEW_CARD = new CheckResult(true, false, 0.5f);
 
     public final boolean skipped;
     public final boolean correct;
@@ -34,8 +36,7 @@ public class CheckResult {
             return SKIPPED;
         }
         if (outcome.ease <= CardOutcome.AGAIN || outcome.timedOut) {
-            // nobody can know a card they've never seen: missing one plays out as if no card was asked
-            return outcome.newCard ? SKIPPED : new CheckResult(false, false, 0f);
+            return outcome.newCard ? NEW_CARD : new CheckResult(false, false, 0f);
         }
         long limit = outcome.limitMs > 0 ? outcome.limitMs : thinkTimeLimitMs;
         float used = Math.min(1f, outcome.thinkTimeMs / (float) Math.max(1, limit));

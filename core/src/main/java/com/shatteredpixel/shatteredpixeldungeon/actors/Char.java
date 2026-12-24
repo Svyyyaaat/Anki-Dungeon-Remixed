@@ -23,6 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon.actors;
 
 import com.cramdungeon.AnkiCombat;
 import com.cramdungeon.oni.BallCurse;
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
@@ -460,6 +461,7 @@ public abstract class Char extends Actor {
 
 			dmg *= AscensionChallenge.statModifier(this);
 			dmg *= OniHooks.strength(this, enemy);
+			dmg *= KitsuneHooks.strength(this, enemy);
 
 			//friendly endure
 			Endure.EndureTracker endure = buff(Endure.EndureTracker.class);
@@ -643,10 +645,15 @@ public abstract class Char extends Actor {
 			defStat = INFINITE_EVASION;
 		}
 
+		if (defStat < INFINITE_EVASION && KitsuneHooks.blocks(defender, magic)){
+			defStat = INFINITE_EVASION;
+		}
+
 		//if accuracy or evasion are large enough, treat them as infinite.
 		//note that infinite evasion beats infinite accuracy
 		if (defStat >= INFINITE_EVASION){
 			hitMissIcon = FloatingText.getMissReasonIcon(attacker, acuStat, defender, INFINITE_EVASION);
+			KitsuneHooks.missed(attacker, defender);
 			return false;
 		} else if (acuStat >= INFINITE_ACCURACY){
 			hitMissIcon = FloatingText.getHitReasonIcon(attacker, INFINITE_ACCURACY, defender, defStat);
@@ -671,6 +678,7 @@ public abstract class Char extends Actor {
 		acuRoll *= accMulti;
 		acuRoll *= AnkiCombat.accuracy(attacker, defender);
 		acuRoll *= OniHooks.accuracy(attacker);
+		acuRoll *= KitsuneHooks.accuracy(attacker);
 
 		float defRoll = Random.Float( defStat );
 		if (defender.buff(Bless.class) != null) defRoll *= 1.25f;
@@ -689,6 +697,7 @@ public abstract class Char extends Actor {
 		defRoll *= FerretTuft.evasionMultiplier();
 		defRoll *= AnkiCombat.evasion(defender, attacker);
 		defRoll *= OniHooks.evasion(defender);
+		defRoll *= KitsuneHooks.evasion(defender);
 
 		if (acuRoll >= defRoll){
 			hitMissIcon = FloatingText.getHitReasonIcon(attacker, acuRoll, defender, defRoll);
@@ -696,6 +705,7 @@ public abstract class Char extends Actor {
 			return true;
 		} else {
 			hitMissIcon = FloatingText.getMissReasonIcon(attacker, acuRoll, defender, defRoll);
+			KitsuneHooks.missed(attacker, defender);
 			return false;
 		}
 	}
@@ -795,6 +805,7 @@ public abstract class Char extends Actor {
 		speed *= Flow.speedBoost(this, glyphLevel(Flow.class));
 		speed *= Bulk.speedBoost(this, glyphLevel(Bulk.class));
 		speed *= OniHooks.speed(this);
+		speed *= KitsuneHooks.speed(this);
 
 		return speed;
 	}
@@ -928,6 +939,7 @@ public abstract class Char extends Actor {
 			damage *= 1.25f;
 		}
 		damage *= OniHooks.damageTaken(this, src);
+		damage *= KitsuneHooks.damageTaken(this);
 
 		//two separate things can convert dmg to bleed, we handle that here
 		//we do this before modifiers are applied back to dmg as we don't want to stack them twice (from this and bleed)
@@ -1100,6 +1112,7 @@ public abstract class Char extends Actor {
 	{
 		NO_ARMOR_PHYSICAL_SOURCES.add(CrystalSpire.SpireSpike.class);
 		NO_ARMOR_PHYSICAL_SOURCES.add(BallCurse.Harm.class);
+		NO_ARMOR_PHYSICAL_SOURCES.add(KitsuneHooks.Harm.class);
 		NO_ARMOR_PHYSICAL_SOURCES.add(GnollGeomancer.Boulder.class);
 		NO_ARMOR_PHYSICAL_SOURCES.add(GnollGeomancer.GnollRockFall.class);
 		NO_ARMOR_PHYSICAL_SOURCES.add(GnollRockfallTrap.class);
@@ -1306,6 +1319,7 @@ public abstract class Char extends Actor {
 		float stealth = 0;
 
 		stealth += Obfuscation.stealthBoost(this, glyphLevel(Obfuscation.class));
+		stealth += KitsuneHooks.stealth(this);
 
 		return stealth;
 	}

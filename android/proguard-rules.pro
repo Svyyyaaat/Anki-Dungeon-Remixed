@@ -1,7 +1,7 @@
 # retain these to support class references for the bundling and translation systems
 -keepnames class com.shatteredpixel.** { *; }
 -keepnames class com.watabou.** { *; }
-# the names of the Oni's classes and enums are message keys and are in saves
+# the names of the Oni's and the Kitsune's classes and enums are message keys and are in saves
 -keepnames class com.cramdungeon.** { *; }
 
 # keep classes that are instantiated via reflection

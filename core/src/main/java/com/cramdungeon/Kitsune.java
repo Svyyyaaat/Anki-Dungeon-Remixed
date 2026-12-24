@@ -4,19 +4,24 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 
 /**
- * The Kitsune: a secret look for any hero. Tapping the class's splash art on the
- * hero select screen {@link #TAPS} times starts the run with her sprite and a tail;
- * the class itself plays unchanged.
+ * What the Kitsune looks like. Before she was a class of her own she was a secret look for
+ * the others; runs that were started with it keep it.
  */
 public final class Kitsune {
-
-    public static final int TAPS = 9;
-    /** Seconds allowed between two taps before the count starts over. */
-    public static final float TAP_WINDOW = 2f;
 
     public static final String SPRITES = "sprites/kitsune.png";
     public static final String TAILS = "sprites/kitsune_tails.png";
     public static final int MAX_TAILS = 3;
+
+    /** Like {@link Oni#SPLASH}. */
+    public static final String SPLASH = "splashes/kitsune/plain.jpg";
+
+    /** Her picture for the ending, 24x32 like the class ones. */
+    public static final String AVATAR = "sprites/kitsune_avatar.png";
+
+    /** Size of a frame of hers. */
+    public static final int WIDTH = 12;
+    public static final int HEIGHT = 15;
 
     /** Each tail layer is a TAIL_W x TAIL_H cell with her 12x15 frame at (HERO_X, HERO_Y). */
     public static final int TAIL_W = 40;
@@ -31,21 +36,16 @@ public final class Kitsune {
             {-1, 0}, {0, 0}, {1, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     };
 
-    /** Set by the secret tap right before the run starts; used up by {@link #startRun}. */
-    public static boolean selected;
-
     private Kitsune() {
     }
 
     public static boolean is(Hero hero) {
-        return hero != null && hero.kitsune;
+        return hero != null && (hero.kitsune || hero.heroClass == HeroClass.KITSUNE);
     }
 
-    /** Called when a new run starts, after the hero class has set the hero up. */
-    public static void startRun(Hero hero, HeroClass cls) {
-        hero.kitsune = selected;
-        hero.tails = 1;
-        selected = false;
+    /** Which cell of the tail layer has that many tails. */
+    public static int tailCell(int tails) {
+        return Math.max(1, Math.min(tails, MAX_TAILS)) - 1;
     }
 
     /** Body offset for a frame of the hero sheet, or null when the tails should not show. */

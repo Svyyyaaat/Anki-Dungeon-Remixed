@@ -496,6 +496,8 @@ public enum Icons {
 				return new ItemSprite(ItemSpriteSheet.ARTIFACT_TOME);
 			case ONI:
 				return new ItemSprite(ItemSpriteSheet.CURSED_BALL);
+			case KITSUNE:
+				return new ItemSprite(ItemSpriteSheet.KITSUNE_TAIL);
 			default:
 				return null;
 		}

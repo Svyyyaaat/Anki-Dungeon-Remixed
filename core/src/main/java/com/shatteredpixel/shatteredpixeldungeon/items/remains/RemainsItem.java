@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.remains;
 
+import com.cramdungeon.kitsune.TuftOfFur;
 import com.cramdungeon.oni.BurstBall;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -95,6 +96,8 @@ public abstract class RemainsItem extends Item {
 				return new TornPage();
 			case ONI:
 				return new BurstBall();
+			case KITSUNE:
+				return new TuftOfFur();
 		}
 	}
 

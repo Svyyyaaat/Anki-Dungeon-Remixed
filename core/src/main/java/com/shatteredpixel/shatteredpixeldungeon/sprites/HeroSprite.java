@@ -81,6 +81,9 @@ public class HeroSprite extends CharSprite {
 		//a disguise is never the hero's own class, that is how it gets taken off
 		disguised = cls != Dungeon.hero.heroClass;
 		boolean oni = disguised ? cls == HeroClass.ONI : Oni.is( Dungeon.hero );
+		//she can't hide her tails
+		boolean kitsune = Kitsune.is( Dungeon.hero ) || cls == HeroClass.KITSUNE;
+		tails = kitsune ? new Image( Kitsune.TAILS ) : null;
 		hair = oni ? new Image( Oni.HAIR ) : null;
 		texture( disguised ? cls.spritesheet() : spritesheet( Dungeon.hero ) );
 		updateArmor();
@@ -187,7 +190,8 @@ public class HeroSprite extends CharSprite {
 
 	@Override
 	public void draw() {
-		boolean hasTails = tails != null && ch instanceof Hero && ((Hero) ch).tails > 0;
+		if (drawSkin()) return;
+		boolean hasTails = tails != null && ch instanceof Hero;
 		if (frame != null && (hasTails || hair != null)) {
 			//her shadow, then the tails, then her: the shadow must not land on the tails
 			drawShadow();
@@ -203,7 +207,7 @@ public class HeroSprite extends CharSprite {
 		int[] off = Kitsune.frameOffset( BackLayer.frame( this ) );
 		if (off == null) return;
 
-		drawBehind( tails, Math.min( count, Kitsune.MAX_TAILS ) - 1, off[0], off[1] );
+		drawBehind( tails, Kitsune.tailCell( count ), off[0], off[1] );
 	}
 
 	private void drawBehind( Image layer, int cell, int offX, int offY ) {

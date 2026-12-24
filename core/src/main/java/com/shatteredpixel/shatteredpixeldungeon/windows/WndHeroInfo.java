@@ -31,6 +31,7 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.RatSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.IconButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
@@ -79,6 +80,9 @@ public class WndHeroInfo extends WndTabbed {
 				break;
 			case ONI:
 				tabIcon = new ItemSprite(ItemSpriteSheet.CURSED_BALL, null);
+				break;
+			case KITSUNE:
+				tabIcon = new ItemSprite(ItemSpriteSheet.KITSUNE_TAIL, null);
 				break;
 		}
 
@@ -214,6 +218,13 @@ public class WndHeroInfo extends WndTabbed {
 				case ONI:
 					icons = new Image[]{ new ItemSprite(ItemSpriteSheet.CURSED_BALL),
 							BallCurse.FIRE.plainIcon(),
+							new ItemSprite(ItemSpriteSheet.DAGGER),
+							new ItemSprite(ItemSpriteSheet.SCROLL_ISAZ)};
+					break;
+				case KITSUNE:
+					icons = new Image[]{ new ItemSprite(ItemSpriteSheet.KITSUNE_TAIL),
+							new RatSprite(),
+							new ItemSprite(ItemSpriteSheet.MASK),
 							new ItemSprite(ItemSpriteSheet.DAGGER),
 							new ItemSprite(ItemSpriteSheet.SCROLL_ISAZ)};
 					break;

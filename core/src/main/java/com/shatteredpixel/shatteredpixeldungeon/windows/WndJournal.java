@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.cramdungeon.kitsune.Tail;
 import com.cramdungeon.oni.CursedBall;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
@@ -782,7 +783,7 @@ public class WndJournal extends WndTabbed {
 				} else {
 					title = Messages.titleCase( item.name() );
 					//some items don't include direct stats, generally when they're not applicable
-					if (item instanceof ClassArmor || item instanceof SpiritBow || item instanceof CursedBall){
+					if (item instanceof ClassArmor || item instanceof SpiritBow || item instanceof CursedBall || item instanceof Tail){
 						desc += item.desc();
 					} else {
 						desc += item.info();

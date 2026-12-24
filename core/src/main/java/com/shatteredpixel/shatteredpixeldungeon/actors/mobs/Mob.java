@@ -25,6 +25,7 @@ import com.cramdungeon.AnkiCheck;
 import com.cramdungeon.AnkiStealth;
 import com.cramdungeon.CheckKind;
 import com.cramdungeon.AnkiCombat;
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
@@ -1099,6 +1100,7 @@ public abstract class Mob extends Char {
 
 		super.die( cause );
 		OniHooks.died(this);
+		KitsuneHooks.died(this, cause);
 
 		if (!(this instanceof Wraith)
 				&& soulMarked
@@ -1291,6 +1293,9 @@ public abstract class Mob extends Char {
 							if (distance(ch) >= 4 - Dungeon.hero.pointsInTalent(Talent.SILENT_STEPS)) {
 								bestChance = Float.POSITIVE_INFINITY;
 							}
+						}
+						if (KitsuneHooks.silent(ch)){
+							bestChance = Float.POSITIVE_INFINITY;
 						}
 						//flying characters are naturally stealthy
 						if (ch.flying && distance(ch) >= 2){

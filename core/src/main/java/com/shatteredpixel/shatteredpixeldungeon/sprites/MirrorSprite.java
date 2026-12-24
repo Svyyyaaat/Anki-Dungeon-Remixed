@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
 import com.cramdungeon.BackLayer;
+import com.cramdungeon.Kitsune;
 import com.cramdungeon.Oni;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -36,13 +37,15 @@ public class MirrorSprite extends MobSprite {
 	private static final int FRAME_WIDTH	= 12;
 	private static final int FRAME_HEIGHT	= 15;
 
-	//Cram Dungeon: the Oni's hair and horns, as in HeroSprite
+	//Cram Dungeon: the Oni's hair and horns, and the Kitsune's tails, as in HeroSprite
 	private Image hair;
+	private Image tails;
 	
 	public MirrorSprite() {
 		super();
 		
 		if (Dungeon.hero != null && Dungeon.hero.heroClass == HeroClass.ONI) hair = new Image( Oni.HAIR );
+		if (Dungeon.hero != null && Dungeon.hero.heroClass == HeroClass.KITSUNE) tails = new Image( Kitsune.TAILS );
 		texture( Dungeon.hero != null ? Dungeon.hero.heroClass.spritesheet() : HeroClass.WARRIOR.spritesheet() );
 		updateArmor( 0 );
 		idle();
@@ -61,9 +64,18 @@ public class MirrorSprite extends MobSprite {
 
 	@Override
 	public void draw() {
+		if (drawSkin()) return;
 		if (hair != null && frame != null) {
 			drawShadow();
 			BackLayer.draw( hair, BackLayer.frame( this ), 0, 0, this, vertices[2] > vertices[6], camera() );
+			drawWithoutShadow();
+		} else if (tails != null && frame != null && Dungeon.hero != null) {
+			drawShadow();
+			int[] off = Kitsune.frameOffset( BackLayer.frame( this ) );
+			if (off != null) {
+				BackLayer.draw( tails, Kitsune.tailCell( Dungeon.hero.tails ), off[0], off[1], this,
+						vertices[2] > vertices[6], camera() );
+			}
 			drawWithoutShadow();
 		} else {
 			super.draw();

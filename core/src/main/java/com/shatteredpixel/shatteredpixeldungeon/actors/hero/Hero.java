@@ -26,6 +26,7 @@ import com.cramdungeon.AnkiSearch;
 import com.cramdungeon.CheckKind;
 import com.cramdungeon.AnkiPickup;
 import com.cramdungeon.AnkiCombat;
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
@@ -218,9 +219,10 @@ public class Hero extends Char {
 	private static final float HUNGER_FOR_SEARCH	= 6f;
 	
 	public HeroClass heroClass = HeroClass.ROGUE;
-	//Cram Dungeon: the Kitsune, a secret look for any class (com.cramdungeon.Kitsune)
-	public boolean kitsune;
+	//Cram Dungeon: how many tails a Kitsune has. The other one is for saves from when she was only
+	//a secret look for the other classes (com.cramdungeon.Kitsune)
 	public int tails = 1;
+	public boolean kitsune;
 	//Cram Dungeon: the looks of the Oni (com.cramdungeon.Oni)
 	public boolean oni;
 	public HeroSubClass subClass = HeroSubClass.NONE;
@@ -638,6 +640,9 @@ public class Hero extends Char {
 
 	@Override
 	public String defenseVerb() {
+		String blocked = KitsuneHooks.defenseVerb(this);
+		if (blocked != null) return blocked;
+
 		Combo.ParryTracker parry = buff(Combo.ParryTracker.class);
 		if (parry != null){
 			parry.parried = true;
@@ -683,6 +688,8 @@ public class Hero extends Char {
 			}
 			if (wepDr > 0) dr += wepDr;
 		}
+
+		dr += KitsuneHooks.armor(this);
 
 		if (buff(HoldFast.class) != null){
 			dr += buff(HoldFast.class).armorBonus();
@@ -785,6 +792,9 @@ public class Hero extends Char {
 		if (enemy == null || pos == enemy.pos || !Actor.chars().contains(enemy)) {
 			return false;
 		}
+
+		if (KitsuneHooks.tooClose(this, enemy))  return false;
+		if (KitsuneHooks.canReach(this, enemy))  return true;
 
 		//can always attack adjacent enemies
 		if (Dungeon.level.adjacent(pos, enemy.pos)) {
@@ -1499,6 +1509,12 @@ public class Hero extends Char {
 			return false;
 		}
 
+		if (KitsuneHooks.refuses(this, attackTarget)){
+			ready();
+			attackTarget = null;
+			return false;
+		}
+
 		if (attackTarget.isAlive() && canAttack(attackTarget) && attackTarget.invisible == 0) {
 
 			if (heroClass != HeroClass.DUELIST
@@ -1613,6 +1629,7 @@ public class Hero extends Char {
 		default:
 		}
 		
+		KitsuneHooks.hit(this, enemy, damage);
 		return damage;
 	}
 	
@@ -1708,6 +1725,7 @@ public class Hero extends Char {
 		}
 
 		dmg = OniHooks.protect(this, Math.round(damage), src);
+		dmg = KitsuneHooks.protect(this, dmg, src);
 
 		//we ceil this one to avoid letting the player easily take 0 dmg from tenacity early
 		dmg = (int)Math.ceil(dmg * RingOfTenacity.effectiveDamageMultiplier( this ));
@@ -1717,6 +1735,7 @@ public class Hero extends Char {
 		int healthBefore = HP;
 		super.damage( dmg, src );
 		OniHooks.hurt(this, healthBefore - Math.max(HP, 0), src);
+		KitsuneHooks.hurt(this, healthBefore - Math.max(HP, 0), src);
 		int postHP = HP + shielding();
 		if (src instanceof Hunger) postHP -= shielding();
 		int effectiveDamage = preHP - postHP;
@@ -1916,13 +1935,14 @@ public class Hero extends Char {
 			}
 
 			if (Dungeon.level.pit[step] && !Dungeon.level.solid[step]
-					&& (!flying || buff(Levitation.class) != null && buff(Levitation.class).detachesWithinDelay(delay / speed()))){
+					&& (!flying || KitsuneHooks.landsWithin(this, delay / speed()))){
 				if (!Chasm.jumpConfirmed){
 					Chasm.heroJump(this);
 					interrupt();
 				} else {
 					flying = false;
 					remove(buff(Levitation.class)); //directly remove to prevent cell pressing
+					KitsuneHooks.jumpsDown(this);
 					Chasm.heroFall(target);
 				}
 				canSelfTrample = false;
@@ -2390,7 +2410,8 @@ public class Hero extends Char {
 	@Override
 	public void onAttackComplete() {
 		// with flashcards on, the swing lands after the card is answered
-		AnkiCombat.exchange(this, attackTarget, this::completeAttack);
+		KitsuneHooks.swing(this, attackTarget,
+				() -> AnkiCombat.exchange(this, attackTarget, this::completeAttack));
 	}
 
 	private void completeAttack() {

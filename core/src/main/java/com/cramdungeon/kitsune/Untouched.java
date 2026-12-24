@@ -1,0 +1,214 @@
+package com.cramdungeon.kitsune;
+
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.effects.particles.FlameParticle;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
+import com.watabou.noosa.audio.Sample;
+import com.watabou.utils.Bundle;
+import com.watabou.utils.Random;
+
+/**
+ * The True Fox gets harder to hit, and hits better, with every right answer in a row.
+ * At five she lights up. One wrong answer and it's all gone.
+ */
+public class Untouched extends Buff {
+
+    /** Right answers until she lights up, and as far as it goes without a talent. */
+    static final int LIT = 5;
+    private static final float PER_ANSWER = 0.15f;
+    /** Turns without a card until it starts to fade. */
+    private static final int PATIENCE = 20;
+
+    private int answers;
+    private int idle;
+    private boolean shining;
+
+    {
+        type = buffType.POSITIVE;
+    }
+
+    private static Untouched of(Char ch) {
+        return ch instanceof Hero ? ch.buff(Untouched.class) : null;
+    }
+
+    static int max(Hero hero) {
+        return LIT + hero.pointsInTalent(Talent.SHOWING_OFF);
+    }
+
+    /** An answer in a fight against {@code other}. */
+    static void answered(Hero hero, Char other, boolean right) {
+        if (!counts(hero, other)) return;
+        Untouched buff = of(hero);
+        if (!right) {
+            if (buff != null) {
+                hero.sprite.showStatus(CharSprite.NEGATIVE, Messages.get(Untouched.class, "gone"));
+                buff.detach();
+            }
+            return;
+        }
+        if (buff == null) buff = Buff.affect(hero, Untouched.class);
+        buff.idle = 0;
+        if (buff.answers < max(hero)) {
+            buff.answers++;
+            buff.shine();
+            BuffIndicator.refreshHero();
+        }
+    }
+
+    /** What's too weak to learn anything from doesn't count. */
+    private static boolean counts(Hero hero, Char other) {
+        if (Char.hasProp(other, Char.Property.BOSS) || Char.hasProp(other, Char.Property.MINIBOSS)
+                || Char.hasProp(other, Char.Property.BOSS_MINION)) {
+            return true;
+        }
+        return other instanceof Mob && ((Mob) other).EXP > 0 && hero.lvl <= ((Mob) other).maxLvl;
+    }
+
+    static float bonus(Char hero) {
+        final Untouched buff = of(hero);
+        return buff == null ? 1f : 1f + PER_ANSWER * buff.answers;
+    }
+
+    static boolean isLit(Char hero) {
+        final Untouched buff = of(hero);
+        return buff != null && buff.answers >= LIT;
+    }
+
+    // --- the light
+
+    private void shine() {
+        final boolean lit = answers >= LIT;
+        if (lit) {
+            //a torch may just have burned out, or she's on another floor
+            final int distance = Math.max(Dungeon.level.viewDistance, Light.DISTANCE);
+            if (target.viewDistance < distance) {
+                target.viewDistance = distance;
+                Dungeon.observe();
+            }
+        }
+        if (lit == shining) return;
+        shining = lit;
+        if (target.sprite != null) fx(true);
+        if (lit) {
+            Sample.INSTANCE.play(Assets.Sounds.BURNING, 0.5f, 1.3f);
+            if (target.sprite != null) target.sprite.showStatus(CharSprite.POSITIVE, Messages.get(this, "lit"));
+        } else if (target.buff(Light.class) == null) {
+            target.viewDistance = Dungeon.level.viewDistance;
+            Dungeon.observe();
+        }
+    }
+
+    @Override
+    public void detach() {
+        answers = 0;
+        shine();
+        super.detach();
+    }
+
+    @Override
+    public void fx(boolean on) {
+        if (on && shining) {
+            target.sprite.add(CharSprite.State.ILLUMINATED);
+        } else if (target.buff(Light.class) == null) {
+            target.sprite.remove(CharSprite.State.ILLUMINATED);
+        }
+    }
+
+    @Override
+    public boolean act() {
+        idle++;
+        if (idle > PATIENCE) {
+            answers--;
+            if (answers <= 0) {
+                detach();
+                return true;
+            }
+            BuffIndicator.refreshHero();
+        }
+        shine();
+        spend(TICK);
+        return true;
+    }
+
+    // --- talents
+
+    /** Someone attacked her while she's lit, and it doesn't matter if they hit. */
+    static void dontTouch(Hero hero, Char attacker) {
+        final int points = hero.pointsInTalent(Talent.DONT_TOUCH);
+        if (points == 0 || !isLit(hero) || !KitsuneHooks.isEnemy(attacker)) return;
+        attacker.sprite.emitter().burst(FlameParticle.FACTORY, 5);
+        if (Dungeon.level.adjacent(hero.pos, attacker.pos)) {
+            KitsuneHooks.harm(attacker, 1 + 2 * points);
+        } else {
+            //it already used up this turn
+            Buff.prolong(attacker, Blindness.class, points);
+        }
+    }
+
+    /** Someone missed her, and may hit someone else instead. */
+    static void missed(Hero hero, final Char attacker) {
+        if (hero.subClass != HeroSubClass.TRUE_FOX) return;
+        if (Random.Int(10) >= hero.pointsInTalent(Talent.MISSED_ME)) return;
+        if (attacker.alignment != Char.Alignment.ENEMY) return;
+        final Mob victim = KitsuneHooks.closest(hero, 2, attacker);
+        if (victim == null) return;
+        final int damage = attacker.damageRoll() - victim.drRoll();
+        victim.sprite.showStatus(CharSprite.WARNING, Messages.get(Untouched.class, "oops"));
+        Sample.INSTANCE.play(Assets.Sounds.HIT);
+        KitsuneHooks.harm(victim, damage);
+    }
+
+    // --- as a buff
+
+    @Override
+    public int icon() {
+        return BuffIndicator.UNTOUCHED;
+    }
+
+    @Override
+    public float iconFadePercent() {
+        final int max = target instanceof Hero ? max((Hero) target) : LIT;
+        return Math.max(0, (max - answers) / (float) max);
+    }
+
+    @Override
+    public String iconTextDisplay() {
+        return Integer.toString(answers);
+    }
+
+    @Override
+    public String desc() {
+        final Hero hero = (Hero) target;
+        String text = Messages.get(this, "desc", answers, Math.round(PER_ANSWER * 100 * answers), max(hero));
+        return text + "\n\n" + Messages.get(this, answers >= LIT ? "is_lit" : "not_lit");
+    }
+
+    private static final String ANSWERS = "answers";
+    private static final String IDLE = "idle";
+
+    @Override
+    public void storeInBundle(Bundle bundle) {
+        super.storeInBundle(bundle);
+        bundle.put(ANSWERS, answers);
+        bundle.put(IDLE, idle);
+    }
+
+    @Override
+    public void restoreFromBundle(Bundle bundle) {
+        super.restoreFromBundle(bundle);
+        answers = bundle.getInt(ANSWERS);
+        idle = bundle.getInt(IDLE);
+        shining = answers >= LIT;
+    }
+}

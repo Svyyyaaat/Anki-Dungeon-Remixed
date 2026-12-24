@@ -34,8 +34,8 @@ public final class Oni {
         return hero != null && hero.oni;
     }
 
-    /** Called when a new run starts, after {@link Kitsune#startRun}: a hero can't be both. */
+    /** Called when a new run starts. */
     public static void startRun(Hero hero) {
-        hero.oni = hero.heroClass == HeroClass.ONI && !hero.kitsune;
+        hero.oni = hero.heroClass == HeroClass.ONI;
     }
 }

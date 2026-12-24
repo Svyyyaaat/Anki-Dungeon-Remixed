@@ -22,8 +22,6 @@
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
 import com.cramdungeon.HeroScene;
-import com.cramdungeon.Kitsune;
-import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
@@ -59,7 +57,6 @@ import com.watabou.input.PointerEvent;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Game;
-import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.NinePatch;
 import com.watabou.noosa.PointerArea;
@@ -144,35 +141,6 @@ public class HeroSelectScene extends PixelScene {
 
 		//Cram Dungeon: shows the splash art of the selected hero, which moves, on top of the plain background
 		add(heroScene = new HeroScene(background));
-
-		//Cram Dungeon: tapping the splash art 9 times starts the run with the Kitsune's look.
-		//Added before the buttons, so it only gets the taps that miss them.
-		add(new PointerArea(0, 0, Camera.main.width, Camera.main.height){
-			private int taps;
-			private float lastTap;
-			private HeroClass tappedClass;
-
-			@Override
-			protected void onClick(PointerEvent event) {
-				HeroClass cl = GamesInProgress.selectedClass;
-				if (cl == null || !cl.isUnlocked()) {
-					taps = 0;
-					return;
-				}
-				float now = Game.timeTotal;
-				if (cl != tappedClass || now - lastTap > Kitsune.TAP_WINDOW) {
-					taps = 0;
-				}
-				tappedClass = cl;
-				lastTap = now;
-				if (++taps >= Kitsune.TAPS) {
-					taps = 0;
-					Kitsune.selected = true;
-					Sample.INSTANCE.play(Assets.Sounds.CHARMS);
-					startRun();
-				}
-			}
-		});
 
 		fadeLeft = new Image(TextureCache.createGradient(0xFF000000, 0xFF000000, 0x00000000));
 		fadeLeft.x = background.x-2;

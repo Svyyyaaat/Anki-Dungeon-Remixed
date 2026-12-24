@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.quest;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -328,6 +329,7 @@ public class EscapeCrystal extends Item {
 		Dungeon.gold = Dungeon.energy = 0;
 		hero.belongings.clear();
 		OniHooks.packed( hero );
+		KitsuneHooks.packed( hero );
 	}
 
 	public void restoreHeroBelongings( Hero hero, Item preserve ){
@@ -344,6 +346,7 @@ public class EscapeCrystal extends Item {
 
 		Dungeon.hero.belongings.restoreFromBundle(storedItems.getBundle(BELONGINGS));
 		OniHooks.packed( hero );
+		KitsuneHooks.packed( hero );
 
 		Dungeon.gold = storedItems.getInt(GOLD);
 		Dungeon.energy = storedItems.getInt(ENERGY);

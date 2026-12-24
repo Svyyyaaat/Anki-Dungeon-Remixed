@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.armor;
 
+import com.cramdungeon.kitsune.KitsuneArmor;
 import com.cramdungeon.oni.OniArmor;
 import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
@@ -122,6 +123,9 @@ abstract public class ClassArmor extends Armor {
 				break;
 			case ONI:
 				classArmor = new OniArmor();
+				break;
+			case KITSUNE:
+				classArmor = new KitsuneArmor();
 				break;
 		}
 		

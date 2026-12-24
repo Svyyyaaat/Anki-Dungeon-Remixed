@@ -47,7 +47,8 @@ public class Berry extends Food {
 				|| Dungeon.hero.hasTalent(Talent.INVIGORATING_MEAL)
 				|| Dungeon.hero.hasTalent(Talent.FOCUSED_MEAL)
 				|| Dungeon.hero.hasTalent(Talent.ENLIGHTENING_MEAL)
-				|| Dungeon.hero.hasTalent(Talent.QUICK_BITE)){
+				|| Dungeon.hero.hasTalent(Talent.QUICK_BITE)
+				|| Dungeon.hero.hasTalent(Talent.SNACK)){
 			return 0;
 		} else {
 			return 1;

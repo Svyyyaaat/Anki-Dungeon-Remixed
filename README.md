@@ -121,12 +121,6 @@ All of Cram Dungeon's own text is translated into every language the game
 offers (`core/src/main/assets/messages/cram/`); the pictures & sounds import
 screen follows the phone's language (`android/src/main/res/values-*/cram_strings.xml`).
 
-## Kitsune (secret)
-
-A secret look for any hero: on the hero select screen, tap the selected class's
-splash art 9 times (instead of the start button) and the run starts with that
-class's abilities but the Kitsune's sprite and one fox tail.
-
 ## Oni
 
 A class of her own, next to the original six. Cursed things don't scare her: she
@@ -149,7 +143,27 @@ can always take them off again. And she has a ball that curses whoever it hits.
   her) or the *Straw doll* (everyone attacks a doll, and the enemy it looks like
   feels it).
 
-Her texts are English only so far.
+## Kitsune
+
+A small god whose village is long gone. She turns into the monsters she kills, and
+her fox tail sticks out of every one of them.
+
+- The tail is an item with 3 charges, up to 10 at higher levels. It remembers the last
+  kind of monster she killed. Tapping it turns her into that monster at once, until she
+  taps it again or runs out of charges. They only come back while she is herself.
+- As a monster she keeps her health, weapon and armor, but gets one thing that the
+  monster can do: walk away from hits like a crab, steal like a thief, fly like a bat...
+  There are 40 of them. Some have a button for it, and what is aimed at an enemy asks a
+  card.
+- The same monster twice in a row costs twice as much. The tail gets tired of it.
+- With the Tengu's mask she gets a second tail and remembers two kinds, with the King's
+  crown three. She is a *Chimera* (two monsters mixed into one) or a *True Fox* (every
+  right card in a fight makes her harder to hit and more accurate, a wrong one ends it).
+- With the crown she also gets *Boss face* (she looks like a boss she has beaten),
+  *That's her!* (a monster looks like her, and all others attack it) or *Real shape*
+  (every right card heals her and burns whoever she sees).
+
+The texts of the Oni and the Kitsune are English only so far.
 
 ## Limitations
 
@@ -180,6 +194,8 @@ Code map:
 - `core/src/main/java/com/cramdungeon/oni/`: the Oni. The game's own code calls into
   it through `OniHooks`; her pictures are in `core/src/main/assets/custom/`, her texts
   in `core/src/main/assets/messages/custom/`.
+- `core/src/main/java/com/cramdungeon/kitsune/`: the Kitsune, in the same way, through
+  `KitsuneHooks`. The tails on the monsters are in `core/src/main/assets/sprites/fox/`.
 - `core/src/main/java/.../items/potions/AnkiPotions.java`,
   `.../items/scrolls/AnkiScrolls.java`: the potion and scroll rules.
 - `core/src/main/java/com/cramdungeon/CardMedia.java`: reads media out of

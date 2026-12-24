@@ -21,7 +21,12 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.hero;
 
+import com.cramdungeon.Kitsune;
 import com.cramdungeon.Oni;
+import com.cramdungeon.kitsune.BossFace;
+import com.cramdungeon.kitsune.RealShape;
+import com.cramdungeon.kitsune.Tail;
+import com.cramdungeon.kitsune.ThatsHer;
 import com.cramdungeon.oni.BallBuff;
 import com.cramdungeon.oni.CursedBall;
 import com.cramdungeon.oni.Dodgeball;
@@ -64,6 +69,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfInvisibility;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfLevitation;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfLiquidFlame;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfMindVision;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfPurity;
@@ -75,6 +81,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfMirrorImag
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRage;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRemoveCurse;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTerror;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTransmutation;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
@@ -99,7 +106,8 @@ public enum HeroClass {
 	HUNTRESS( HeroSubClass.SNIPER, HeroSubClass.WARDEN ),
 	DUELIST( HeroSubClass.CHAMPION, HeroSubClass.MONK ),
 	CLERIC( HeroSubClass.PRIEST, HeroSubClass.PALADIN ),
-	ONI( HeroSubClass.KEEPER, HeroSubClass.SPREADER ); //Cram Dungeon: see com.cramdungeon.oni
+	ONI( HeroSubClass.KEEPER, HeroSubClass.SPREADER ), //Cram Dungeon: see com.cramdungeon.oni
+	KITSUNE( HeroSubClass.CHIMERA, HeroSubClass.TRUE_FOX ); //and com.cramdungeon.kitsune
 
 	private HeroSubClass[] subClasses;
 
@@ -154,6 +162,10 @@ public enum HeroClass {
 			case ONI:
 				initOni( hero );
 				break;
+
+			case KITSUNE:
+				initKitsune( hero );
+				break;
 		}
 
 		if (SPDSettings.quickslotWaterskin()) {
@@ -183,6 +195,8 @@ public enum HeroClass {
 				return Badges.Badge.MASTERY_CLERIC;
 			case ONI:
 				return Badges.Badge.MASTERY_ONI;
+			case KITSUNE:
+				return Badges.Badge.MASTERY_KITSUNE;
 		}
 		return null;
 	}
@@ -290,6 +304,23 @@ public enum HeroClass {
 		new ScrollOfTerror().identify();
 	}
 
+	private static void initKitsune( Hero hero ) {
+
+		(hero.belongings.weapon = new Dagger()).identify();
+
+		Tail tail = Tail.forNewHero();
+		tail.identify().collect();
+
+		ThrowingStone stones = new ThrowingStone();
+		stones.identify().collect();
+
+		Dungeon.quickslot.setSlot(0, tail);
+		Dungeon.quickslot.setSlot(1, stones);
+
+		new PotionOfLevitation().identify();
+		new ScrollOfTransmutation().identify();
+	}
+
 	public String title() {
 		return Messages.get(HeroClass.class, name());
 	}
@@ -322,6 +353,8 @@ public enum HeroClass {
 				return new ArmorAbility[]{new AscendedForm(), new Trinity(), new PowerOfMany()};
 			case ONI:
 				return new ArmorAbility[]{new Dodgeball(), new KagomeKagome(), new StrawDoll()};
+			case KITSUNE:
+				return new ArmorAbility[]{new BossFace(), new ThatsHer(), new RealShape()};
 		}
 	}
 
@@ -341,6 +374,8 @@ public enum HeroClass {
 				return Assets.Sprites.CLERIC;
 			case ONI:
 				return Oni.SPRITES;
+			case KITSUNE:
+				return Kitsune.SPRITES;
 		}
 	}
 
@@ -360,6 +395,8 @@ public enum HeroClass {
 				return Assets.Splashes.CLERIC;
 			case ONI:
 				return Oni.SPLASH;
+			case KITSUNE:
+				return Kitsune.SPLASH;
 		}
 	}
 	
@@ -368,7 +405,7 @@ public enum HeroClass {
 		if (DeviceCompat.isDebug()) return true;
 
 		switch (this){
-			case WARRIOR: case ONI: default:
+			case WARRIOR: case ONI: case KITSUNE: default:
 				return true;
 			case MAGE:
 				return Badges.isUnlocked(Badges.Badge.UNLOCK_MAGE);

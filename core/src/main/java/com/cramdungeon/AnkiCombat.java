@@ -1,10 +1,12 @@
 package com.cramdungeon;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.watabou.utils.Random;
 
 /**
  * Combat checks: every exchange with the hero asks a card (or spends momentum,
@@ -27,11 +29,18 @@ public final class AnkiCombat {
             this.defender = defender;
             scaled = result != null && !result.skipped;
             performance = scaled ? result.performance : 1f;
-            right = OniHooks.right(scaled ? result : null);
+            right = AnkiCombat.answeredRight(scaled ? result : null);
         }
     }
 
     private static Exchange now;
+
+    /** For what counts right answers. Without a card it's right three times out of four. */
+    public static boolean answeredRight(CheckResult result) {
+        final Hero hero = Dungeon.hero;
+        return (OniHooks.is(hero) || KitsuneHooks.is(hero)) && (result != null ? result.correct : Random.Int(4) != 0);
+    }
+
     /** Damage that the answer doesn't scale is being dealt, see {@link #flat}. */
     private static boolean flat;
 
@@ -96,7 +105,9 @@ public final class AnkiCombat {
         now = new Exchange(attacker, defender, result);
         try {
             OniHooks.answered(now.right);
+            KitsuneHooks.answered(attacker, defender, result, now.right);
             resolve.run();
+            KitsuneHooks.resolved(attacker, defender);
         } finally {
             now = outer;
         }

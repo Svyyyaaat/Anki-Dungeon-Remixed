@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.potions;
 
+import com.cramdungeon.kitsune.Nose;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
@@ -395,7 +396,12 @@ public class Potion extends Item {
 
 	@Override
 	public String desc() {
-		return isKnown() ? super.desc() : Messages.get(this, "unknown_desc");
+		return isKnown() ? super.desc() : Messages.get(this, "unknown_desc") + Nose.text(this);
+	}
+
+	//Cram Dungeon: whether drinking it is a bad idea
+	public boolean isHarmful() {
+		return mustThrowPots.contains(getClass());
 	}
 	
 	@Override

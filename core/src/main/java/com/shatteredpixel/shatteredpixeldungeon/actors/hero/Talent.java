@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.hero;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
@@ -226,6 +227,24 @@ public enum Talent {
 	LONGER_SONG(Badges.CUST+20, 4), DIZZY(Badges.CUST+21, 4), CLUMSY(Badges.CUST+22, 4),
 	//Straw Doll T4
 	MORE_STRAW(Badges.CUST+23, 4), NAILS(Badges.CUST+24, 4), YOURE_NEXT(Badges.CUST+25, 4),
+
+	//Cram Dungeon: the Kitsune. See com.cramdungeon.kitsune
+	//Kitsune T1
+	OFFERING(Badges.CUST+27), FOX_NOSE(Badges.CUST+28), SURPRISE(Badges.CUST+29), FLUFFY(Badges.CUST+30),
+	//Kitsune T2
+	SNACK(Badges.CUST+31), SHED_SKIN(Badges.CUST+32), NEW_LOOK(Badges.CUST+33), FAMILIAR_SMELL(Badges.CUST+34), OLD_PRAYERS(Badges.CUST+35),
+	//Kitsune T3
+	LONG_TAIL(Badges.CUST+36, 3), TAIL_SLAP(Badges.CUST+37, 3),
+	//Chimera T3
+	EWW(Badges.CUST+38, 3), NOTHING_TO_WASTE(Badges.CUST+39, 3), EXTRA_PADDING(Badges.CUST+40, 3),
+	//True Fox T3
+	SHOWING_OFF(Badges.CUST+41, 3), DONT_TOUCH(Badges.CUST+42, 3), MISSED_ME(Badges.CUST+43, 3),
+	//Boss Face T4
+	ENCORE(Badges.CUST+44, 4), METHOD_ACTING(Badges.CUST+45, 4), STAGE_FRIGHT(Badges.CUST+46, 4),
+	//That's Her T4
+	GOOD_COSTUME(Badges.CUST+47, 4), EVERYONES_FAVORITE(Badges.CUST+48, 4), HAND_ME_DOWN(Badges.CUST+49, 4),
+	//Real Shape T4
+	STILL_A_GODDESS(Badges.CUST+50, 4), BLESSING(Badges.CUST+51, 4), FOXFIRE(Badges.CUST+52, 4),
 
 	//universal T4
 	HEROIC_ENERGY(26, 4), //See icon() and title() for special logic for this one
@@ -490,6 +509,8 @@ public enum Talent {
 					return 186;
 				case ONI:
 					return Badges.CUST+26;
+				case KITSUNE:
+					return Badges.CUST+53;
 			}
 		} else {
 			return icon;
@@ -572,6 +593,8 @@ public enum Talent {
 			}
 		}
 
+		KitsuneHooks.learned(hero, talent);
+
 		if (talent == TAKES_ONE_TO_KNOW_ONE){
 			OniHooks.arrived();
 		}
@@ -618,6 +641,7 @@ public enum Talent {
 
 	public static void onFoodEaten( Hero hero, float foodVal, Item foodSource ){
 		OniHooks.ate(hero);
+		KitsuneHooks.ate(hero);
 		if (hero.hasTalent(HEARTY_MEAL)){
 			//4/6 HP healed, when hero is below 33% health (with a little rounding up)
 			if (hero.HP/(float)hero.HT < 0.334f) {
@@ -791,6 +815,7 @@ public enum Talent {
 
 	public static void onScrollUsed( Hero hero, int pos, float factor, Class<?extends Item> cls ){
 		OniHooks.read(hero);
+		KitsuneHooks.read(hero);
 		if (hero.hasTalent(INSCRIBED_POWER)){
 			// 2/3 empowered wand zaps
 			Buff.affect(hero, ScrollEmpower.class).reset((int) (factor * (1 + hero.pointsInTalent(INSCRIBED_POWER))));
@@ -899,6 +924,7 @@ public enum Talent {
 
 	public static int onAttackProc( Hero hero, Char enemy, int dmg ){
 		dmg += OniHooks.hitBonus(hero, enemy);
+		dmg += KitsuneHooks.hitBonus(hero);
 
 		if (hero.hasTalent(Talent.PROVOKED_ANGER)
 			&& hero.buff(ProvokedAngerTracker.class) != null){
@@ -1030,6 +1056,9 @@ public enum Talent {
 			case ONI:
 				Collections.addAll(tierTalents, COMFORT_FOOD, TAKES_ONE_TO_KNOW_ONE, KICK_THEM, CATCH);
 				break;
+			case KITSUNE:
+				Collections.addAll(tierTalents, OFFERING, FOX_NOSE, SURPRISE, FLUFFY);
+				break;
 		}
 		for (Talent talent : tierTalents){
 			if (replacements.containsKey(talent)){
@@ -1062,6 +1091,9 @@ public enum Talent {
 			case ONI:
 				Collections.addAll(tierTalents, QUICK_BITE, CLINGY, MISREAD, WANNA_PLAY, WATCH_YOUR_STEP);
 				break;
+			case KITSUNE:
+				Collections.addAll(tierTalents, SNACK, SHED_SKIN, NEW_LOOK, FAMILIAR_SMELL, OLD_PRAYERS);
+				break;
 		}
 		for (Talent talent : tierTalents){
 			if (replacements.containsKey(talent)){
@@ -1093,6 +1125,9 @@ public enum Talent {
 				break;
 			case ONI:
 				Collections.addAll(tierTalents, HIDE_AND_SEEK, GRUDGE);
+				break;
+			case KITSUNE:
+				Collections.addAll(tierTalents, LONG_TAIL, TAIL_SLAP);
 				break;
 		}
 		for (Talent talent : tierTalents){
@@ -1163,6 +1198,12 @@ public enum Talent {
 				break;
 			case SPREADER:
 				Collections.addAll(tierTalents, HOT_POTATO, BUTTERFINGERS, PILE_UP);
+				break;
+			case CHIMERA:
+				Collections.addAll(tierTalents, EWW, NOTHING_TO_WASTE, EXTRA_PADDING);
+				break;
+			case TRUE_FOX:
+				Collections.addAll(tierTalents, SHOWING_OFF, DONT_TOUCH, MISSED_ME);
 				break;
 		}
 		for (Talent talent : tierTalents){

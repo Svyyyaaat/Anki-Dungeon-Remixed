@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs;
 
+import com.cramdungeon.kitsune.Tail;
 import com.cramdungeon.oni.CursedBall;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
@@ -98,6 +99,9 @@ public class VaultMirror extends NPC {
 				case ONI:
 					reward = CursedBall.fromMirror();
 					break;
+				case KITSUNE:
+					reward = Tail.fromMirror(Dungeon.hero.tails);
+					break;
 			}
 		Random.popGenerator();
 	}
@@ -132,6 +136,9 @@ public class VaultMirror extends NPC {
 								break;
 							case ONI:
 								sceneText += Messages.get(VaultMirror.class, "scene_oni");
+								break;
+							case KITSUNE:
+								sceneText += Messages.get(VaultMirror.class, "scene_kitsune");
 								break;
 						}
 						sceneText += "\n\n" + Messages.get(VaultMirror.class, "scene_final");

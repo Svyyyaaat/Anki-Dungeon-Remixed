@@ -1,7 +1,6 @@
 package com.cramdungeon.oni;
 
 import com.cramdungeon.AnkiCombat;
-import com.cramdungeon.CheckResult;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
@@ -73,11 +72,6 @@ public final class OniHooks {
     }
 
     // --- cards
-
-    /** Whether an attack counts as answered right. Without a card she's right three times out of four. */
-    public static boolean right(CheckResult result) {
-        return is(Dungeon.hero) && (result != null ? result.correct : Random.Int(4) != 0);
-    }
 
     public static void answered(boolean right) {
         BallBuff ball = BallBuff.of(Dungeon.hero);

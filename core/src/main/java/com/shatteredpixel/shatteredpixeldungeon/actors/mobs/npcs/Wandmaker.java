@@ -178,6 +178,9 @@ public class Wandmaker extends NPC {
 				case ONI:
 					msg1 += Messages.get(this, "intro_oni");
 					break;
+				case KITSUNE:
+					msg1 += Messages.get(this, "intro_kitsune");
+					break;
 			}
 
 			msg1 += Messages.get(this, "intro_1");

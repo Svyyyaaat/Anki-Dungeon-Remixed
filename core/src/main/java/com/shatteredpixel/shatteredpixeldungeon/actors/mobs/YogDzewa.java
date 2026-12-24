@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -481,7 +482,7 @@ public class YogDzewa extends Mob {
 		}
 		level.viewDistance = viewDistance;
 		if (Dungeon.hero != null) {
-			if (Dungeon.hero.buff(Light.class) == null) {
+			if (Dungeon.hero.buff(Light.class) == null && !KitsuneHooks.lit(Dungeon.hero)) {
 				Dungeon.hero.viewDistance = level.viewDistance;
 			}
 			Dungeon.observe();

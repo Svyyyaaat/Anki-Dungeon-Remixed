@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -52,6 +53,10 @@ public class Levitation extends FlavourBuff {
 	
 	@Override
 	public void detach() {
+		if (KitsuneHooks.flies(target)) {
+			super.detach();
+			return;
+		}
 		target.flying = false;
 		super.detach();
 		//only press tiles if we're current in the game screen

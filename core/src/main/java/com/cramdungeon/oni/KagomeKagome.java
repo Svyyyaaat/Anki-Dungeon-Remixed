@@ -1,6 +1,7 @@
 package com.cramdungeon.oni;
 
 import com.cramdungeon.AnkiCheck;
+import com.cramdungeon.AnkiCombat;
 import com.cramdungeon.CheckKind;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -135,7 +136,7 @@ public class KagomeKagome extends ArmorAbility {
             //the turn goes on once she has guessed, and if the app gets closed before that she still can
             AnkiCheck.request(CheckKind.GUESS, result -> {
                 detach();
-                boolean right = OniHooks.right(result.skipped ? null : result);
+                boolean right = AnkiCombat.answeredRight(result.skipped ? null : result);
                 OniHooks.answered(right);
                 BallBuff ball = BallBuff.of(hero);
                 Char behind = Random.element(circle);

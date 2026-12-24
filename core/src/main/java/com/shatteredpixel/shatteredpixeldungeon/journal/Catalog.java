@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.journal;
 
+import com.cramdungeon.kitsune.Tail;
+import com.cramdungeon.kitsune.TuftOfFur;
 import com.cramdungeon.oni.BurstBall;
 import com.cramdungeon.oni.CursedBall;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
@@ -221,7 +223,7 @@ public enum Catalog {
 
 		TRINKETS.addItems(Generator.Category.TRINKET.classes);
 
-		MISC_EQUIPMENT.addItems(BrokenSeal.class, SpiritBow.class, CursedBall.class, Waterskin.class, VelvetPouch.class,
+		MISC_EQUIPMENT.addItems(BrokenSeal.class, SpiritBow.class, CursedBall.class, Tail.class, Waterskin.class, VelvetPouch.class,
 				PotionBandolier.class, ScrollHolder.class, MagicalHolster.class, Amulet.class);
 
 
@@ -263,7 +265,7 @@ public enum Catalog {
 				GooBlob.class, TengusMask.class, MetalShard.class, KingsCrown.class,
 				LiquidMetal.class, ArcaneResin.class,
 				SealShard.class, BrokenStaff.class, CloakScrap.class, BowFragment.class, BrokenHilt.class, TornPage.class,
-				BurstBall.class);
+				BurstBall.class, TuftOfFur.class);
 
 	}
 

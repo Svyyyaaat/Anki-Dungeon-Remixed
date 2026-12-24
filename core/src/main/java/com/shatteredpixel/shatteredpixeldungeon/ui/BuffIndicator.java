@@ -62,6 +62,13 @@ public class BuffIndicator extends Component {
 	public static final int COMFORT_FOOD    = CUST+2;
 	public static final int MISREAD         = CUST+3;
 	public static final int DANCING         = CUST+4;
+	//Cram Dungeon: the Kitsune
+	public static final int SHIFTED         = CUST+5;
+	public static final int OFFERING        = CUST+6;
+	public static final int UNTOUCHED       = CUST+7;
+	public static final int BOSS_FACE       = CUST+8;
+	public static final int THATS_HER       = CUST+9;
+	public static final int GODDESS         = CUST+10;
 
 	//FIXME this is becoming a mess, should do a big cleaning pass on all of these
 	//and think about tinting options

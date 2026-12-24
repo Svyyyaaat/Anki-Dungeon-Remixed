@@ -128,7 +128,25 @@ public class HeroIcon extends Image {
 	public static final int KAGOME_KAGOME   = CUST+9;
 	public static final int STRAW_DOLL      = CUST+10;
 
+	//Cram Dungeon: the Kitsune
+	public static final int CHIMERA         = CUST+2;
+	public static final int TRUE_FOX        = CUST+3;
+	public static final int BOSS_FACE       = CUST+11;
+	public static final int THATS_HER       = CUST+12;
+	public static final int REAL_SHAPE      = CUST+13;
+	//what she can do as a monster, and one for two of these at once
+	private static final int FIRST_TRICK    = CUST+16;
+	public static final int TRICKS          = CUST+32;
+
 	private static TextureFilm custFilm;
+
+	public static int trick(int trick){
+		return FIRST_TRICK + trick;
+	}
+
+	public static HeroIcon forTrick(int trick){
+		return new HeroIcon(trick(trick));
+	}
 
 	public HeroIcon(HeroSubClass subCls){
 		this(subCls.icon());

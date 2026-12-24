@@ -51,7 +51,10 @@ public enum HeroSubClass {
 	PALADIN(HeroIcon.PALADIN),
 
 	KEEPER(HeroIcon.KEEPER),
-	SPREADER(HeroIcon.SPREADER);
+	SPREADER(HeroIcon.SPREADER),
+
+	CHIMERA(HeroIcon.CHIMERA),
+	TRUE_FOX(HeroIcon.TRUE_FOX);
 
 	int icon;
 

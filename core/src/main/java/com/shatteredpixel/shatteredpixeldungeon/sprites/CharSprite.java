@@ -143,6 +143,24 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		}
 	}
 	
+	//Cram Dungeon: what it looks like while it's something else, or null
+	private Skin skin;
+
+	public synchronized void skin( Skin skin ) {
+		this.skin = skin;
+		if (skin != null) skin.follow( this, curAnim );
+	}
+
+	public boolean hasSkin() {
+		return skin != null;
+	}
+
+	@Override
+	public synchronized void play( Animation anim, boolean force ) {
+		super.play( anim, force );
+		if (skin != null) skin.follow( this, anim );
+	}
+
 	//intended to be used for placing a character in the game world
 	public void link( Char ch ) {
 		linkVisuals( ch );
@@ -310,6 +328,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 
 	public void die() {
 		sleeping = false;
+		skin( null );
 		processStateRemoval( State.PARALYSED );
 		play( die );
 
@@ -579,6 +598,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		}
 		
 		super.update();
+		if (skin != null) skin.updateWith( this );
 		
 		if (flashTime > 0 && (flashTime -= Game.elapsed) <= 0) {
 			resetColor();
@@ -770,13 +790,26 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		super.updateMatrix();
 		Matrix.copy(matrix, shadowMatrix);
 		Matrix.translate(shadowMatrix,
-				(width * (1f - shadowWidth)) / 2f,
+				shadowCenter() * (1f - shadowWidth),
 				(height * (1f - shadowHeight)) + shadowOffset);
 		Matrix.scale(shadowMatrix, shadowWidth, shadowHeight);
 	}
 
+	protected float shadowCenter() {
+		return width / 2f;
+	}
+
+	//Cram Dungeon: draws its skin instead, if it has one
+	protected boolean drawSkin() {
+		Skin skin = this.skin;
+		if (skin == null) return false;
+		skin.drawAs( this );
+		return true;
+	}
+
 	@Override
 	public void draw() {
+		if (drawSkin()) return;
 		if (texture == null || (!dirty && buffer == null))
 			return;
 

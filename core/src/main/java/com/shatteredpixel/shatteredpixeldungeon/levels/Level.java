@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -1462,7 +1463,8 @@ public abstract class Level implements Bundlable {
 				mindVisRange = Math.max(mindVisRange, EyeOfNewt.mindVisionRange());
 			}
 
-			if (mindVisRange >= 1) {
+			boolean canSmell = KitsuneHooks.canSmell(Dungeon.hero);
+			if (mindVisRange >= 1 || canSmell) {
 
 				//power of many's life link spell allows allies to get divine sense
 				Char ally = PowerOfMany.getPoweredAlly();
@@ -1476,7 +1478,8 @@ public abstract class Level implements Bundlable {
 						continue;
 					}
 					int p = mob.pos;
-					if (!fieldOfView[p] && (distance(c.pos, p) <= mindVisRange || (ally != null && distance(ally.pos, p) <= mindVisRange))) {
+					int range = canSmell ? Math.max(mindVisRange, KitsuneHooks.smells(Dungeon.hero, mob)) : mindVisRange;
+					if (!fieldOfView[p] && (distance(c.pos, p) <= range || (ally != null && distance(ally.pos, p) <= mindVisRange))) {
 						for (int i : PathFinder.NEIGHBOURS9) {
 							heroMindFov[mob.pos + i] = true;
 						}

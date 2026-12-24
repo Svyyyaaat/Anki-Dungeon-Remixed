@@ -89,6 +89,7 @@ public class Badges {
 		MASTERY_DUELIST,
 		MASTERY_CLERIC,
 		MASTERY_ONI,
+		MASTERY_KITSUNE,
 		FOUND_RATMOGRIFY,
 
 		//bronze
@@ -147,6 +148,7 @@ public class Badges {
 		BOSS_SLAIN_1_DUELIST,
 		BOSS_SLAIN_1_CLERIC,
 		BOSS_SLAIN_1_ONI,
+		BOSS_SLAIN_1_KITSUNE,
 		BOSS_SLAIN_1_ALL_CLASSES    ( 54, BadgeType.GLOBAL ),
 		RESEARCHER_2                ( 55, BadgeType.JOURNAL ),
 		GAMES_PLAYED_2              ( 56, BadgeType.GLOBAL ),
@@ -197,6 +199,7 @@ public class Badges {
 		VICTORY_DUELIST,
 		VICTORY_CLERIC,
 		VICTORY_ONI,
+		VICTORY_KITSUNE,
 		VICTORY_ALL_CLASSES         ( 103, BadgeType.GLOBAL ),
 		DEATH_FROM_ALL              ( 104, BadgeType.GLOBAL ),
 		BOSS_SLAIN_3_GLADIATOR,
@@ -213,6 +216,8 @@ public class Badges {
 		BOSS_SLAIN_3_PALADIN,
 		BOSS_SLAIN_3_KEEPER,
 		BOSS_SLAIN_3_SPREADER,
+		BOSS_SLAIN_3_CHIMERA,
+		BOSS_SLAIN_3_TRUE_FOX,
 		BOSS_SLAIN_3_ALL_SUBCLASSES ( 105, BadgeType.GLOBAL ),
 		BOSS_CHALLENGE_3            ( 106 ),
 		BOSS_CHALLENGE_4            ( 107 ),
@@ -837,6 +842,7 @@ public class Badges {
 		firstBossClassBadges.put(HeroClass.DUELIST, Badge.BOSS_SLAIN_1_DUELIST);
 		firstBossClassBadges.put(HeroClass.CLERIC, Badge.BOSS_SLAIN_1_CLERIC);
 		firstBossClassBadges.put(HeroClass.ONI, Badge.BOSS_SLAIN_1_ONI);
+		firstBossClassBadges.put(HeroClass.KITSUNE, Badge.BOSS_SLAIN_1_KITSUNE);
 	}
 
 	private static LinkedHashMap<HeroClass, Badge> victoryClassBadges = new LinkedHashMap<>();
@@ -848,6 +854,7 @@ public class Badges {
 		victoryClassBadges.put(HeroClass.DUELIST, Badge.VICTORY_DUELIST);
 		victoryClassBadges.put(HeroClass.CLERIC, Badge.VICTORY_CLERIC);
 		victoryClassBadges.put(HeroClass.ONI, Badge.VICTORY_ONI);
+		victoryClassBadges.put(HeroClass.KITSUNE, Badge.VICTORY_KITSUNE);
 	}
 
 	private static LinkedHashMap<HeroSubClass, Badge> thirdBossSubclassBadges = new LinkedHashMap<>();
@@ -866,6 +873,8 @@ public class Badges {
 		thirdBossSubclassBadges.put(HeroSubClass.PALADIN, Badge.BOSS_SLAIN_3_PALADIN);
 		thirdBossSubclassBadges.put(HeroSubClass.KEEPER, Badge.BOSS_SLAIN_3_KEEPER);
 		thirdBossSubclassBadges.put(HeroSubClass.SPREADER, Badge.BOSS_SLAIN_3_SPREADER);
+		thirdBossSubclassBadges.put(HeroSubClass.CHIMERA, Badge.BOSS_SLAIN_3_CHIMERA);
+		thirdBossSubclassBadges.put(HeroSubClass.TRUE_FOX, Badge.BOSS_SLAIN_3_TRUE_FOX);
 	}
 	
 	public static void validateBossSlain() {
@@ -990,6 +999,9 @@ public class Badges {
 				break;
 			case ONI:
 				badge = Badge.MASTERY_ONI;
+				break;
+			case KITSUNE:
+				badge = Badge.MASTERY_KITSUNE;
 				break;
 		}
 		
