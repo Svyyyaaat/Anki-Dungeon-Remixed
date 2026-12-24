@@ -179,6 +179,7 @@ public class Image extends Visual {
 		script.lighting(
 			rm, gm, bm, am,
 			ra, ga, ba, aa );
+		script.picture( texture, frame, vertices[2] > vertices[6] );
 
 		script.drawQuad( buffer );
 		

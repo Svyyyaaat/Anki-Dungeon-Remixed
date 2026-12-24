@@ -35,6 +35,10 @@ public class Assets {
 		public static final String TERRAIN_FEATURES = "environment/terrain_features.png";
 		public static final String RAISED_TERRAIN = "environment/raised_terrain.png";
 
+		//Cram Dungeon: made by tools/art/torch.py
+		public static final String TORCH                = "environment/torch.png";
+		public static final String TORCH_GLOW           = "environment/torch_glow.png";
+
 		public static final String VISUAL_GRID          = "environment/visual_grid.png";
 		public static final String WALL_BLOCKING        = "environment/wall_blocking.png";
 		public static final String OCCLUSION_SHADOWS    = "environment/occlusion_shadows.png";

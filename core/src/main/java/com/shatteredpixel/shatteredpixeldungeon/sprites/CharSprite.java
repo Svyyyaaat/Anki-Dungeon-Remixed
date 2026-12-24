@@ -46,6 +46,7 @@ import com.watabou.glwrap.Matrix;
 import com.watabou.glwrap.Vertexbuffer;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.Image;
 import com.watabou.noosa.MovieClip;
 import com.watabou.noosa.NoosaScript;
 import com.watabou.noosa.audio.Sample;
@@ -826,6 +827,14 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		if (texture == null || (!dirty && buffer == null))
 			return;
 		super.draw();
+	}
+
+	//Cram Dungeon: the pictures that make up the outline, for shadows
+	private final Image[] outline = new Image[1];
+
+	public Image[] outline() {
+		outline[0] = skin != null ? skin : this;
+		return outline;
 	}
 
 	protected void drawShadow() {

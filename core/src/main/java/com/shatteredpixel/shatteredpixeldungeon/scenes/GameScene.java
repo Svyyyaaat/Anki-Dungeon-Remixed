@@ -22,6 +22,8 @@
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
 import com.cramdungeon.oni.OniHooks;
+import com.cramdungeon.light.DungeonLight;
+import com.cramdungeon.light.LitGroup;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -163,6 +165,7 @@ public class GameScene extends PixelScene {
 	private DungeonTerrainTilemap tiles;
 	private GridTileMap visualGrid;
 	private WallOcclusionTilemap occlusion;
+	private DungeonLight light; //Cram Dungeon: null if there is none
 	private TerrainFeaturesTilemap terrainFeatures;
 	private RaisedTerrainTilemap raisedTerrain;
 	private DungeonWallsTilemap walls;
@@ -247,6 +250,13 @@ public class GameScene extends PixelScene {
 
 		scene = this;
 
+		DungeonTileSheet.setupVariance(Dungeon.level.map.length, Dungeon.seedCurDepth());
+		tiles = new DungeonTerrainTilemap();
+
+		//Cram Dungeon: lights what is between begin() and end(), and in a LitGroup
+		light = DungeonLight.of( Dungeon.level, tiles );
+		if (light != null) add( light.begin() );
+
 		terrain = new Group();
 		add( terrain );
 
@@ -255,14 +265,12 @@ public class GameScene extends PixelScene {
 			Dungeon.level.height() * DungeonTilemap.SIZE,
 			Dungeon.level.waterTex() );
 		water.autoAdjust = true;
+		if (light != null) light.water( water );
 		terrain.add( water );
 
 		ripples = new Group();
 		terrain.add( ripples );
 
-		DungeonTileSheet.setupVariance(Dungeon.level.map.length, Dungeon.seedCurDepth());
-		
-		tiles = new DungeonTerrainTilemap();
 		terrain.add( tiles );
 
 		customTiles = new Group();
@@ -272,6 +280,7 @@ public class GameScene extends PixelScene {
 		terrain.add( visualGrid );
 
 		occlusion = new WallOcclusionTilemap();
+		occlusion.visible = light == null;
 		terrain.add( occlusion );
 
 		terrainFeatures = new TerrainFeaturesTilemap(Dungeon.level.plants, Dungeon.level.traps);
@@ -282,11 +291,12 @@ public class GameScene extends PixelScene {
 
 		levelVisuals = Dungeon.level.addVisuals();
 		add(levelVisuals);
+		if (light != null) add( light.end() );
 
 		floorEmitters = new Group();
 		add(floorEmitters);
 
-		heaps = new Group();
+		heaps = new LitGroup( light );
 		add( heaps );
 		
 		for ( Heap heap : Dungeon.level.heaps.valueList() ) {
@@ -299,7 +309,7 @@ public class GameScene extends PixelScene {
 		emoicons = new Group();
 		overFogEffects = new Group();
 		
-		mobs = new Group();
+		mobs = new LitGroup( light );
 		add( mobs );
 
 		hero = new HeroSprite();
@@ -311,6 +321,7 @@ public class GameScene extends PixelScene {
 			addMobSprite( mob );
 		}
 		
+		if (light != null) add( light.begin() );
 		raisedTerrain = new RaisedTerrainTilemap();
 		add( raisedTerrain );
 
@@ -319,6 +330,10 @@ public class GameScene extends PixelScene {
 
 		customWalls = new Group();
 		add(customWalls);
+		if (light != null) {
+			add( light.end() );
+			add( light.torches() );
+		}
 
 		levelWallVisuals = Dungeon.level.addWallVisuals();
 		add( levelWallVisuals );
@@ -340,6 +355,7 @@ public class GameScene extends PixelScene {
 
 		fog = new FogOfWar( Dungeon.level.width(), Dungeon.level.height() );
 		add( fog );
+		if (light != null) add( light.flames() );
 
 		spells = new Group();
 		add( spells );
@@ -797,6 +813,16 @@ public class GameScene extends PixelScene {
 		Journal.saveGlobal();
 		
 		super.destroy();
+		if (light != null) light.destroy();
+	}
+
+	@Override
+	public synchronized void draw() {
+		if (light != null) {
+			light.prepare( mobs );
+			occlusion.visible = !light.works();
+		}
+		super.draw();
 	}
 	
 	public static void endActorThread(){
@@ -1377,6 +1403,7 @@ public class GameScene extends PixelScene {
 	public static void updateMap() {
 		if (scene != null) {
 			scene.tiles.updateMap();
+			if (scene.light != null) scene.light.mapChanged();
 			scene.occlusion.updateMap();
 			scene.visualGrid.updateMap();
 			scene.terrainFeatures.updateMap();
@@ -1392,6 +1419,7 @@ public class GameScene extends PixelScene {
 	public static void updateMap( int cell ) {
 		if (scene != null) {
 			scene.tiles.updateMapCell( cell );
+			if (scene.light != null) scene.light.mapChanged();
 			scene.occlusion.updateMapCell( cell );
 			scene.visualGrid.updateMapCell( cell );
 			scene.terrainFeatures.updateMapCell( cell );

@@ -203,6 +203,16 @@ public class HeroSprite extends CharSprite {
 		}
 	}
 
+	private final Image[] outlines = new Image[3];
+
+	@Override
+	public Image[] outline() {
+		outlines[0] = super.outline()[0];
+		outlines[1] = outlines[0] == this ? hair : null;
+		outlines[2] = outlines[0] == this && ch instanceof Hero ? tails : null;
+		return outlines;
+	}
+
 	private void drawTails( int count ) {
 		int[] off = Kitsune.frameOffset( BackLayer.frame( this ) );
 		if (off == null) return;

@@ -23,6 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon.windows;
 
 import com.cramdungeon.AnkiPrefs;
 import com.cramdungeon.FlashcardsTab;
+import com.cramdungeon.light.DungeonLight;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
@@ -240,6 +241,7 @@ public class WndSettings extends WndTabbed {
 		CheckBox chkFullscreen;
 		CheckBox chkLandscape;
 		ColorBlock sep2;
+		CheckBox chkLight; //Cram Dungeon
 		OptionSlider optBrightness;
 		OptionSlider optVisGrid;
 		OptionSlider optFollowIntensity;
@@ -289,6 +291,18 @@ public class WndSettings extends WndTabbed {
 
 			sep2 = new ColorBlock(1, 1, 0xFF000000);
 			add(sep2);
+
+			//Cram Dungeon: torches and shadows, or everything as bright as it was drawn
+			chkLight = new CheckBox(com.cramdungeon.Txt.get("light.setting")) {
+				@Override
+				protected void onClick() {
+					super.onClick();
+					DungeonLight.enabled(checked());
+					ShatteredPixelDungeon.seamlessResetScene();
+				}
+			};
+			chkLight.checked(DungeonLight.enabled());
+			add(chkLight);
 
 			optBrightness = new OptionSlider(Messages.get(this, "brightness"),
 					Messages.get(this, "dark"), Messages.get(this, "bright"), -2, 2) {
@@ -357,6 +371,9 @@ public class WndSettings extends WndTabbed {
 			sep2.size(width, 1);
 			sep2.y = bottom + GAP;
 			bottom = sep2.y + 1;
+
+			chkLight.setRect(0, bottom + GAP, width, BTN_HEIGHT);
+			bottom = chkLight.bottom();
 
 			if (width > 200){
 				optBrightness.setRect(0, bottom + GAP, width/2-GAP/2, SLIDER_HEIGHT);

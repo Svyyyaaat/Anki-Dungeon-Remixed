@@ -23,11 +23,13 @@ package com.watabou.noosa;
 
 import com.badlogic.gdx.Gdx;
 import com.watabou.glscripts.Script;
+import com.watabou.gltextures.SmartTexture;
 import com.watabou.glwrap.Attribute;
 import com.watabou.glwrap.Quad;
 import com.watabou.glwrap.Uniform;
 import com.watabou.glwrap.Vertexbuffer;
 import com.watabou.utils.DeviceCompat;
+import com.watabou.utils.RectF;
 
 import java.nio.Buffer;
 import java.nio.FloatBuffer;
@@ -194,8 +196,16 @@ public class NoosaScript extends Script {
 		}
 	}
 	
+	//Cram Dungeon: everything is drawn with this one instead, unless it is null. See com.cramdungeon.light
+	public static Class<? extends NoosaScript> lit = null;
+
 	public static NoosaScript get() {
-		return Script.use( NoosaScript.class );
+		if (lit == null) return Script.use( NoosaScript.class );
+		return Script.use( lit );
+	}
+
+	//Cram Dungeon: the picture that is about to be drawn, for scripts that look at what is around a pixel
+	public void picture( SmartTexture texture, RectF frame, boolean flipped ) {
 	}
 	
 	

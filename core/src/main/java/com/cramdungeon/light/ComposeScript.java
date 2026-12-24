@@ -1,0 +1,70 @@
+package com.cramdungeon.light;
+
+import com.watabou.glwrap.Uniform;
+import com.watabou.noosa.NoosaScript;
+
+/** Mixes the light for the part of the map that is on the screen, one point for each pixel of the tiles. */
+public class ComposeScript extends NoosaScript {
+
+    final Uniform uBaked = uniform("uBaked"), uKinds = uniform("uKinds"), uSeen = uniform("uSeen"), uMask = uniform("uMask"),
+            uOrigin = uniform("uOrigin"), uSize = uniform("uSize"), uView = uniform("uView"), uHero = uniform("uHero"),
+            uSky = uniform("uSky"), uFill = uniform("uFill"), uTorchA = uniform("uTorchA"), uTorchB = uniform("uTorchB"),
+            uGrate = uniform("uGrate"), uLamp = uniform("uLamp");
+
+    /** Where a point of the picture is in the world, and which way the surface there faces. */
+    static final String PLACE =
+            "uniform sampler2D uKinds;\n" +
+            "uniform vec2 uOrigin;\n" +
+            "uniform vec2 uSize;\n" +
+            "vec3 P, N;\n" +
+            "bool edge;\n" +
+            "vec2 pixel;\n" +
+            "void place() {\n" +
+            "  pixel = floor(gl_FragCoord.xy) + uOrigin + .5;\n" +
+            "  vec2 tile = floor(pixel / 16.);\n" +
+            "  float kind = texture2D(uKinds, (tile + .5) / uSize).r;\n" +
+            "  P = vec3(pixel.x / 16., 0., pixel.y / 16.); N = vec3(0, 1, 0);\n" +
+            "  float down = pixel.y - tile.y * 16.;\n" +
+            "  edge = kind > .75 ? false : kind > .25 && down < 4.;\n" +
+            "  if (kind > .25 && kind < .75) { P = vec3(P.x, (16. - down) / 12. * 1.12, tile.y + 1.03); N = vec3(0, 0, 1); }\n" +
+            "  else if (kind > .75) edge = true;\n" +
+            "}\n";
+
+    @Override
+    protected String shader() {
+        return
+            "attribute vec4 aXYZW;\n" +
+            "attribute vec2 aUV;\n" +
+            "varying vec2 vUV;\n" +
+            "void main() { gl_Position = vec4(aXYZW.xy, 0, 1); vUV = aUV; }\n" +
+            "//\n" +
+            LitScript.PRECISION +
+            "varying vec2 vUV;\n" +
+            "uniform sampler2D uBaked, uSeen, uMask;\n" +
+            "uniform vec3 uSky, uFill, uTorchA, uTorchB, uGrate, uLamp;\n" +
+            "uniform vec4 uHero;\n" + //x, up, z, how far the lamp shines
+            PLACE +
+            "void main() {\n" +
+            "  place();\n" +
+            "  vec4 b = texture2D(uBaked, pixel / (uSize * 16.));\n" +
+            "  b *= b;\n" +
+            "  vec4 m = texture2D(uMask, vUV);\n" +
+            "  float blocked = max(m.r, m.g);\n" +
+            "  vec3 light = uSky * b.a * (1. - blocked * .3) + uTorchA * b.r * (1. - m.r) + uTorchB * b.g * (1. - m.g) + uGrate * b.b * (1. - m.b * .9);\n" +
+            //the hero's lamp, only where they can see
+            "  vec3 way = uHero.xyz - P;\n" +
+            "  float far = length(way);\n" +
+            "  float lamp = clamp(1. - far / uHero.w, 0., 1.);\n" +
+            "  lamp *= lamp * (3. - 2. * lamp) * max((dot(N, way) / far + .35) / 1.35, 0.) * step(-.02, dot(N, way));\n" +
+            "  lamp *= smoothstep(.5, .9, texture2D(uSeen, (P.xz - vec2(0., N.z * .5)) / uSize).r);\n" +
+            "  if (edge) lamp = 0.;\n" +
+            "  light = (light + uLamp * lamp * (1. - max(blocked, m.b) * .5) + uFill * step(.004, b.a)) * (1. - m.a);\n" +
+            //soft steps, so it looks painted
+            "  float l = max(max(light.r, light.g), light.b) + .0001;\n" +
+            "  float s = sqrt(l) * 9.;\n" +
+            "  float q = (floor(s) + smoothstep(.35, .65, fract(s))) / 9.;\n" +
+            "  light *= mix(1., q * q / l, .75);\n" +
+            "  gl_FragColor = vec4(sqrt(light * .25), 1.);\n" +
+            "}\n";
+    }
+}
