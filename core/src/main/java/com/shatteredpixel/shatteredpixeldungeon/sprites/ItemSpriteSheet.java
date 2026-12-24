@@ -876,11 +876,11 @@ public class ItemSpriteSheet {
 	public static final int STRAW_DOLL          = CUST+3;
 	public static final int BURST_BALL          = CUST+4;
 	static {
-		assignItemRect(CURSED_BALL,         13, 13);
-		assignItemRect(CURSED_BALL_AWAY,    13, 13);
+		assignItemRect(CURSED_BALL,         10, 10);
+		assignItemRect(CURSED_BALL_AWAY,    10, 10);
 		assignItemRect(ARMOR_ONI,           14, 13);
 		assignItemRect(STRAW_DOLL,          11, 13);
-		assignItemRect(BURST_BALL,          14, 10);
+		assignItemRect(BURST_BALL,          13,  8);
 	}
 
 	//Cram Dungeon: the Kitsune
