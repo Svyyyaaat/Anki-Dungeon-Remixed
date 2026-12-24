@@ -48,7 +48,7 @@ import java.util.TreeSet;
 public class BallBuff extends Buff implements ActionIndicator.Action {
 
     /** Turns until the ball comes back by itself, and if she left the floor. */
-    public static final int WAIT = 20;
+    public static final int WAIT = 50;
     public static final int WAIT_ABROAD = 100;
 
     /** How far curses jump. */
@@ -244,9 +244,9 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
             case 0:
                 return WAIT;
             case 1:
-                return 14;
+                return 30;
             default:
-                return 8;
+                return 15;
         }
     }
 

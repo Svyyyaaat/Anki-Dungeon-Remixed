@@ -85,13 +85,13 @@ public enum BallCurse {
         void strike(Strike s) {
             CellEmitter.get(s.pos).burst(FlameParticle.FACTORY, 8);
             Sample.INSTANCE.play(Assets.Sounds.BURNING);
-            s.hurt(0.4f, new Burning());
-            s.burn(3 + Dungeon.hero.lvl / 5);
+            s.hurt(0.3f, new Burning());
+            s.burn(2 + Dungeon.hero.lvl / 5);
         }
 
         @Override
         Object[] numbers() {
-            return new Object[]{low(0.4f), high(0.4f), 3 + Dungeon.hero.lvl / 5};
+            return new Object[]{low(0.3f), high(0.3f), 2 + Dungeon.hero.lvl / 5};
         }
     },
 
@@ -131,13 +131,13 @@ public enum BallCurse {
 
         private float blast() {
             int depth = Dungeon.scalingDepth();
-            return 0.75f * Random.NormalIntRange(4 + depth, 12 + 3 * depth);
+            return 0.75f * Random.NormalIntRange(2 + depth, 8 + 3 * depth);
         }
 
         @Override
         Object[] numbers() {
             int depth = Dungeon.scalingDepth();
-            return new Object[]{Math.round(0.75f * (4 + depth)), Math.round(0.75f * (12 + 3 * depth))};
+            return new Object[]{Math.round(0.75f * (2 + depth)), Math.round(0.75f * (8 + 3 * depth))};
         }
     },
 
@@ -603,9 +603,13 @@ public enum BallCurse {
 
     // --- numbers
 
-    /** H: one normal hit at her level. */
+    /**
+     * H: one normal hit at her level. Less than that in the beginning: a throw takes no turn, so
+     * it mustn't be enough to kill someone who's asleep.
+     */
     static float hit() {
-        return 2 + 1.1f * Dungeon.hero.lvl;
+        int lvl = Dungeon.hero.lvl;
+        return 1 + 0.6f * lvl + 0.018f * lvl * lvl;
     }
 
     private static int low(float times) {

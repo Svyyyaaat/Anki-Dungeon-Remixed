@@ -50,17 +50,10 @@ public class CursedBall extends Item {
         levelKnown = cursedKnown = true;
     }
 
-    /** Fire, and one other to start with. */
+    /** Only Fire to start with. */
     public static CursedBall forNewHero() {
         CursedBall ball = new CursedBall();
         ball.curses.add(BallCurse.FIRE);
-
-        ArrayList<BallCurse> others = new ArrayList<>(Arrays.asList(BallCurse.values()));
-        others.remove(BallCurse.FIRE);
-        //the same seed gives the same curse
-        Random.pushGenerator(Dungeon.seed + 21);
-        ball.curses.add(Random.element(others));
-        Random.popGenerator();
         return ball;
     }
 
@@ -213,12 +206,12 @@ public class CursedBall extends Item {
 
     public static int min() {
         return Dungeon.hero == null ? 1 :
-                1 + Dungeon.hero.lvl / 4 + RingOfSharpshooting.levelDamageBonus(Dungeon.hero);
+                1 + Dungeon.hero.lvl / 5 + RingOfSharpshooting.levelDamageBonus(Dungeon.hero);
     }
 
     public static int max() {
-        return Dungeon.hero == null ? 4 :
-                4 + 3 * Dungeon.hero.lvl / 4 + 2 * RingOfSharpshooting.levelDamageBonus(Dungeon.hero);
+        return Dungeon.hero == null ? 3 :
+                3 + 3 * Dungeon.hero.lvl / 4 + 2 * RingOfSharpshooting.levelDamageBonus(Dungeon.hero);
     }
 
     //grows with her instead of being upgraded, like the spirit bow

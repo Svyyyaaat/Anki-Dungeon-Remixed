@@ -128,13 +128,13 @@ can always take them off again. And she has a ball that curses whoever it hits.
 
 - Throwing the ball takes no turn, but asks a card like any other attack. It lands
   next to whoever it hit. Stepping on it gets it back, otherwise it returns by
-  itself after 20 turns.
+  itself after 50 turns.
 - There are 19 curses, one for each that weapons and armor can have. They burn,
   scream, swap places, turn enemies into friends for a while... Some do something
   else after a wrong answer. The same curse does nothing to the same enemy for 20
   turns, so she has to mix them.
-- The ball holds 3 curses. It starts with Fire and a random one, and learns the
-  curses of the weapons and armor she puts on.
+- The ball holds 3 curses. It starts with Fire, and learns the curses of the weapons
+  and armor she puts on.
 - After the Tengu's mask she is a *Keeper* (cursed things don't hurt her at all and
   work against her enemies instead) or a *Spreader* (two curses per throw, and they
   jump over to others nearby).
