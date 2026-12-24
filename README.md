@@ -161,7 +161,7 @@ her fox tail sticks out of every one of them.
   right card in a fight makes her harder to hit and more accurate, a wrong one ends it).
 - With the crown she also gets *Boss face* (she looks like a boss she has beaten),
   *That's her!* (a monster looks like her, and all others attack it) or *Real shape*
-  (every right card heals her and burns whoever she sees).
+  (every right card burns whoever she sees).
 
 The texts of the Oni and the Kitsune are English only so far.
 
