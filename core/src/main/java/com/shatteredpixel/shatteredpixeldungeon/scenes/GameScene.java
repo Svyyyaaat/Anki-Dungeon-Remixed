@@ -312,7 +312,7 @@ public class GameScene extends PixelScene {
 		}
 
 		emitters = new Group();
-		effects = new Group();
+		effects = new LitGroup( null );
 		healthIndicators = new Group();
 		emoicons = new Group();
 		overFogEffects = new Group();

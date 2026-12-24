@@ -1,5 +1,7 @@
 package com.cramdungeon.light;
 
+import com.shatteredpixel.shatteredpixeldungeon.effects.Flare;
+import com.shatteredpixel.shatteredpixeldungeon.effects.ShieldHalo;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.GhostSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
@@ -55,12 +57,35 @@ public class LitGroup extends Group {
         if (lit) light.done();
     }
 
+    /** How much light the rays around champions give, and shields. They are there all the time, unlike a spell. */
+    private static final float FAINT = .16f;
+
+    /** With less light, and less color in it. */
+    private static void drawFaintly(Visual visual) {
+        float rm = visual.rm, gm = visual.gm, bm = visual.bm, ra = visual.ra, ga = visual.ga, ba = visual.ba;
+        float grey = (rm + gm + bm) / 3, plus = (ra + ga + ba) / 3;
+        visual.rm = (rm * .65f + grey * .35f) * FAINT;
+        visual.gm = (gm * .65f + grey * .35f) * FAINT;
+        visual.bm = (bm * .65f + grey * .35f) * FAINT;
+        visual.ra = (ra * .65f + plus * .35f) * FAINT;
+        visual.ga = (ga * .65f + plus * .35f) * FAINT;
+        visual.ba = (ba * .65f + plus * .35f) * FAINT;
+        visual.draw();
+        visual.rm = rm;
+        visual.gm = gm;
+        visual.bm = bm;
+        visual.ra = ra;
+        visual.ga = ga;
+        visual.ba = ba;
+    }
+
     /** Spells fly among the characters, and a few of those shine themselves. */
     synchronized void drawShining() {
         for (int i = 0; i < length; i++) {
             Gizmo g = members.get(i);
             if (g == null || !g.exists || !g.isVisible()) continue;
-            if (g instanceof GhostSprite || !(g instanceof CharSprite || g instanceof ItemSprite)) g.draw();
+            if (g instanceof Flare || g instanceof ShieldHalo) drawFaintly((Visual) g);
+            else if (g instanceof GhostSprite || !(g instanceof CharSprite || g instanceof ItemSprite)) g.draw();
         }
     }
 }

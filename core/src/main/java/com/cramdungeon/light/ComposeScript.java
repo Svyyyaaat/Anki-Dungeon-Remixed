@@ -9,7 +9,7 @@ public class ComposeScript extends NoosaScript {
     final Uniform uBaked = uniform("uBaked"), uKinds = uniform("uKinds"), uSeen = uniform("uSeen"), uMask = uniform("uMask"),
             uOrigin = uniform("uOrigin"), uSize = uniform("uSize"), uView = uniform("uView"), uHero = uniform("uHero"),
             uSky = uniform("uSky"), uFill = uniform("uFill"), uTorchA = uniform("uTorchA"), uTorchB = uniform("uTorchB"),
-            uAbove = uniform("uAbove"), uLamp = uniform("uLamp"),
+            uAbove = uniform("uAbove"), uLamp = uniform("uLamp"), uLeast = uniform("uLeast"),
             uSwing = uniform("uSwing"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing");
 
     /** Where a point of the picture is in the world, and which way the surface there faces. */
@@ -44,6 +44,7 @@ public class ComposeScript extends NoosaScript {
             "uniform sampler2D uBaked, uSeen, uMask, uGlow;\n" +
             "uniform vec3 uGlowing;\n" + //how much light comes from what shines, and 1 / size of that picture
             "uniform vec3 uSky, uFill, uTorchA, uTorchB, uAbove, uLamp;\n" +
+            "uniform vec4 uLeast;\n" +
             "uniform vec2 uSwing;\n" + //lamps that hang there move: when, and how far
             "uniform vec4 uHero;\n" + //x, up, z, how far the lamp shines
             PLACE +
@@ -62,12 +63,18 @@ public class ComposeScript extends NoosaScript {
             "  lamp *= lamp * (3. - 2. * lamp) * max((dot(N, way) / far + .35) / 1.35, 0.) * step(-.02, dot(N, way));\n" +
             "  lamp *= smoothstep(.5, .9, texture2D(uSeen, (P.xz - vec2(0., N.z * .5)) / uSize).r);\n" +
             "  if (edge) lamp = 0.;\n" +
-            "  light = (light + uLamp * lamp * (1. - max(blocked, m.b) * .5) + uFill * step(.004, b.a)) * (1. - m.a);\n" +
+            "  light += uLamp * lamp * (1. - max(blocked, m.b) * .5) + uFill * step(.004, b.a);\n" +
+            //nothing is darker than this, but what is bright doesn't get any brighter
+            "  float least = uLeast.a * (.6 + .4 * b.a) * step(.004, b.a) * mix(1.9, 1., texture2D(uSeen, pixel / 16. / uSize).r);\n" +
+            "  float here = dot(light, vec3(.3, .55, .15));\n" +
+            "  light += uLeast.rgb * (sqrt(sqrt(here * here * here * here + least * least * least * least)) - here);\n" +
+            "  light *= 1. - m.a;\n" +
             //fire and spells, further away than their own shine
             "  if (uGlowing.x > 0. && b.a > .004) {\n" +
             "    vec2 at = (floor(gl_FragCoord.xy) + .5) * uGlowing.yz;\n" +
             "    vec3 shine = texture2D(uGlow, at).rgb;\n" +
-            "    light += shine * shine * uGlowing.x * (1. - m.a);\n" +
+            "    shine *= shine * uGlowing.x;\n" +
+            "    light += shine / (1. + max(max(shine.r, shine.g), shine.b) * .3) * (1. - m.a);\n" +
             "  }\n" +
             //soft steps, so it looks painted
             "  float l = max(max(light.r, light.g), light.b) + .0001;\n" +

@@ -500,7 +500,11 @@ public final class DungeonLight {
         lit(CanvasScript.class);
         Blending.enable();
         Blending.only(Blending.SHINING);
-        for (Group group : shining) if (group != null && group.exists && group.isVisible()) group.draw();
+        for (Group group : shining) {
+            if (group == null || !group.exists || !group.isVisible()) continue;
+            if (group instanceof LitGroup) ((LitGroup) group).drawShining();
+            else group.draw();
+        }
         if (characters instanceof LitGroup) ((LitGroup) characters).drawShining();
         drawWakes(1.8f);
         return Blending.only(Blending.ALL);
@@ -565,6 +569,7 @@ public final class DungeonLight {
         script.uHero.value4f(heroX, .85f, heroZ + .3f, lampReach);
         color(script.uSky, region.sky, 1);
         color(script.uFill, region.sky, .55f);
+        script.uLeast.value4f(region.least(0), region.least(1), region.least(2), RegionLight.LEAST);
         color(script.uTorchA, region.first, flickerA);
         color(script.uTorchB, region.second, flickerB);
         color(script.uAbove, region.fall, above);
@@ -797,6 +802,8 @@ public final class DungeonLight {
         for (int c = 0; c < 3; c++) {
             soft[c] = DARKEST + region.sky[c] * (sky + .8f) * .95f + region.fall[c] * fall * .75f + (region.first[c] * first + region.second[c] * second + region.lamp[c] * lamp) * .38f;
         }
+        float needed = RegionLight.needed(soft[0] * .3f + soft[1] * .55f + soft[2] * .15f);
+        for (int c = 0; c < 3; c++) soft[c] += region.least(c) * needed;
         LitSpriteScript script = (LitSpriteScript) NoosaScript.get();
         script.light(soft, ways[0], colors[0], ways[1], colors[1]);
         if (glows) {

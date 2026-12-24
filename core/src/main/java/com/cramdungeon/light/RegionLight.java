@@ -58,6 +58,19 @@ final class RegionLight implements Cloneable {
     private RegionLight() {
     }
 
+    /** How bright the darkest places are. */
+    static final float LEAST = .42f;
+
+    /** The color of the light there always is. Half of it is the color of the place. */
+    float least(int color) {
+        return .5f + .5f * sky[color] / (sky[0] * .3f + sky[1] * .55f + sky[2] * .15f);
+    }
+
+    /** How much of that light is needed where it is that bright: a lot in the dark, and none next to a torch. */
+    static float needed(float bright) {
+        return (float) Math.sqrt(Math.sqrt(bright * bright * bright * bright + LEAST * LEAST * LEAST * LEAST)) - bright;
+    }
+
     private RegionLight copy() {
         try {
             return (RegionLight) clone();
