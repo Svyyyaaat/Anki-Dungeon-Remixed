@@ -127,8 +127,10 @@ A class of her own, next to the original six. Cursed things don't scare her: she
 can always take them off again. And she has a ball that curses whoever it hits.
 
 - Throwing the ball takes no turn, but asks a card like any other attack. It lands
-  next to whoever it hit. Stepping on it gets it back, otherwise it returns by
-  itself after 50 turns.
+  next to whoever it hit. She can pick it up like any thrown weapon, otherwise it
+  returns by itself after 50 turns.
+- One in five times the ball asks a card when she picks it up. Get it wrong and its
+  curse goes off on her.
 - There are 19 curses, one for each that weapons and armor can have. They burn,
   scream, swap places, turn enemies into friends for a while... Some do something
   else after a wrong answer. The same curse does nothing to the same enemy for 20

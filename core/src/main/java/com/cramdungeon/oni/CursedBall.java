@@ -199,7 +199,7 @@ public class CursedBall extends Item {
         text.append("\n\n").append(Messages.get(this, "curses"));
         for (BallCurse curse : curses) {
             text.append("\n\n").append(curse == current() ? "_>_ " : "").append("_").append(curse.title()).append(":_ ")
-                    .append(curse.desc());
+                    .append(curse.desc()).append(" ").append(Messages.get(this, "on_her", curse.onHer()));
         }
         return text.toString();
     }
@@ -253,6 +253,42 @@ public class CursedBall extends Item {
         curses.addAll(BallCurse.fromNames(bundle.getStringArray(CURSES)));
         if (curses.isEmpty()) curses.add(BallCurse.FIRE);
         current = Math.min(bundle.getInt(CURRENT), curses.size() - 1);
+    }
+
+    /** The ball on the floor, for the loot button and for looking at it there. */
+    public static class Lying extends Item {
+
+        final CursedBall ball;
+
+        Lying(CursedBall ball) {
+            this.ball = ball;
+            image = ball.image;
+        }
+
+        @Override
+        public String name() {
+            return ball.name();
+        }
+
+        @Override
+        public String info() {
+            return ball.info();
+        }
+
+        @Override
+        public String desc() {
+            return ball.desc();
+        }
+
+        @Override
+        public boolean isIdentified() {
+            return true;
+        }
+
+        @Override
+        public boolean isUpgradable() {
+            return false;
+        }
     }
 
     /** The ball in the air. A thrown weapon, so it asks a card and hits like one. */

@@ -1,5 +1,6 @@
 package com.cramdungeon.oni;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.FlavourBuff;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
@@ -33,6 +34,6 @@ public class Astray extends FlavourBuff {
 
     @Override
     public String desc() {
-        return Messages.get(this, "desc", dispTurns(visualcooldown()));
+        return Messages.get(this, target == Dungeon.hero ? "desc_her" : "desc", dispTurns(visualcooldown()));
     }
 }

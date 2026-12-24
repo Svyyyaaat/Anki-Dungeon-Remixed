@@ -1157,6 +1157,11 @@ public class Hero extends Char {
 	private boolean actPickUp( HeroAction.PickUp action ) {
 		int dst = action.dst;
 		if (pos == dst) {
+
+			if (OniHooks.ballAt(pos) != null) {
+				curAction = null;
+				if (OniHooks.pickedUpBall(this)) return false;
+			}
 			
 			Heap heap = Dungeon.level.heaps.get( pos );
 			if (heap != null) {
@@ -2018,6 +2023,11 @@ public class Hero extends Char {
 						|| Dungeon.level.map[cell] == Terrain.MINE_BOULDER)){
 
 			curAction = new HeroAction.Mine( cell );
+
+		//the Oni's ball works like any other item on the floor
+		} else if (OniHooks.ballAt(cell) != null && (visibleEnemies.size() == 0 || cell == pos)) {
+
+			curAction = new HeroAction.PickUp( cell );
 
 		} else if (heap != null
 				//moving to an item doesn't auto-pickup when enemies are near...

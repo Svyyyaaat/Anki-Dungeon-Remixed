@@ -116,12 +116,21 @@ public final class OniHooks {
     /** Someone arrived on a tile. */
     public static void moved(Char ch) {
         BallBuff ball = BallBuff.of(Dungeon.hero);
-        if (ball == null) return;
-        if (ch == Dungeon.hero) {
-            ball.walked();
-        } else {
-            ball.walked(ch);
-        }
+        if (ball != null && ch != Dungeon.hero) ball.walked(ch);
+    }
+
+    // --- the ball on the floor
+
+    /** Her ball if it's lying at {@code cell}, else null. */
+    public static Item ballAt(int cell) {
+        BallBuff ball = BallBuff.of(Dungeon.hero);
+        return ball == null ? null : ball.at(cell);
+    }
+
+    /** She picks up what's under her. True if that was her ball: then the turn is taken care of. */
+    public static boolean pickedUpBall(Hero hero) {
+        BallBuff ball = BallBuff.of(hero);
+        return ball != null && ball.pickUp();
     }
 
     public static void died(Mob mob) {

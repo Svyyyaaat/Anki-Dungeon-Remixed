@@ -1,6 +1,9 @@
 package com.cramdungeon.oni;
 
+import com.cramdungeon.AnkiCheck;
 import com.cramdungeon.AnkiCombat;
+import com.cramdungeon.CheckKind;
+import com.cramdungeon.CheckResult;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -60,6 +63,9 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     /** Most right answers in a row that count for Smug. */
     public static final int STREAK = 5;
 
+    /** One in this many times it asks a card when she picks it up. */
+    private static final int ASKS = 5;
+
     private static final int IN_HAND = -1;
     /** It fell into a hole. */
     private static final int LOST = -2;
@@ -89,6 +95,8 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     private int tagged;
     /** The curses of the last throw, they may jump when the tagged enemy dies. */
     private final ArrayList<BallCurse> last = new ArrayList<>();
+    /** The curse she picked for the last throw. It's the one that gets her if she picks the ball up badly. */
+    private BallCurse thrownWith;
     /** Keeper: right answers since something went off, and what's next. */
     private int answers;
     private boolean armorIsNext;
@@ -98,6 +106,8 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     /** Curses are going off, so what happens because of them must not set off more. */
     private boolean busy;
     private BallSprite sprite;
+    /** What the loot button shows. */
+    private CursedBall.Lying lying;
 
     public static BallBuff of(Char ch) {
         return ch == null ? null : ch.buff(BallBuff.class);
@@ -184,6 +194,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         depth = Dungeon.depth;
         branch = Dungeon.branch;
         fullWait = wait = wait(hero);
+        thrownWith = ball.current();
 
         final Char enemy = Actor.findChar(cell);
         if (!BallCurse.canHit(enemy)) {
@@ -234,8 +245,6 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         } finally {
             busy = false;
         }
-        //if there was nowhere to roll to and she swapped places with the enemy, she's standing on it
-        walked();
         refresh();
     }
 
@@ -495,18 +504,56 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         }
     }
 
-    /** She moved. */
-    void walked() {
-        if (here() && !busy && target.pos == pos) {
+    /** The ball if it's lying at {@code cell} of this floor, else null. */
+    CursedBall.Lying at(int cell) {
+        if (!here() || pos != cell) return null;
+        CursedBall ball = ball();
+        if (ball != null && (lying == null || lying.ball != ball)) lying = new CursedBall.Lying(ball);
+        return lying;
+    }
+
+    /**
+     * She picks it up from where she's standing. Like with any item that takes a turn, but
+     * sometimes the ball asks a card first, and if she gets that wrong it curses her.
+     *
+     * @return false if it isn't there
+     */
+    boolean pickUp() {
+        final Hero hero = hero();
+        if (!here() || pos != hero.pos) return false;
+        if (Random.Int(ASKS) != 0) {
+            take(true);
+        } else {
+            //if the app gets closed before she answers, it's still lying there
+            AnkiCheck.request(CheckKind.BALL, result -> take(result == CheckResult.NEW_CARD
+                    || AnkiCombat.answeredRight(result.skipped ? null : result)));
+        }
+        return true;
+    }
+
+    private void take(boolean right) {
+        final Hero hero = hero();
+        final CursedBall ball = ball();
+        try {
+            if (ball != null) GameScene.pickUp(at(hero.pos), hero.pos);
             back(true);
+            if (!right) {
+                busy = true;
+                AnkiCombat.flat(() -> Backfire.goOff(thrownWith == null ? BallCurse.FIRE : thrownWith, hero));
+                //Wayward: then the next throw can miss after all
+                if (hero.buff(Astray.class) != null) sure = false;
+            }
+        } finally {
+            busy = false;
+            hero.spendAndNext(ball == null ? TICK : ball.pickupDelay());
         }
     }
 
-    /** She has it again, by stepping on it or because it came back by itself. */
-    private void back(boolean steppedOn) {
+    /** She has it again, because she picked it up or because it came back by itself. */
+    private void back(boolean pickedUp) {
         final Hero hero = hero();
         final boolean shown = here() && sprite != null && sprite.visible;
-        if (!steppedOn && shown) {
+        if (!pickedUp && shown) {
             ((MissileSprite) hero.sprite.parent.recycle(MissileSprite.class))
                     .reset(pos, hero.sprite, new CursedBall.Thrown(), null);
         }
@@ -517,7 +564,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
 
         if (live) {
             live = false;
-            if (steppedOn) {
+            if (pickedUp) {
                 sure = true;
                 if (hero.hasTalent(Talent.HIDE_AND_SEEK)) {
                     Buff.prolong(hero, Invisibility.class, hero.pointsInTalent(Talent.HIDE_AND_SEEK));
@@ -819,6 +866,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     private static final String KICK = "kick";
     private static final String TAGGED = "tagged";
     private static final String LAST = "last";
+    private static final String THROWN_WITH = "thrown_with";
     private static final String ANSWERED = "answers";
     private static final String ARMOR = "armor_is_next";
     private static final String IN_A_ROW = "streak";
@@ -839,6 +887,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         bundle.put(KICK, kick);
         bundle.put(TAGGED, tagged);
         bundle.put(LAST, BallCurse.names(last));
+        if (thrownWith != null) bundle.put(THROWN_WITH, thrownWith.name());
         bundle.put(ANSWERED, answers);
         bundle.put(ARMOR, armorIsNext);
         bundle.put(IN_A_ROW, streak);
@@ -861,6 +910,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         tagged = bundle.getInt(TAGGED);
         last.clear();
         last.addAll(BallCurse.fromNames(bundle.getStringArray(LAST)));
+        thrownWith = BallCurse.fromName(bundle.getString(THROWN_WITH));
         answers = bundle.getInt(ANSWERED);
         armorIsNext = bundle.getBoolean(ARMOR);
         streak = bundle.getInt(IN_A_ROW);

@@ -1767,6 +1767,9 @@ public class GameScene extends PixelScene {
 			}
 		}
 
+		Item ball = OniHooks.ballAt(cell);
+		if (ball != null) objects.add(ball);
+
 		Heap heap = Dungeon.level.heaps.get(cell);
 		if (heap != null && heap.seen) objects.add(heap);
 
@@ -1788,6 +1791,7 @@ public class GameScene extends PixelScene {
 		for (Object obj : objects){
 			if (obj instanceof Hero)        names.add(((Hero) obj).className().toUpperCase(Locale.ENGLISH));
 			else if (obj instanceof Mob)    names.add(Messages.titleCase( ((Mob)obj).name() ));
+			else if (obj instanceof Item)   names.add(Messages.titleCase( ((Item)obj).name() ));
 			else if (obj instanceof Heap)   names.add(Messages.titleCase( ((Heap)obj).title() ));
 			else if (obj instanceof Plant)  names.add(Messages.titleCase( ((Plant) obj).name() ));
 			else if (obj instanceof Trap)   names.add(Messages.titleCase( ((Trap) obj).name() ));
@@ -1803,6 +1807,8 @@ public class GameScene extends PixelScene {
 			if (o instanceof Snake && !Document.ADVENTURERS_GUIDE.isPageRead(Document.GUIDE_SURPRISE_ATKS)){
 				GameScene.flashForDocument(Document.ADVENTURERS_GUIDE, Document.GUIDE_SURPRISE_ATKS);
 			}
+		} else if ( o instanceof Item ){
+			GameScene.show(new WndInfoItem((Item) o));
 		} else if ( o instanceof Heap && !((Heap) o).isEmpty() ){
 			GameScene.show(new WndInfoItem((Heap)o));
 		} else if ( o instanceof Plant ){
@@ -1854,6 +1860,9 @@ public class GameScene extends PixelScene {
 			} else if (objects.get(0) instanceof Mob) {
 				title = textLines.remove(0);
 				image = ((Mob) objects.get(0)).sprite();
+			} else if (objects.get(0) instanceof Item) {
+				title = textLines.remove(0);
+				image = new ItemSprite((Item) objects.get(0));
 			} else if (objects.get(0) instanceof Heap) {
 				title = textLines.remove(0);
 				image = new ItemSprite((Heap) objects.get(0));
@@ -1876,6 +1885,8 @@ public class GameScene extends PixelScene {
 				} else {
 					textLines.add(0, Messages.get(GameScene.class, "attack"));
 				}
+			} else if (objects.get(0) instanceof Item) {
+				textLines.add(0, Messages.get(GameScene.class, "pick_up"));
 			} else if (objects.get(0) instanceof Heap) {
 				switch (((Heap) objects.get(0)).type) {
 					case HEAP:

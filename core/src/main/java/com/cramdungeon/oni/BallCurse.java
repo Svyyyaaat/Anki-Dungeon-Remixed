@@ -129,11 +129,6 @@ public enum BallCurse {
             }
         }
 
-        private float blast() {
-            int depth = Dungeon.scalingDepth();
-            return 0.75f * Random.NormalIntRange(2 + depth, 8 + 3 * depth);
-        }
-
         @Override
         Object[] numbers() {
             int depth = Dungeon.scalingDepth();
@@ -540,6 +535,12 @@ public enum BallCurse {
         return Messages.get(BallCurse.class, key() + ".desc", numbers);
     }
 
+    /** What happens if it goes off on her. */
+    public String onHer() {
+        return Messages.get(BallCurse.class, key() + ".her",
+                Dungeon.hero == null ? 2 : Backfire.burning(Dungeon.hero));
+    }
+
     private String key() {
         return name().toLowerCase(Locale.ENGLISH);
     }
@@ -602,6 +603,12 @@ public enum BallCurse {
     }
 
     // --- numbers
+
+    /** What Explosive does to someone, without their armor. */
+    static float blast() {
+        int depth = Dungeon.scalingDepth();
+        return 0.75f * Random.NormalIntRange(2 + depth, 8 + 3 * depth);
+    }
 
     /**
      * H: one normal hit at her level. Less than that in the beginning: a throw takes no turn, so
