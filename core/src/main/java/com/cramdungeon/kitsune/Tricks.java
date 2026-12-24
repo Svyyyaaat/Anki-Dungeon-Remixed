@@ -240,7 +240,7 @@ final class Tricks {
         form.charged = true;
         hero.sprite.centerEmitter().start(MagicMissile.MagicParticle.ATTRACTING, 0.05f, 20);
         Sample.INSTANCE.play(Assets.Sounds.CHARGEUP);
-        hero.spendAndNext(Actor.TICK);
+        hero.spendAndNext(2 * Actor.TICK);
     }
 
     private static void beam(Hero hero, Shifted form, int cell) {
@@ -266,7 +266,7 @@ final class Tricks {
                 strike(hero, ch, 1.5f, new Eye.DeathGaze(), false);
             }
             Invisibility.dispel();
-            //charging it already took the turn
+            //charging it already took two turns
             hero.spendAndNext(0);
         });
     }

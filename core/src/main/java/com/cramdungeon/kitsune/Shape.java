@@ -58,7 +58,7 @@ public enum Shape {
     SNAKE(Snake.class, Power.DODGE),
     GNOLL(Gnoll.class, Power.FIRST_HIT),
     EXILE(GnollExile.class, Power.FIRST_HIT, Power.REACH),
-    SWARM(Swarm.class, Power.FLY, Power.SPLIT),
+    SWARM(Swarm.class, Power.FLY, Power.FLIES),
     CRAB(Crab.class, Power.FAST),
     HERMIT(HermitCrab.class, Power.SHELL),
     SLIME(Slime.class, Power.SQUISH),

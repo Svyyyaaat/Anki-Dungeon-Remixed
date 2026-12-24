@@ -9,11 +9,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.ArmorAbility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
-import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.FlameParticle;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
-import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.HeroIcon;
@@ -46,12 +44,7 @@ public class RealShape extends ArmorAbility {
     }
 
     static int damage(Hero hero) {
-        return 2 + hero.lvl / 6;
-    }
-
-    /** In percent of her health. */
-    static int heal(Hero hero) {
-        return 3 + hero.pointsInTalent(Talent.BLESSING);
+        return Math.max(1, hero.lvl / 2);
     }
 
     @Override
@@ -75,11 +68,6 @@ public class RealShape extends ArmorAbility {
         /** A right answer. */
         void answered() {
             final Hero hero = (Hero) target;
-            final int heal = Math.min(Math.max(1, Math.round(hero.HT * heal(hero) / 100f)), hero.HT - hero.HP);
-            if (heal > 0) {
-                hero.HP += heal;
-                hero.sprite.showStatusWithIcon(CharSprite.POSITIVE, Integer.toString(heal), FloatingText.HEALING);
-            }
             for (Mob mob : KitsuneHooks.visibleEnemies()) {
                 mob.sprite.emitter().burst(FlameParticle.FACTORY, 4);
                 KitsuneHooks.harm(mob, damage(hero));
@@ -112,7 +100,10 @@ public class RealShape extends ArmorAbility {
         @Override
         public String desc() {
             final Hero hero = (Hero) target;
-            return Messages.get(this, "desc", heal(hero), damage(hero), dispTurns());
+            final int less = 10 * hero.pointsInTalent(Talent.BLESSING);
+            return Messages.get(this, "desc", damage(hero))
+                    + (less > 0 ? " " + Messages.get(this, "blessed", less) : "")
+                    + "\n\n" + Messages.get(this, "left", dispTurns());
         }
 
         private static final String TURNS_IN_ALL = "turns";

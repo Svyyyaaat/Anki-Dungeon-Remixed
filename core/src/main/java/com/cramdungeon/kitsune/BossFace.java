@@ -23,6 +23,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Splash;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -34,6 +35,7 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Bundle;
+import com.watabou.utils.PathFinder;
 import com.watabou.utils.Random;
 
 import java.util.ArrayList;
@@ -92,6 +94,11 @@ public class BossFace extends ArmorAbility {
         }
         hero.sprite.operate(hero.pos);
         hero.spendAndNext(Actor.TICK);
+    }
+
+    static boolean isTengu(Hero hero) {
+        final Boss boss = hero.buff(Boss.class);
+        return boss != null && boss.face == Face.TENGU;
     }
 
     static void become(Hero hero, Face face) {
@@ -156,30 +163,41 @@ public class BossFace extends ArmorAbility {
             return immunities;
         }
 
-        /** Goo pumps itself up: every third hit is a big one. */
+        /** Goo pumps itself up: every second hit is a big one. */
         float strength() {
+            if (face == Face.DM300) return 1.5f;
             if (face != Face.GOO) return 1f;
             hits++;
             BuffIndicator.refreshHero();
-            if (hits % 3 != 0) return 1f;
+            if (hits % 2 != 0) return 1f;
             Camera.main.shake(2, 0.2f);
-            return 3f + 0.5f * points();
+            return 3f;
         }
 
-        void hit(Char enemy) {
+        void hit(Char enemy, int damage) {
+            if (face == Face.GOO && hits % 2 == 0) {
+                for (int i : PathFinder.NEIGHBOURS8) {
+                    final Char other = Actor.findChar(target.pos + i);
+                    if (other == enemy || !KitsuneHooks.isEnemy(other)) continue;
+                    if (other.sprite.visible) Splash.at(other.sprite.center(), 0xFF000000, 5);
+                    KitsuneHooks.harm(other, damage);
+                }
+            }
             if (face != Face.DM300) return;
             final int direction = enemy.pos - target.pos;
             if (!Dungeon.level.adjacent(target.pos, enemy.pos)) return;
             //after the hit itself
             KitsuneHooks.later(() -> {
-                if (KitsuneHooks.isEnemy(enemy)) KitsuneHooks.knock(enemy, direction, 2 + points());
+                if (KitsuneHooks.isEnemy(enemy)) KitsuneHooks.knock(enemy, direction, 2);
             });
         }
 
         int protect(int damage) {
-            if (face == Face.TENGU) {
+            if (face == Face.GOO) {
+                damage = Math.round(KitsuneHooks.squish((Hero) target, damage, 10) * (1f - 0.1f * points()));
+            } else if (face == Face.TENGU || face == Face.DM300) {
                 damage = Math.round(damage * (0.5f - 0.1f * points()));
-                KitsuneHooks.later(this::jumpAway);
+                if (face == Face.TENGU) KitsuneHooks.later(this::jumpAway);
             } else if (face == Face.KING) {
                 final Mob victim = KitsuneHooks.closest(target, Integer.MAX_VALUE, null);
                 if (victim != null) {
@@ -245,22 +263,11 @@ public class BossFace extends ArmorAbility {
         @Override
         public String desc() {
             final int points = target == null ? 0 : points();
-            final Object number;
-            switch (face) {
-                case GOO:
-                    number = Messages.decimalFormat("#.#", 3 + 0.5 * points);
-                    break;
-                case TENGU:
-                    number = 50 + 10 * points;
-                    break;
-                case DM300:
-                    number = 2 + points;
-                    break;
-                default:
-                    number = 50 + 10 * points;
+            String text = Messages.get(BossFace.class, face.name().toLowerCase(Locale.ENGLISH), 50 + 10 * points);
+            if (face == Face.GOO) {
+                if (points > 0) text += " " + Messages.get(BossFace.class, "goo_less", 10 * points);
+                text += " " + Messages.get(BossFace.class, hits % 2 == 0 ? "goo_later" : "goo_next");
             }
-            String text = Messages.get(BossFace.class, face.name().toLowerCase(Locale.ENGLISH), number);
-            if (face == Face.GOO) text += " " + Messages.get(BossFace.class, "goo_next", 3 - hits % 3);
             return text + "\n\n" + Messages.get(BossFace.class, "left", dispTurns());
         }
 

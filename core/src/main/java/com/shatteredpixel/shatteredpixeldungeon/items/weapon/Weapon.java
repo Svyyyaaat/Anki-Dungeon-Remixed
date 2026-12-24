@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.weapon;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.cramdungeon.oni.OniHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -328,7 +329,7 @@ abstract public class Weapon extends KindOfWeapon {
 			multi += 0.6f;
 		}
 
-		return multi;
+		return multi * KitsuneHooks.attackSpeed(owner);
 	}
 
 	@Override

@@ -847,7 +847,7 @@ public class Hero extends Char {
 				delay = ((Weapon)belongings.weapon).augment.delayFactor(delay);
 			}
 
-			return delay/speed;
+			return delay/speed/KitsuneHooks.attackSpeed(this);
 		}
 	}
 

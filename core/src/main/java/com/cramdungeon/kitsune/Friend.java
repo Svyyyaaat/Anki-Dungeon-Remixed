@@ -2,25 +2,31 @@ package com.cramdungeon.kitsune;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AllyBuff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Pushing;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.GhoulSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.SkeletonSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.SwarmSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.WraithSprite;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Bundle;
+import com.watabou.utils.PathFinder;
 import com.watabou.utils.Random;
+
+import java.util.ArrayList;
 
 /**
  * Someone a Kitsune called as a necromancer or a ghoul. It wanders around on its own and
- * fights, like a mirror image. There's only ever one of them.
+ * fights, like a mirror image. There's only ever one of them, other than the flies.
  */
 public abstract class Friend extends NPC {
 
@@ -38,7 +44,7 @@ public abstract class Friend extends NPC {
 
     static void call(Hero hero, Power trick, int cell) {
         for (Mob mob : Dungeon.level.mobs.toArray(new Mob[0])) {
-            if (mob instanceof Friend) mob.die(null);
+            if (mob instanceof Friend && !(mob instanceof Fly)) mob.die(null);
         }
         final Friend friend = trick == Power.WRAITH ? new Ghost() : trick == Power.GHOUL ? new Bro() : new Bones();
         friend.pos = cell;
@@ -47,6 +53,25 @@ public abstract class Friend extends NPC {
         CellEmitter.get(cell).burst(Speck.factory(Speck.WOOL), 4);
         Sample.INSTANCE.play(Assets.Sounds.BONES);
         Dungeon.level.occupyCell(friend);
+    }
+
+    /** One more fly for her swarm, right next to her. */
+    static void fly(Hero hero) {
+        if (!Shifted.can(hero, Power.FLIES)) return;
+        final ArrayList<Integer> cells = new ArrayList<>();
+        for (int i : PathFinder.NEIGHBOURS8) {
+            final int cell = hero.pos + i;
+            if (!Dungeon.level.solid[cell] && (Dungeon.level.passable[cell] || Dungeon.level.avoid[cell])
+                    && Actor.findChar(cell) == null) {
+                cells.add(cell);
+            }
+        }
+        if (cells.isEmpty()) return;
+        final Fly fly = new Fly();
+        fly.pos = Random.element(cells);
+        GameScene.add(fly, 1f);
+        Actor.add(new Pushing(fly, hero.pos, fly.pos));
+        Dungeon.level.occupyCell(fly);
     }
 
     @Override
@@ -143,6 +168,38 @@ public abstract class Friend extends NPC {
         @Override
         public int drRoll() {
             return super.drRoll() + Random.NormalIntRange(0, 4);
+        }
+    }
+
+    /** Comes when the Kitsune is hurt as a swarm of flies, and is gone when she isn't one anymore. */
+    public static class Fly extends Friend {
+        {
+            spriteClass = SwarmSprite.class;
+            HP = HT = 1;
+            defenseSkill = 5;
+            flying = true;
+            properties.remove(Property.UNDEAD);
+        }
+
+        @Override
+        protected boolean act() {
+            if (!Shifted.can(Dungeon.hero, Power.FLIES)) {
+                if (sprite != null && sprite.visible) CellEmitter.get(pos).burst(Speck.factory(Speck.WOOL), 3);
+                destroy();
+                if (sprite != null) sprite.killAndErase();
+                return true;
+            }
+            return super.act();
+        }
+
+        @Override
+        public int damageRoll() {
+            return Random.NormalIntRange(1, 4);
+        }
+
+        @Override
+        public int attackSkill(Char target) {
+            return 10;
         }
     }
 }

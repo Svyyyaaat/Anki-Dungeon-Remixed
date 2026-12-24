@@ -4,7 +4,7 @@ package com.cramdungeon.kitsune;
 enum Power {
 
     //always on
-    /** Monsters notice her later, sleeping ones don't at all. */
+    /** Monsters notice her later, sleeping ones don't at all. Surprise attacks are stronger. */
     SNEAKY,
     /** Hits make monsters bleed a bit. */
     BLEED,
@@ -14,11 +14,12 @@ enum Power {
     /** The weapon reaches a tile further. */
     REACH,
     FLY,
-    /** Half of a hit comes later. */
-    SPLIT,
+    /** A fly joins her whenever she's hurt. */
+    FLIES,
+    /** At everything: walking, attacking, dodging. */
     FAST,
     SHELL,
-    /** Huge hits get smaller. */
+    /** Hits get smaller, big ones the most. */
     SQUISH,
     /** Hits leave acid. */
     ACID,

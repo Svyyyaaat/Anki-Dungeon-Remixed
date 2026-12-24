@@ -34,7 +34,6 @@ import com.shatteredpixel.shatteredpixeldungeon.effects.Lightning;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Splash;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
-import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Viscosity;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.CursedWand;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfBlastWave;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Shocking;
@@ -44,6 +43,7 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.MissileSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.TenguSprite;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.BArray;
@@ -317,6 +317,10 @@ public final class KitsuneHooks {
         return Shifted.can(ch, Power.FAST) ? 1.5f : 1f;
     }
 
+    public static float attackSpeed(Char ch) {
+        return Shifted.can(ch, Power.FAST) ? 1.2f : 1f;
+    }
+
     /** Whether something other than levitation keeps her in the air. */
     public static boolean flies(Char ch) {
         return Shifted.can(ch, Power.FLY);
@@ -338,9 +342,9 @@ public final class KitsuneHooks {
     // --- fighting
 
     public static boolean canReach(Hero hero, Char enemy) {
+        if (hitsFromAfar(hero) && seesFromAfar(hero, enemy)) return true;
         final Shifted form = Shifted.of(hero);
         if (form == null) return false;
-        if (form.has(Power.STING) && stingReaches(hero, enemy)) return true;
         if (form.has(Power.REACH)) {
             //one tile further than the weapon, around corners too
             final int range = 1 + (hero.belongings.attackingWeapon() == null ? 1
@@ -356,7 +360,11 @@ public final class KitsuneHooks {
         return false;
     }
 
-    private static boolean stingReaches(Hero hero, Char enemy) {
+    private static boolean hitsFromAfar(Hero hero) {
+        return Shifted.can(hero, Power.STING) || BossFace.isTengu(hero);
+    }
+
+    private static boolean seesFromAfar(Hero hero, Char enemy) {
         return !Dungeon.level.adjacent(hero.pos, enemy.pos) && Dungeon.level.heroFOV[enemy.pos]
                 && new Ballistica(hero.pos, enemy.pos, Ballistica.PROJECTILE).collisionPos == enemy.pos;
     }
@@ -375,12 +383,12 @@ public final class KitsuneHooks {
 
     /** Her swing is over. Hits from afar have to get there first. */
     public static void swing(Hero hero, Char enemy, Runnable land) {
-        if (enemy == null || !Shifted.can(hero, Power.STING) || Dungeon.level.adjacent(hero.pos, enemy.pos)) {
+        if (enemy == null || !hitsFromAfar(hero) || Dungeon.level.adjacent(hero.pos, enemy.pos)) {
             land.run();
             return;
         }
         ((MissileSprite) hero.sprite.parent.recycle(MissileSprite.class)).reset(hero.sprite, enemy.sprite,
-                new Sting(), land::run);
+                BossFace.isTengu(hero) ? new TenguSprite.TenguShuriken() : new Sting(), land::run);
     }
 
     private static class Sting extends Item {
@@ -397,7 +405,8 @@ public final class KitsuneHooks {
     /** Multiplier for how well {@code defender} dodges. */
     public static float evasion(Char defender) {
         if (defender != Dungeon.hero) return 1f;
-        return Untouched.bonus(defender) * (Shifted.can(defender, Power.DODGE) ? 1.5f : 1f);
+        return Untouched.bonus(defender) * (Shifted.can(defender, Power.DODGE) ? 1.5f : 1f)
+                * (Shifted.can(defender, Power.FAST) ? 1.2f : 1f);
     }
 
     private static boolean blocked;
@@ -433,6 +442,7 @@ public final class KitsuneHooks {
                 Buff.affect(enemy, Greeted.class);
                 times *= 1.25f;
             }
+            if (form.has(Power.SNEAKY) && enemy instanceof Mob && ((Mob) enemy).surprisedBy(hero)) times *= 1.5f;
             if (form.has(Power.RAGE) && raging(hero)) times *= 1.5f;
             if (form.has(Power.STING) && !(hero.belongings.attackingWeapon() instanceof MissileWeapon)) times *= 0.75f;
         }
@@ -457,7 +467,7 @@ public final class KitsuneHooks {
     public static void hit(final Hero hero, final Char enemy, final int damage) {
         if (!is(hero) || enemy == hero) return;
         final BossFace.Boss boss = hero.buff(BossFace.Boss.class);
-        if (boss != null) boss.hit(enemy);
+        if (boss != null) boss.hit(enemy, damage);
 
         final Shifted form = Shifted.of(hero);
         if (form == null) return;
@@ -540,20 +550,21 @@ public final class KitsuneHooks {
         final BossFace.Boss boss = hero.buff(BossFace.Boss.class);
         if (boss != null && hit) damage = boss.protect(damage);
 
+        if (hit && hero.buff(RealShape.Goddess.class) != null) {
+            damage = Math.round(damage * (1f - 0.1f * hero.pointsInTalent(Talent.BLESSING)));
+        }
+
         final Shifted form = Shifted.of(hero);
         if (form == null) return damage;
         if (form.has(Power.TOUGH_RAGE) && raging(hero)) damage = Math.round(damage * 0.75f);
-        if (form.has(Power.SQUISH)) {
-            final int limit = Math.max(1, hero.HT / 5);
-            if (damage > limit) damage = limit + (damage - limit + 1) / 2;
-        }
-        if (form.has(Power.SPLIT) && hit && damage > 1) {
-            final int later = damage / 2;
-            damage -= later;
-            Buff.affect(hero, Viscosity.DeferedDamage.class).extend(later);
-            hero.sprite.showStatus(CharSprite.WARNING, Messages.get(Viscosity.class, "deferred", later));
-        }
+        if (form.has(Power.SQUISH)) damage = squish(hero, damage, 5);
         return damage;
+    }
+
+    /** Every hit gets smaller, big ones the most. None is more than one {@code part}th of her health. */
+    static int squish(Hero hero, int damage, int part) {
+        final int most = Math.max(1, hero.HT / part);
+        return Math.max(1, (int) Math.round(most * (1 - Math.exp(-damage / (double) most))));
     }
 
     /** A hero lost health. */
@@ -565,6 +576,7 @@ public final class KitsuneHooks {
         if (Shifted.can(hero, Power.THORNS) && Dungeon.level.adjacent(hero.pos, attacker.pos)) {
             harm(attacker, round(lost / 2f));
         }
+        if (Shifted.can(hero, Power.FLIES)) later(() -> Friend.fly(hero));
         final RealShape.Goddess goddess = hero.buff(RealShape.Goddess.class);
         if (goddess != null) goddess.touched(attacker);
     }
