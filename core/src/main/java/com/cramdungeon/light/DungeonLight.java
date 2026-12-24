@@ -526,6 +526,7 @@ public final class DungeonLight {
         script.uStep.value2f(1f / small.width(), 0);
         quad(script, -1, -1, 1, 1, width / (float) small.width(), height / (float) small.height());
         Target before = glow;
+        glowing &= before.isThere();
         glow = lastGlow;
         lastGlow = before;
         glow.start(width, height);
