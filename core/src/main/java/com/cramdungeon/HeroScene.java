@@ -116,7 +116,7 @@ public class HeroScene extends Group {
 		MAGE	(HeroClass.MAGE,		15, 24, 7, 17, 2, true,  true,  false, Air.EMBER, Air.EMBER),
 		ROGUE	(HeroClass.ROGUE,		14, 31, 7, 16, 2, true,  true,  true,  Air.DUST,  Air.DUST),
 		HUNTRESS(HeroClass.HUNTRESS,	21, 25, 13, 17, 2, false, false, true,  Air.LEAF,  Air.DUST),
-		DUELIST	(HeroClass.DUELIST,		32, 22, 14, 16, 2, false, false, true,  Air.PETAL, Air.DUST),
+		DUELIST	(HeroClass.DUELIST,		21, 22, 14, 16, 2, false, false, true,  Air.PETAL, Air.DUST),
 		CLERIC	(HeroClass.CLERIC,		15, 25, 7, 17, 2, false, false, true,  Air.DUST,  Air.DUST),
 		ONI		(HeroClass.ONI,			44, 30, 28, 24, 3, true,  true,  false, Air.SNOW,  Air.SNOW),
 		KITSUNE	(HeroClass.KITSUNE,		44, 34, 24, 28, 2, false, false, true,  Air.LEAF,  Air.DUST);
@@ -163,7 +163,7 @@ public class HeroScene extends Group {
 		//if what is in the air gets round when it's out of focus. Where the hero's thing lies
 		//around, everything is made of squares
 		boolean discs() {
-			return this == ROGUE || this == DUELIST || this == CLERIC || this == KITSUNE;
+			return this == ROGUE || this == CLERIC || this == KITSUNE;
 		}
 
 		//how many monsters they can turn into
