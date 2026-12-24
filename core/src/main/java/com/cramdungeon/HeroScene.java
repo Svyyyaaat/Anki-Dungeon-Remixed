@@ -113,7 +113,7 @@ public class HeroScene extends Group {
 		//the hero's picture: size and where their feet are, how many views. Then if the light
 		//is a fire, and if there are pictures of the changing light and of beams
 		WARRIOR	(HeroClass.WARRIOR,		26, 23, 18, 17, 2, false, true,  false, Air.SNOW,  Air.SNOW),
-		MAGE	(HeroClass.MAGE,		22, 30, 7, 21, 2, true,  true,  false, Air.EMBER, Air.EMBER),
+		MAGE	(HeroClass.MAGE,		15, 24, 7, 17, 2, true,  true,  false, Air.EMBER, Air.EMBER),
 		ROGUE	(HeroClass.ROGUE,		14, 31, 7, 16, 2, true,  true,  true,  Air.DUST,  Air.DUST),
 		HUNTRESS(HeroClass.HUNTRESS,	27, 25, 13, 17, 2, false, false, true,  Air.LEAF,  Air.DUST),
 		DUELIST	(HeroClass.DUELIST,		32, 22, 14, 16, 2, false, false, true,  Air.PETAL, Air.DUST),
@@ -163,7 +163,7 @@ public class HeroScene extends Group {
 		//if what is in the air gets round when it's out of focus. Where the hero's thing lies
 		//around, everything is made of squares
 		boolean discs() {
-			return this != WARRIOR && this != ONI;
+			return this != WARRIOR && this != MAGE && this != ONI;
 		}
 
 		//how many monsters they can turn into
