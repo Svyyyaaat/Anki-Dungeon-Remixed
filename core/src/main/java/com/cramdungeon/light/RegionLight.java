@@ -137,9 +137,11 @@ final class RegionLight implements Cloneable {
 
         r = CITY;
         r.sky = rgb(.13f, .14f, .225f);
-        r.first = r.second = rgb(2.5f, 1.32f, .52f);
+        r.first = r.second = rgb(2.2f, 1.16f, .46f);
         r.above = STONE;
-        r.fall = rgb(.66f, .92f, .98f);
+        r.fall = rgb(.46f, .64f, .69f);
+        //a lot of what is there is white
+        r.lamp = rgb(.62f, .54f, .43f);
         r.height = 1.8f;
         r.wide = 2.2f;
         r.top = .2f;
@@ -152,7 +154,7 @@ final class RegionLight implements Cloneable {
         r.bright = rgb(1.05f, 1, .93f);
 
         r = HALLS;
-        r.sky = rgb(.175f, .105f, .15f);
+        r.sky = rgb(.235f, .145f, .20f);
         r.first = r.second = rgb(2.6f, .88f, .30f);
         r.firstLook = r.secondLook = RED_TORCH;
         r.cracks = true;
@@ -165,7 +167,7 @@ final class RegionLight implements Cloneable {
         r.deep = rgb(.06f, .008f, .004f);
         r.haze = rgb(.050f, .010f, .016f);
         r.spark = rgb(1, .35f, .1f);
-        r.lamp = rgb(.80f, .60f, .5f);
+        r.lamp = rgb(.92f, .69f, .58f);
         r.shade = rgb(1.03f, .9f, 1.08f);
         r.bright = rgb(1.06f, .98f, .94f);
         r.bounce = .55f;
