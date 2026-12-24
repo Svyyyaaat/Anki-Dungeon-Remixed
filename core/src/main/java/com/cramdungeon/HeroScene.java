@@ -163,7 +163,7 @@ public class HeroScene extends Group {
 		//if what is in the air gets round when it's out of focus. Where the hero's thing lies
 		//around, everything is made of squares
 		boolean discs() {
-			return this == ROGUE || this == CLERIC || this == KITSUNE;
+			return this == ROGUE || this == KITSUNE;
 		}
 
 		//how many monsters they can turn into
