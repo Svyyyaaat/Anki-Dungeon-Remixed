@@ -46,6 +46,9 @@ public class HeroSprite extends CharSprite {
 	private static final int FRAME_HEIGHT	= 15;
 	
 	private static final int RUN_FRAMERATE	= 20;
+
+	//Cram Dungeon: the camera glides after the hero, 1 / this many seconds behind
+	private static final float WALK_FOLLOW	= 8f;
 	
 	private static TextureFilm tiers;
 	
@@ -134,7 +137,7 @@ public class HeroSprite extends CharSprite {
 		if (ch != null && ch.flying) {
 			play( fly );
 		}
-		Camera.main.panFollow(this, 20f);
+		Camera.main.panFollow(this, WALK_FOLLOW);
 	}
 
 	@Override
@@ -149,7 +152,7 @@ public class HeroSprite extends CharSprite {
 	public void jump( int from, int to, float height, float duration,  Callback callback ) {
 		super.jump( from, to, height, duration, callback );
 		play( fly );
-		Camera.main.panFollow(this, 20f);
+		Camera.main.panFollow(this, WALK_FOLLOW);
 	}
 
 	public synchronized void read() {

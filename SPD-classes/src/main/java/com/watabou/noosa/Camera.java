@@ -166,6 +166,8 @@ public class Camera extends Gizmo {
 	//camera moves at a speed such that it will pan to its current target in 1/intensity seconds
 	//keep in mind though that this speed is constantly decreasing, so actual pan time is higher
 	float panIntensity = 0f;
+	//how fast it moves right now, in pixels per second
+	private final PointF panSpeed = new PointF();
 
 	//what percentage of the screen to ignore when follow panning.
 	// 0% means always keep in the center, 50% would mean pan until target is within center 50% of screen
@@ -207,10 +209,17 @@ public class Camera extends Gizmo {
 				panY = 0;
 			}
 
-			panX *= Math.min(1f, Game.elapsed * panIntensity);
-			panY *= Math.min(1f, Game.elapsed * panIntensity);
+			//Cram Dungeon: like on a soft spring, which never changes its speed at once.
+			// While its target moves it stays as far behind as it did before, for the same intensity.
+			float stiff = 2f * panIntensity;
+			float left = (float)Math.exp( -stiff * Game.elapsed );
+			float stepX = (panSpeed.x - stiff * panX) * Game.elapsed;
+			float stepY = (panSpeed.y - stiff * panY) * Game.elapsed;
+			panSpeed.set( (panSpeed.x - stiff * stepX) * left, (panSpeed.y - stiff * stepY) * left );
 
-			scroll.offset(panX, panY);
+			scroll.offset( panX + (stepX - panX) * left, panY + (stepY - panY) * left );
+		} else {
+			panSpeed.set( 0, 0 );
 		}
 		
 		if ((shakeTime -= Game.elapsed) > 0) {

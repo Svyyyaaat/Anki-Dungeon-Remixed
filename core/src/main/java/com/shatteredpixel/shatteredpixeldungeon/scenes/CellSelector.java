@@ -83,7 +83,11 @@ public class CellSelector extends ScrollArea {
 			
 		} else {
 			
-			PointF p = Camera.main.screenToCamera( (int) event.current.x, (int) event.current.y );
+			//Cram Dungeon: what was there when the finger came down, as the camera may have moved on since then
+			int x = (int) (event.current.x + (downScroll.x - Camera.main.scroll.x) * Camera.main.zoom);
+			int y = (int) (event.current.y + (downScroll.y - Camera.main.scroll.y) * Camera.main.zoom);
+
+			PointF p = Camera.main.screenToCamera( x, y );
 
 			//Prioritizes a sprite if it and a tile overlap, so long as that sprite isn't more than 4 pixels into another tile.
 			//The extra check prevents large sprites from blocking the player from clicking adjacent tiles
@@ -120,8 +124,8 @@ public class CellSelector extends ScrollArea {
 			}
 			
 			select( ((DungeonTilemap)target).screenToTile(
-				(int) event.current.x,
-				(int) event.current.y,
+				x,
+				y,
 					true ), event.button );
 		}
 	}
@@ -172,6 +176,8 @@ public class CellSelector extends ScrollArea {
 		}
 	}
 	
+	private final PointF downScroll = new PointF();
+
 	private boolean pinching = false;
 	private PointerEvent another;
 	private float startZoom;
@@ -179,6 +185,7 @@ public class CellSelector extends ScrollArea {
 	
 	@Override
 	protected void onPointerDown( PointerEvent event ) {
+		downScroll.set( Camera.main.scroll );
 		camera.edgeScroll.set(-1);
 		if (event != curEvent && another == null) {
 					
