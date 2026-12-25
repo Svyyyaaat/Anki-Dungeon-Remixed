@@ -62,7 +62,7 @@ final class Turning {
         Texture.activate(0);
         Texture.clear();
         Gdx.gl.glBindTexture(GL20.GL_TEXTURE_2D, patch);
-        Gdx.gl.glPixelStorei(GL20.GL_UNPACK_ALIGNMENT, 4);
+        Gdx.gl.glPixelStorei(GL20.GL_UNPACK_ALIGNMENT, 1);
         Gdx.gl.glTexImage2D(GL20.GL_TEXTURE_2D, 0, GL20.GL_RGBA, width, height, 0, GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, pixels);
         for (int kind : new int[]{GL20.GL_TEXTURE_MIN_FILTER, GL20.GL_TEXTURE_MAG_FILTER}) Gdx.gl.glTexParameteri(GL20.GL_TEXTURE_2D, kind, GL20.GL_NEAREST);
         for (int kind : new int[]{GL20.GL_TEXTURE_WRAP_S, GL20.GL_TEXTURE_WRAP_T}) Gdx.gl.glTexParameteri(GL20.GL_TEXTURE_2D, kind, GL20.GL_CLAMP_TO_EDGE);

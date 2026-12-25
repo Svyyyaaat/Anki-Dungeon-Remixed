@@ -67,6 +67,11 @@ public class Quad {
 		Gdx.gl.glBindBuffer(Gdx.gl.GL_ELEMENT_ARRAY_BUFFER, 0);
 	}
 
+	//Cram Dungeon: the phone has thrown everything away, they get a new number the next time
+	public static void forgetIndices(){
+		bufferIndex = -1;
+	}
+
 	public static void bindIndices(){
 		Gdx.gl.glBindBuffer(Gdx.gl.GL_ELEMENT_ARRAY_BUFFER, bufferIndex);
 	}

@@ -85,6 +85,11 @@ public class Texture {
 	public void bitmap( Pixmap pixmap ) {
 		bind();
 		
+		//Cram Dungeon: there is nothing between the rows of a pixmap. Whoever loaded something before may have
+		// told the phone otherwise, and then it reads past the end of a picture without transparency, which
+		// can crash the game
+		Gdx.gl.glPixelStorei( Gdx.gl.GL_UNPACK_ALIGNMENT, 1 );
+		
 		Gdx.gl.glTexImage2D(
 				Gdx.gl.GL_TEXTURE_2D,
 				0,

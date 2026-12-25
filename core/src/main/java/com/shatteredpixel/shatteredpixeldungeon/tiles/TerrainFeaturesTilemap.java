@@ -47,7 +47,9 @@ public class TerrainFeaturesTilemap extends DungeonTilemap {
 		this.plants = plants;
 		this.traps = traps;
 
-		if (Dungeon.level != null) {
+		//Cram Dungeon: the journal makes one too, and then the level may be one that was never shown
+		if (Dungeon.level != null && DungeonTileSheet.tileVariance != null
+				&& DungeonTileSheet.tileVariance.length >= Dungeon.level.length()) {
 			map(Dungeon.level.map, Dungeon.level.width());
 		}
 

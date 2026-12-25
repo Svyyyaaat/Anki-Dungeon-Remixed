@@ -152,8 +152,10 @@ public final class DungeonLight {
         if (Math.max(level.width(), level.height()) * SIZE > largest()) return null;
         try {
             return current = new DungeonLight(level, tiles, region);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            //too little memory, or a phone that doesn't understand it: the game looks like it did without it
             Game.reportException(e);
+            current = null;
             slow = 2;
             return null;
         }
@@ -296,7 +298,7 @@ public final class DungeonLight {
                 ByteBuffer pixels = baked.getPixels();
                 ((Buffer) pixels).position(area[1] * SIZE * baked.getWidth() * 4);
                 bakedTexture.bind();
-                Gdx.gl.glPixelStorei(GL20.GL_UNPACK_ALIGNMENT, 4);
+                Gdx.gl.glPixelStorei(GL20.GL_UNPACK_ALIGNMENT, 1);
                 Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, area[1] * SIZE, baked.getWidth(), (area[3] - area[1]) * SIZE,
                         GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, pixels);
                 ((Buffer) pixels).position(0);
@@ -410,7 +412,7 @@ public final class DungeonLight {
 
     private static void upload(com.badlogic.gdx.graphics.Texture texture, Pixmap pixmap) {
         texture.bind();
-        Gdx.gl.glPixelStorei(GL20.GL_UNPACK_ALIGNMENT, 4);
+        Gdx.gl.glPixelStorei(GL20.GL_UNPACK_ALIGNMENT, 1);
         Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, 0, pixmap.getWidth(), pixmap.getHeight(), GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, pixmap.getPixels());
     }
 
@@ -446,6 +448,28 @@ public final class DungeonLight {
             ready = false;
             return;
         }
+        try {
+            draw(fog, characters, ground, raised, shining);
+        } catch (RuntimeException | Error e) {
+            giveUp(e);
+        }
+    }
+
+    /** Something went wrong. That is no reason to end the game, it can go on without the light. */
+    private void giveUp(Throwable reason) {
+        Game.reportException(reason);
+        slow = 2;
+        ready = gathers = drawing = false;
+        Target.stop();
+        Blending.only(Blending.ALL);
+        Blending.useDefault();
+        Gdx.gl.glClearColor(0, 0, 0, 1);
+        Texture.activate(0);
+        Texture.clear();
+        lit(null);
+    }
+
+    private void draw(FogOfWar fog, Group characters, LitLayer ground, LitLayer raised, Group... shining) {
         watchSpeed();
         followChanges();
         followSight();

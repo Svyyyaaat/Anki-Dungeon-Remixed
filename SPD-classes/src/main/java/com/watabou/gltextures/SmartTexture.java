@@ -96,6 +96,8 @@ public class SmartTexture extends Texture {
 	
 	public void reload() {
 		id = -1;
+		//Cram Dungeon: the new number may be the one that was used last before the phone threw everything away
+		Texture.clear();
 		generate();
 	}
 	

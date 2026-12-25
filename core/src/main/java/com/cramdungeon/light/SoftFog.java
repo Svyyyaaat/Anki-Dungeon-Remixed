@@ -95,7 +95,7 @@ public final class SoftFog {
         Texture.activate(0);
         Texture.clear();
         texture.bind();
-        Gdx.gl.glPixelStorei(GL20.GL_UNPACK_ALIGNMENT, 4);
+        Gdx.gl.glPixelStorei(GL20.GL_UNPACK_ALIGNMENT, 1);
         ((Buffer) now).position(from * width * 4);
         Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, from, width, until - from, GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, now);
         ((Buffer) now).position(0);

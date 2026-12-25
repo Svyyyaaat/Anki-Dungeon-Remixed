@@ -111,6 +111,8 @@ public class Game implements ApplicationListener {
 
 		//refreshes texture and vertex data stored on the gpu
 		versionContextRef = Gdx.graphics.getGLVersion();
+		//Cram Dungeon: these are gone too, in case the game wasn't paused before
+		Script.reset();
 		Blending.useDefault();
 		TextureCache.reload();
 		Vertexbuffer.reload();
@@ -128,6 +130,7 @@ public class Game implements ApplicationListener {
 		// This checks that by seeing if GLVersion has a new object reference
 		if (versionContextRef != Gdx.graphics.getGLVersion()) {
 			versionContextRef = Gdx.graphics.getGLVersion();
+			Script.reset();
 			Blending.useDefault();
 			TextureCache.reload();
 			Vertexbuffer.reload();

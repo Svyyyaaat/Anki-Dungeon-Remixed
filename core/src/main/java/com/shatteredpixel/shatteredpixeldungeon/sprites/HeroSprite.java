@@ -198,11 +198,12 @@ public class HeroSprite extends CharSprite {
 	@Override
 	public void draw() {
 		if (drawSkin()) return;
-		boolean hasTails = tails != null && ch instanceof Hero;
-		if (frame != null && (hasTails || hair != null)) {
+		//a disguise may come off while this is drawn
+		Image tails = ch instanceof Hero ? this.tails : null, hair = this.hair;
+		if (frame != null && (tails != null || hair != null)) {
 			//her shadow, then the tails, then her: the shadow must not land on the tails
 			drawShadow();
-			if (hasTails) drawTails( ((Hero) ch).tails );
+			if (tails != null) drawTails( tails, ((Hero) ch).tails );
 			if (hair != null) drawBehind( hair, BackLayer.frame( this ), 0, 0 );
 			drawWithoutShadow();
 		} else {
@@ -220,7 +221,7 @@ public class HeroSprite extends CharSprite {
 		return outlines;
 	}
 
-	private void drawTails( int count ) {
+	private void drawTails( Image tails, int count ) {
 		int[] off = Kitsune.frameOffset( BackLayer.frame( this ) );
 		if (off == null) return;
 

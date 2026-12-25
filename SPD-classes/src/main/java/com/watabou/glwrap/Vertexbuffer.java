@@ -98,8 +98,8 @@ public class Vertexbuffer {
 
 	public void delete(){
 		synchronized (buffers) {
-			Gdx.gl.glDeleteBuffer( id );
-			buffers.remove(this);
+			//Cram Dungeon: only once, as the number may belong to another one by now
+			if (buffers.remove(this)) Gdx.gl.glDeleteBuffer( id );
 		}
 	}
 
@@ -113,7 +113,10 @@ public class Vertexbuffer {
 
 	public static void reload(){
 		synchronized (buffers) {
+			//Cram Dungeon: the old numbers mean nothing any more. If they were kept, a new one could get the same
+			Quad.forgetIndices();
 			for (Vertexbuffer buf : buffers) {
+				buf.id = Gdx.gl.glGenBuffer();
 				buf.updateVertices();
 				buf.updateGLData();
 			}
