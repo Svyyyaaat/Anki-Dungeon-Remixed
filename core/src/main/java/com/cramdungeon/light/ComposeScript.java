@@ -86,7 +86,9 @@ public class ComposeScript extends NoosaScript {
             "    vec2 at = (floor(gl_FragCoord.xy) + .5) * uGlowing.yz;\n" +
             "    vec3 shine = texture2D(uGlow, at).rgb;\n" +
             "    shine *= shine * uGlowing.x;\n" +
-            "    light += capped(shine, .8) * (1. - m.a);\n" +
+            //blue on top of the warm light of a torch would only be white: where it's bright already, the torch outshines it
+            "    float cool = clamp(1. - 2. * shine.r / max(shine.b, .001), 0., 1.);\n" +
+            "    light += capped(shine, .8) * (1. - m.a) / (1. + cool * 4. * here);\n" +
             "  }\n" +
             //what isn't in sight is as the hero remembers it: no fire burns there, all is in the same quiet light
             "  float now = clamp(1. - texture2D(uFog, pixel * uFogSize).a * uPast, 0., 1.);\n" +
