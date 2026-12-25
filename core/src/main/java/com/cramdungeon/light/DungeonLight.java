@@ -693,14 +693,12 @@ public final class DungeonLight {
         color(ground.uShade, region.shade, 1);
         color(ground.uBright, region.bright, 1);
         color(ground.uMood, mood, 1);
-        ground.uCalm.value1f(slow == 0 ? 1 : 0);
         color(ground.uWater, region.water, 1);
         color(ground.uDeep, region.deep, 1);
         color(ground.uHaze, region.haze, 1);
         color(ground.uAlgae, region.algae, 1);
         ground.uPast.value3f(region.least(0), region.least(1), region.least(2));
         ground.uWhat.value4f(misty ? 1 : 0, region.lava ? 1 : 0, region.cracks ? above : 0, 0);
-        color(ground.uPool, region.pool, .82f);
         quad(ground, -1, -1, 1, 1, view.width, view.height);
         Gdx.gl.glViewport(0, view.height, view.width, view.height);
         RaisedScript raised = (RaisedScript) lit(RaisedScript.class);
@@ -711,7 +709,6 @@ public final class DungeonLight {
         color(raised.uShade, region.shade, 1);
         color(raised.uBright, region.bright, 1);
         color(raised.uMood, mood, 1);
-        raised.uCalm.value1f(slow == 0 ? 1 : 0);
         raised.uPast.value3f(region.least(0), region.least(1), region.least(2));
         quad(raised, -1, -1, 1, 1, view.width, view.height);
     }
@@ -863,7 +860,7 @@ public final class DungeonLight {
     void stand(Visual visual) {
         stand(feetX(visual), feetZ(visual));
         //things can be told by their color, such as potions
-        if (visual instanceof ItemSprite) ((LitSpriteScript) NoosaScript.get()).own(.8f, 1, .55f);
+        if (visual instanceof ItemSprite) ((LitSpriteScript) NoosaScript.get()).own(.9f);
     }
 
     void stand(float x, float z) {
@@ -907,7 +904,7 @@ public final class DungeonLight {
         }
         LitSpriteScript script = (LitSpriteScript) NoosaScript.get();
         script.light(soft, ways[0], colors[0], ways[1], colors[1]);
-        script.own(.80f, 1, 1);
+        script.own(.68f);
         if (glows) {
             script.glow((x * SIZE - view.x) / GLOW / glow.width(), (z * SIZE - 4 - view.y) / GLOW / glow.height(), GLOWING, 5f / glow.width());
         } else {

@@ -5,7 +5,7 @@ import com.watabou.noosa.NoosaScript;
 
 /**
  * Draws tiles with less color of their own, so that everything in a room takes the color of the light.
- * What matters keeps its color: doors, and in a mine what can be mined.
+ * What can only be told by its color keeps it: crystal doors, and in a mine what can be mined.
  */
 public class TileScript extends CanvasScript {
 
@@ -39,10 +39,10 @@ public class TileScript extends CanvasScript {
             "  if (uHot > .5 && c.r > .3 && (c.g < c.r * .2 || c.r > .9 && c.g > .85)) some = 1.;\n" +
             "  return mix(vec3(dot(c, vec3(.3, .55, .15))), c, some);\n" +
             "}\n" +
-            //how much the doors in the usual sheet keep, the plain ones as well as those with a lock or of crystal
+            //crystal doors in the usual sheet
             "float doors(vec2 uv) {\n" +
             "  vec2 at = uv * 16., tile = floor(at);\n" +
-            "  return tile.y == 7. && tile.x < 4. || tile.y == 13. && at.y < 13.35 || tile.y == 14. && tile.x < 6. ? .85 : 0.;\n" +
+            "  return tile.y == 7. && tile.x == 3. || tile.y == 13. && tile.x > 11. && at.y < 13.35 || tile.y == 14. && (tile.x == 2. || tile.x == 5.) ? .9 : 0.;\n" +
             "}\n";
 
     @Override

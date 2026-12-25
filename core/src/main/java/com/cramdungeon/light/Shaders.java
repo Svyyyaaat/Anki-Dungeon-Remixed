@@ -31,32 +31,27 @@ final class Shaders {
             "  return mix(mix(vec3(l), c, .95) * uPast, c, now);\n" +
             "}\n";
 
-    /**
-     * One color for all shadows of a place, and how things look in light and in shadow: where it is dark, their
-     * pattern is faint and everything has the color of the shadows, and only light brings it out. What is very
-     * different from the ground around it or has a strong color, such as a trap, can be seen just as well in the dark.
-     */
-    static final String MOOD =
-            "uniform vec3 uMood;\n" + //as bright as white
-            "vec3 mood(vec3 c, float some) { return mix(c, dot(c, vec3(.3, .55, .15)) * uMood, some); }\n" +
-            "float lit(vec3 light) { return smoothstep(.45, 1.5, dot(light, vec3(.3, .55, .15))); }\n" +
-            //what a thing looks like, how bright it is around there, and the light, if someone sees it now
-            "vec3 paint(vec3 own, float around, vec3 light, float now) {\n" +
-            "  float lit = lit(light), l = dot(own, vec3(.3, .55, .15));\n" +
-            "  float most = max(max(own.r, own.g), own.b), strong = smoothstep(.3, .6, (most - min(min(own.r, own.g), own.b)) / max(most, .1));\n" +
-            "  float want = around + (l - around) * mix(.45, 1.08, max(lit * now, max(strong, smoothstep(.10, .26, abs(l - around)))));\n" +
-            "  return own * want / max(l, .02) * mood(light, mix(.55, .08, lit) * (1. - .7 * strong)) * (.94 + .15 * lit);\n" +
-            "}\n";
-
     /** Bright light doesn't just turn white, and dark places are a little colder than bright ones. */
     static final String TONE =
             "uniform vec3 uShade;\n" +
             "uniform vec3 uBright;\n" +
+            "uniform vec3 uMood;\n" +
             "vec3 tone(vec3 c) {\n" +
             "  c *= 1.95;\n" +
             "  c = c * (1. + c * .12) / (1. + c * .62);\n" +
             "  float l = dot(c, vec3(.3, .55, .15));\n" +
             "  c = mix(vec3(l), c, 1.16) * mix(uShade, uBright, smoothstep(0., .55, l));\n" +
             "  return pow(max(c, 0.), vec3(.88));\n" +
+            "}\n" +
+            //one color for all shadows of a place; it is as bright as white
+            "vec3 mood(vec3 c, float some) { return mix(c, dot(c, vec3(.3, .55, .15)) * uMood, some); }\n" +
+            //how things look in light and in shadow: where it is dark, their pattern is fainter, they have less color of
+            //their own and more of the shadows', and light brings it all out; see also TileScript
+            "vec3 paint(vec3 own, vec3 light) {\n" +
+            "  float lit = smoothstep(.16, .85, dot(light, vec3(.3, .55, .15)));\n" +
+            "  float l = dot(own, vec3(.3, .55, .15));\n" +
+            "  float want = mix(.29 + (l - .29) * .42, .18 + (l - .18) * 1.14, lit);\n" +
+            "  vec3 g = mix(vec3(l), own, mix(.72, 1., lit)) * max(want, 0.) / max(l, .03) * smoothstep(.0, .05, l);\n" +
+            "  return g * mood(light, mix(.45, .10, lit)) * (.46 + .66 * lit);\n" +
             "}\n";
 }

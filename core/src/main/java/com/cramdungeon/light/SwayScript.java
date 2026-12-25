@@ -55,13 +55,13 @@ public class SwayScript extends CanvasScript {
             "  vec2 tile = floor(uv * uTiles);\n" +
             "  float plant = 0., above = 0., light = 1., keep = uOwn;\n" +
             "  if (uKind < 1.5) {\n" + //traps, plants, high grass, trampled grass, short grass; the first two can be told by their color
-            "    keep = tile.y < 7.5 ? .92 : max(uOwn, tile.x < 6. ? .62 : tile.y == 13. ? .8 : 0.);\n" +
+            "    if (tile.y < 7.5 || tile.y == 13.) keep = 1.;\n" +
             "    if (tile.y == 7.) plant = tile.x == 0. || tile.x == 4. || tile.x == 12. ? 0. : .7;\n" +
             "    else if (tile.y > 7. && tile.y < 13. && tile.x < 6.) plant = tile.x < 2. ? 1. : tile.x < 4. ? .5 : .0;\n" +
             "  } else if (uKind < 2.5) {\n" +
-            "    if (tile.x < 4.) { plant = mod(tile.x, 2.) < .5 ? 1. : .5; keep = max(uOwn, .62); }\n" +
+            "    if (tile.x < 4.) plant = mod(tile.x, 2.) < .5 ? 1. : .5;\n" +
             "  } else if (tile.y == 14. && (tile.x == 10. || tile.x == 11. || tile.x == 13. || tile.x == 14.)) {\n" +
-            "    plant = tile.x == 10. || tile.x == 13. ? 1. : .5; above = 1.; keep = max(uOwn, .62);\n" +
+            "    plant = tile.x == 10. || tile.x == 13. ? 1. : .5; above = 1.;\n" +
             "  } else {\n" + //the tops of the walls, also next to doors
             "    vec2 at = (uv * uTiles - tile) * 16.;\n" +
             "    if (tile.y > 8.5 && tile.y < 12.5 || tile.y == 13. && at.y > 5. || tile.y == 14. && tile.x < 2.5 && abs(at.x - 8.) > 5.) light = " + TOPS + ";\n" +
