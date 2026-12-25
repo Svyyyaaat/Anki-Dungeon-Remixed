@@ -12,7 +12,7 @@ public class DevelopScript extends NoosaScript {
     final Uniform uLayers = uniform("uLayers"), uLight = uniform("uLight"), uKinds = uniform("uKinds"), uNoise = uniform("uNoise"),
             uView = uniform("uView"), uPixel = uniform("uPixel"), uSize = uniform("uSize"), uTime = uniform("uTime"),
             uShade = uniform("uShade"), uBright = uniform("uBright"), uWater = uniform("uWater"), uDeep = uniform("uDeep"),
-            uHaze = uniform("uHaze"), uAlgae = uniform("uAlgae"), uPast = uniform("uPast"), uWhat = uniform("uWhat");
+            uHaze = uniform("uHaze"), uAlgae = uniform("uAlgae"), uPast = uniform("uPast"), uReal = uniform("uReal"), uWhat = uniform("uWhat");
 
     /** Light at a point of the picture. */
     static final String LIGHT =
@@ -21,6 +21,29 @@ public class DevelopScript extends NoosaScript {
             "vec3 lightAt(vec2 at) {\n" +
             "  vec3 light = texture2D(uLight, at * uPixel.zw).rgb;\n" +
             "  return light * light * 4.;\n" +
+            "}\n";
+
+    /**
+     * Bricks catch the light on the side that faces it, and what is lit gives some of its own color to what is next to it.
+     * That comes from less than a tile away, so never through a wall, and only from what is in sight.
+     */
+    private static final String REAL =
+            "uniform float uReal;\n" +
+            "float gray(vec3 c) { return dot(c, vec3(.3, .55, .15)); }\n" +
+            "vec3 ownAt(vec2 at) { vec4 g = texture2D(uLayers, at * uPixel.xy); return g.rgb * step(.5, g.a); }\n" +
+            "vec3 shine(vec2 at) {\n" +
+            "  vec4 light = texture2D(uLight, at * uPixel.zw);\n" +
+            "  return ownAt(at) * light.rgb * light.rgb * 4. * light.a;\n" +
+            "}\n" +
+            "vec3 real(vec3 own, vec2 at, vec3 light, float now) {\n" +
+            "  vec3 c = own * light;\n" +
+            "  if (now * uReal < .01) return c;\n" +
+            "  float bright = gray(light);\n" +
+            "  vec2 to = vec2(gray(lightAt(at + vec2(3, 0))) - gray(lightAt(at - vec2(3, 0))), gray(lightAt(at + vec2(0, 3))) - gray(lightAt(at - vec2(0, 3))));\n" +
+            "  vec2 up = vec2(gray(ownAt(at + vec2(1, 0))) - gray(ownAt(at - vec2(1, 0))), gray(ownAt(at + vec2(0, 1))) - gray(ownAt(at - vec2(0, 1))));\n" +
+            "  float facing = clamp(-dot(up, to / (length(to) + .12)) * 2.2, -.45, .6);\n" +
+            "  vec3 near = shine(at + vec2(9, 4)) + shine(at + vec2(-9, -4)) + shine(at + vec2(4, -9)) + shine(at + vec2(-4, 9));\n" +
+            "  return c * (1. + facing * now * smoothstep(.3, 1.1, bright)) + (own * .8 + .06) * near * .21 * now * (1. - .85 * smoothstep(.9, 1.7, bright));\n" +
             "}\n";
 
     static final String VERTEX =
@@ -41,7 +64,7 @@ public class DevelopScript extends NoosaScript {
             "uniform vec3 uWater, uDeep, uHaze;\n" +
             "uniform vec3 uAlgae;\n" +
             "uniform vec4 uWhat;\n" + //whether there is mist, whether this is lava, and how strong cracks glow
-            LIGHT + Shaders.TONE + Shaders.PAST +
+            LIGHT + REAL + Shaders.TONE + Shaders.PAST +
             "float land(vec2 at) { return step(.5, texture2D(uLayers, at * uPixel.xy).a); }\n" +
             "vec3 lava(vec2 at, vec2 q, vec3 own) {\n" +
             "  float a = texture2D(uNoise, vec2(q.x * .5 + uTime * .5, q.y * .8 - uTime * .35) / 64.).r;\n" +
@@ -87,7 +110,7 @@ public class DevelopScript extends NoosaScript {
             "  vec4 g = texture2D(uLayers, at * uPixel.xy);\n" +
             "  vec3 c;\n" +
             "  if (g.a > .5) {\n" +
-            "    c = g.rgb * lightAt(at);\n" +
+            "    c = real(g.rgb, at, lightAt(at), texture2D(uLight, at * uPixel.zw).a);\n" +
             "    if (uWhat.z > 0. && g.g > .85 && g.r > .9) c = vec3(3.4, 2.1, .7) * (.6 + g.b);\n" + //the flame of a candle
             "    if (uWhat.z > 0. && g.r > .3 && g.g < g.r * .2) {\n" +
             "      float heat = texture2D(uNoise, (floor(q / 4.) * 1.3 + uTime * .55) / 64.).r;\n" +

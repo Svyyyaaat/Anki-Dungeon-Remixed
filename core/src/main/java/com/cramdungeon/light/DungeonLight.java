@@ -619,6 +619,7 @@ public final class DungeonLight {
         color(script.uSky, region.sky, 1);
         color(script.uFill, region.sky, .55f);
         script.uLeast.value4f(region.least(0), region.least(1), region.least(2), RegionLight.LEAST);
+        script.uDeep.value1f(DEEP);
         color(script.uTorchA, region.first, flickerA);
         color(script.uTorchB, region.second, flickerB);
         color(script.uAbove, region.fall, above);
@@ -630,6 +631,9 @@ public final class DungeonLight {
         color(script.uLamp, region.lamp, 1);
         quad(script, -1, -1, 1, 1, view.width / (float) mask.width(), view.height / (float) mask.height());
     }
+
+    /** How much is left of the light in dark places. Whoever stands there is as bright as ever, see {@link RegionLight#needed}. */
+    private static final float DEEP = .55f;
 
     /** How much light comes from what shines. */
     private static final float GLOWING = 34;
@@ -684,6 +688,7 @@ public final class DungeonLight {
         color(ground.uHaze, region.haze, 1);
         color(ground.uAlgae, region.algae, 1);
         ground.uPast.value3f(region.least(0), region.least(1), region.least(2));
+        ground.uReal.value1f(slow == 0 ? 1 : 0);
         ground.uWhat.value4f(misty ? 1 : 0, region.lava ? 1 : 0, region.cracks ? above : 0, 0);
         quad(ground, -1, -1, 1, 1, view.width, view.height);
         Gdx.gl.glViewport(0, view.height, view.width, view.height);

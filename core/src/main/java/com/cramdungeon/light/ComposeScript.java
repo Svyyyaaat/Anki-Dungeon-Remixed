@@ -9,7 +9,7 @@ public class ComposeScript extends NoosaScript {
     final Uniform uBaked = uniform("uBaked"), uKinds = uniform("uKinds"), uSeen = uniform("uSeen"), uMask = uniform("uMask"),
             uOrigin = uniform("uOrigin"), uSize = uniform("uSize"), uView = uniform("uView"), uHero = uniform("uHero"),
             uSky = uniform("uSky"), uFill = uniform("uFill"), uTorchA = uniform("uTorchA"), uTorchB = uniform("uTorchB"),
-            uAbove = uniform("uAbove"), uLamp = uniform("uLamp"), uLeast = uniform("uLeast"),
+            uAbove = uniform("uAbove"), uLamp = uniform("uLamp"), uLeast = uniform("uLeast"), uDeep = uniform("uDeep"),
             uFog = uniform("uFog"), uPast = uniform("uPast"), uFogSize = uniform("uFogSize"),
             uSwing = uniform("uSwing"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing"),
             uGustA = uniform("uGustA"), uGustB = uniform("uGustB"), uBoss = uniform("uBoss"), uBossAt = uniform("uBossAt");
@@ -49,6 +49,7 @@ public class ComposeScript extends NoosaScript {
             "uniform vec3 uGlowing;\n" + //how much light comes from what shines, and 1 / size of that picture
             "uniform vec3 uSky, uFill, uTorchA, uTorchB, uAbove, uLamp;\n" +
             "uniform vec4 uLeast;\n" +
+            "uniform float uDeep;\n" + //what is left of the light where there is little of it, which makes the rest look bright
             "uniform vec2 uSwing;\n" + //lamps that hang there move: when, and how far
             "uniform vec4 uHero;\n" + //x, up, z, how far the lamp shines
             "uniform vec3 uGustA, uGustB;\n" + //x, z of a torch that someone just ran past, and how much light that takes
@@ -92,6 +93,7 @@ public class ComposeScript extends NoosaScript {
             //what isn't in sight is as the hero remembers it: no fire burns there, all is in the same quiet light
             "  float now = clamp(1. - texture2D(uFog, pixel * uFogSize).a * uPast, 0., 1.);\n" +
             "  float was = dot(light, vec3(.3, .55, .15));\n" +
+            "  light *= mix(uDeep, 1., smoothstep(.55, 1.15, was)) * (1. - .14 * smoothstep(1.2, 2.4, was));\n" +
             "  light = mix(vec3(step(.004, b.a)) * (.85 + .95 * was / (1. + was * .4)), light, now);\n" +
             "  gl_FragColor = vec4(sqrt(light * .25), now);\n" +
             "}\n";
