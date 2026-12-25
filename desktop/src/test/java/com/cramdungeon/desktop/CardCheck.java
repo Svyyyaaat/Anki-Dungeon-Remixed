@@ -38,6 +38,7 @@ public final class CardCheck {
     private static final int CYAN = 0x00FFFFFF;
     // marks that the card's script saw a difference between two characters: empty boxes look the same
     private static final int MAGENTA = 0xFF00FFFF;
+    private static final int CARD_BACKGROUND = 0x2B2C27FF;
     private static final String COMPARE = "<script>(function () {"
             + "function draw(c, weight) {"
             + "  var canvas = document.createElement('canvas'), x = canvas.getContext('2d');"
@@ -133,6 +134,10 @@ public final class CardCheck {
         System.out.println("ok: the game found Anki");
         // past the fade into the first screen
         Thread.sleep(2000);
+        // as big as it gets: the card is enlarged in a big window
+        onGame(() -> Gdx.graphics.setWindowedMode(Gdx.graphics.getDisplayMode().width,
+                Gdx.graphics.getDisplayMode().height));
+        Thread.sleep(1000);
         String sizes = onGame(() -> {
             Pixmap picture = new Pixmap(120, 80, Pixmap.Format.RGBA8888);
             picture.setColor(CYAN);
@@ -150,6 +155,7 @@ public final class CardCheck {
         Shot question = waitForButtons("question");
         require(question.count(CYAN) == 0, "the answer is hidden at first");
         require(question.count(MAGENTA) > 500, "the characters on the card have a font, and bold ones too");
+        require(question.isSharp(MAGENTA), "the card isn't blurred");
         click((question.left + question.right) / 2, question.middle());
         Thread.sleep(2000);
 
@@ -252,6 +258,17 @@ public final class CardCheck {
 
         int middle() {
             return (top + bottom) / 2;
+        }
+
+        /** Whether areas of this colour end right where the card's background starts. */
+        boolean isSharp(int color) {
+            for (int i = 1; i < pixels.length - 1; i++) {
+                if (pixels[i] == color && (pixels[i - 1] != color && pixels[i - 1] != CARD_BACKGROUND
+                        || pixels[i + 1] != color && pixels[i + 1] != CARD_BACKGROUND)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         int count(int color) {

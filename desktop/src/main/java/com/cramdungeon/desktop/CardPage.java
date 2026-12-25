@@ -21,6 +21,8 @@ final class CardPage {
     /** What the page sends starts with this, so a card's own alert() isn't taken for it. */
     static final String MESSAGE = "cram:";
 
+    private static final int LONGEST_WAIT_MS = 700;
+
     private static final Pattern PLAY_TAG = Pattern.compile("\\[anki:play:[qa]:(\\d+)\\]");
     private static final Pattern SRC_ATTR = Pattern.compile("\\bsrc\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')",
             Pattern.CASE_INSENSITIVE);
@@ -32,16 +34,107 @@ final class CardPage {
             "counts_good"};
 
     // The page's way back to the game; on Android that is an object of the web view. Goes in front of
-    // the page's own script. "ready" tells the game that the clock starts now.
+    // the page's own script. A card and each of its sides are shown once their fonts and pictures are
+    // there, not piece by piece. "ready" tells the game that the clock starts now; what the page has to
+    // say before that waits for it.
     private static final String BRIDGE = ";\n"
-            + "function tellGame(what, value) { alert('" + MESSAGE + "' + JSON.stringify([what, value])); }\n"
             + "var AnkiBridge = {};\n"
-            + "['reveal', 'grade', 'back', 'undoSkip', 'play', 'stopAudio', 'skip'].forEach(function (what) {\n"
-            + "    AnkiBridge[what] = function (value) { tellGame(what, value === undefined ? null : value); };\n"
-            + "});\n"
-            + "tellGame('ready', null)";
+            // a card's scripts have names of their own
+            + "(function () {\n"
+            // not location.href: a card can change that
+            + "    var early = [], changes = 0, hidden = true, address = '" + PageServer.ADDRESS + "';\n"
+            + "    function send(m) { alert('" + MESSAGE + "' + JSON.stringify(m)); }\n"
+            + "    function hold() { changes++; hidden = true; alert('" + WebPanel.HOLD + "' + address); }\n"
+            + "    function show(color) { alert('" + WebPanel.SHOW + "' + color + ' ' + address); }\n"
+            // outside the body, which has the card's styles
+            + "    var mark = document.documentElement.appendChild(document.createElement('div'));\n"
+            + "    ['reveal', 'grade', 'back', 'undoSkip', 'play', 'stopAudio', 'skip'].forEach(function (what) {\n"
+            + "        AnkiBridge[what] = function (value) {\n"
+            + "            var m = [what, value === undefined ? null : value];\n"
+            + "            if (early) { early.push(m); return; }\n"
+            // the page has already dropped its buttons, and is gone in a moment
+            + "            if (what === 'grade') { hold(); }\n"
+            + "            send(m);\n"
+            + "        };\n"
+            + "    });\n"
+            + "    function showWhenComplete(then) {\n"
+            + "        var change = ++changes, complete = false;\n"
+            + "        function frames(n) {\n"
+            + "            if (n > 0) { requestAnimationFrame(function () { frames(n - 1); }); return; }\n"
+            + "            if (change !== changes) { return; }\n"
+            + "            hidden = false;\n"
+            + "            var color = 1 + Math.floor(Math.random() * 0xFFFFFE);\n"
+            + "            mark.style.cssText = 'all: initial; position: fixed; left: 0; top: 0; width: 1px;'\n"
+            + "                + 'height: 1px; z-index: 2147483647; pointer-events: none; background: #'\n"
+            + "                + ('00000' + color.toString(16)).slice(-6);\n"
+            + "            show(color);\n"
+            // should a card's styles have changed the mark after all
+            + "            setTimeout(function () { if (change === changes) { show(0); } }, 300);\n"
+            + "            lock();\n"
+            + "            if (then) { then(); }\n"
+            + "        }\n"
+            // a page isn't always drawn at once
+            + "        function done() { if (!complete) { complete = true; frames(3); } }\n"
+            // fonts are only fetched once something is laid out with them
+            + "        document.body.offsetWidth;\n"
+            + "        var parts = [document.fonts ? document.fonts.ready : null];\n"
+            + "        Array.prototype.forEach.call(document.images, function (img) {\n"
+            + "            if (img.complete) { return; }\n"
+            + "            parts.push(new Promise(function (loaded) {\n"
+            + "                img.addEventListener('load', loaded);\n"
+            + "                img.addEventListener('error', loaded);\n"
+            + "            }));\n"
+            + "        });\n"
+            + "        Promise.all(parts).then(done);\n"
+            // a picture from the internet can take its time
+            + "        setTimeout(done, " + LONGEST_WAIT_MS + ");\n"
+            + "    }\n"
+            + "    function steady(swap) {\n"
+            + "        return function () { hold(); swap(); showWhenComplete(); };\n"
+            + "    }\n"
+            // no clicks on buttons nobody can see yet
+            + "    var locked = isLocked;\n"
+            + "    isLocked = function () { return hidden || locked(); };\n"
+            + "    swapToAnswer = steady(swapToAnswer);\n"
+            + "    swapToQuestion = steady(swapToQuestion);\n"
+            // the next card is there in a moment, usually: no need to show this one without its buttons
+            + "    var setBusy = busy, waiting;\n"
+            + "    busy = function () {\n"
+            + "        hold();\n"
+            + "        setBusy();\n"
+            + "        waiting = setTimeout(showWhenComplete, " + LONGEST_WAIT_MS + ");\n"
+            + "    };\n"
+            + "    var noOthers = noOtherCards;\n"
+            + "    noOtherCards = steady(function () { clearTimeout(waiting); noOthers(); });\n"
+            // after the page's own script
+            + "    setTimeout(function () {\n"
+            + "        showWhenComplete(function () {\n"
+            + "            var held = early;\n"
+            + "            early = null;\n"
+            + "            send(['ready', address]);\n"
+            + "            runClock(CONFIG.startElapsedMs);\n"
+            + "            held.forEach(send);\n"
+            + "        });\n"
+            + "    }, 0);\n"
+            + "})()";
+
+    // the browser smooths small pictures it enlarges, so the borders come enlarged: see PageServer
+    private static final Pattern BORDER = Pattern.compile("(border-image: url\\(\"_cram/\\w+\\.png\"\\)) (\\d+) fill");
+    // on a phone there are none
+    private static final String SCROLLBARS = "<style>\n"
+            + "#content::-webkit-scrollbar, #content ::-webkit-scrollbar { width: 10px; height: 10px; }\n"
+            + "::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: #1d1e1a; }\n"
+            + "::-webkit-scrollbar-thumb { background: #7b8073; }\n"
+            + "</style>\n</head>";
 
     private CardPage() {
+    }
+
+    /** A card with nothing to ask. */
+    static String blank() {
+        JSONObject card = new JSONObject().put("css", "").put("question", "<b>a\u3042\u4e9c</b>a\u3042\u4e9c")
+                .put("answer", "").put("questionAudio", new JSONArray()).put("answerAudio", new JSONArray()).put("isNew", false);
+        return build(card, new CardRequest("", 1000, true), 1000, 0, false, name -> true);
     }
 
     static String build(JSONObject card, CardRequest request, long limitMs, long startElapsedMs, boolean canUndo,
@@ -65,7 +158,10 @@ final class CardPage {
                 .put("newCard", card.getBoolean("isNew"))
                 .put("text", text);
 
-        return Gdx.files.internal("anki/card.html").readString("UTF-8")
+        String page = Gdx.files.internal("anki/card.html").readString("UTF-8")
+                .replace("</head>", SCROLLBARS);
+        return BORDER.matcher(page)
+                .replaceAll(m -> m.group(1) + " " + Integer.parseInt(m.group(2)) * PageServer.ENLARGED + " fill")
                 // "</" would end the script early
                 .replace("%%CONFIG%%", config.toString().replace("</", "<\\/") + BRIDGE)
                 .replace("%%CSS%%", card.getString("css"))

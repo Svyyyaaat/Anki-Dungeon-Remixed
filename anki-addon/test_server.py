@@ -1,5 +1,6 @@
 """Checks the add-on's web server without Anki."""
 
+import http.client
 import json
 import os
 import socket
@@ -36,7 +37,9 @@ def send(port, action, extra=""):
 
 def test_answers_the_game(game):
     with send(game[0], "status") as s:
-        assert b'{"result": ["status", {}]}' in s.recv(4096)
+        reply = http.client.HTTPResponse(s)
+        reply.begin()
+        assert reply.read() == b'{"result": ["status", {}]}'
 
 
 def test_refuses_web_pages(game):

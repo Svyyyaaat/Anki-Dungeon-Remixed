@@ -51,6 +51,7 @@ final class CardScreen {
     private boolean timedOut;
     // the page was sent off but hasn't started yet: loadedAt is when that was, startElapsedMs its clock
     private boolean loading;
+    private String address;
     private long loadedAt;
     private long startElapsedMs;
     // waiting for the next card after a bury/suspend/undo
@@ -58,6 +59,8 @@ final class CardScreen {
 
     CardScreen() throws IOException {
         pages = new PageServer();
+        // never seen: the first page takes much longer than the others
+        load(CardPage.blank(), 0, 0);
     }
 
     void shutDown() {
@@ -119,7 +122,8 @@ final class CardScreen {
         busy = false;
         loading = true;
         loadedAt = now();
-        web.load(pages.page(html));
+        address = pages.page(html);
+        web.load(address);
     }
 
     private static long now() {
@@ -158,7 +162,7 @@ final class CardScreen {
         }
         JSONArray m = new JSONArray(message.substring(CardPage.MESSAGE.length()));
         String what = m.getString(0);
-        if (what.equals("ready")) {
+        if (what.equals("ready") && m.getString(1).equals(address)) {
             loading = false;
             shownAt = now() - startElapsedMs;
         }

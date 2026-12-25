@@ -2,9 +2,13 @@ package com.cramdungeon.desktop;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.PixmapIO;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -24,6 +28,10 @@ import java.util.concurrent.Executors;
 final class PageServer {
 
     private static final String CHROME = "_cram/";
+    /** Stands for the address of a page in it. */
+    static final String ADDRESS = "%%ADDRESS%%";
+    /** The game's own pictures are pixel art, and have this many pixels for each of theirs. */
+    static final int ENLARGED = 12;
 
     // other programs on this computer can reach the server too, but don't know this
     private final String secret = "/" + UUID.randomUUID() + "/";
@@ -54,8 +62,9 @@ final class PageServer {
 
     /** Returns the address of the page. */
     String page(String html) {
-        page = html.getBytes(StandardCharsets.UTF_8);
-        return "http://127.0.0.1:" + server.getAddress().getPort() + secret + "?" + (++pages);
+        String address = "http://127.0.0.1:" + server.getAddress().getPort() + secret + "?" + (++pages);
+        page = html.replace(ADDRESS, address).getBytes(StandardCharsets.UTF_8);
+        return address;
     }
 
     /** The file in Anki's media folder, or null if it isn't there. */
@@ -72,14 +81,15 @@ final class PageServer {
         try (x) {
             String path = x.getRequestURI().getPath().substring(secret.length());
             if (path.isEmpty()) {
-                reply(x, "text/html; charset=utf-8", page);
+                reply(x, "text/html; charset=utf-8", page, false);
                 return;
             }
             try (InputStream in = open(path)) {
                 if (in == null) {
                     x.sendResponseHeaders(404, -1);
                 } else {
-                    reply(x, mimeType(path), AnkiClient.readAll(in));
+                    // the game's own pictures and fonts stay the same, a card's may be changed in Anki
+                    reply(x, mimeType(path), AnkiClient.readAll(in), path.startsWith(CHROME));
                 }
             }
         }
@@ -92,15 +102,35 @@ final class PageServer {
                 return null;
             }
             FileHandle asset = Gdx.files.internal(name.startsWith("fonts/") ? name : "anki/" + name);
-            return asset.exists() ? asset.read() : null;
+            if (!asset.exists()) {
+                return null;
+            }
+            return name.endsWith(".png") ? enlarged(asset.readBytes()) : asset.read();
         }
         File f = mediaFile(path);
         return f != null ? new FileInputStream(f) : null;
     }
 
-    private static void reply(HttpExchange x, String type, byte[] body) throws IOException {
+    private static InputStream enlarged(byte[] png) throws IOException {
+        Pixmap small = new Pixmap(png, 0, png.length);
+        int w = small.getWidth(), h = small.getHeight();
+        Pixmap big = new Pixmap(w * ENLARGED, h * ENLARGED, Pixmap.Format.RGBA8888);
+        big.setBlending(Pixmap.Blending.None);
+        big.setFilter(Pixmap.Filter.NearestNeighbour);
+        big.drawPixmap(small, 0, 0, w, h, 0, 0, w * ENLARGED, h * ENLARGED);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        PixmapIO.PNG writer = new PixmapIO.PNG();
+        writer.setFlipY(false);
+        writer.write(out, big);
+        writer.dispose();
+        small.dispose();
+        big.dispose();
+        return new ByteArrayInputStream(out.toByteArray());
+    }
+
+    private static void reply(HttpExchange x, String type, byte[] body, boolean keep) throws IOException {
         x.getResponseHeaders().set("Content-Type", type);
-        x.getResponseHeaders().set("Cache-Control", "no-store");
+        x.getResponseHeaders().set("Cache-Control", keep ? "max-age=86400" : "no-store");
         x.sendResponseHeaders(200, body.length == 0 ? -1 : body.length);
         x.getResponseBody().write(body);
     }

@@ -17,6 +17,7 @@ import com.watabou.noosa.Image;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 import java.util.function.Consumer;
 
 import javafx.application.Platform;
@@ -35,6 +36,20 @@ final class WebPanel {
     private static final float LAYOUT_HEIGHT = 720;
     private static final int GL_BGRA = 0x80E1;
 
+    /**
+     * What a page passes to alert(), followed by its address, to keep the picture of itself as it is
+     * while it changes. A page that is loading is held from the start.
+     */
+    static final String HOLD = "panel:hold ";
+    /**
+     * The same to go on, with a colour in front of the address. Pictures come some time after the page
+     * has changed, so the first one to be shown is the one with that colour in its top left corner.
+     * With 0 it is whichever comes next.
+     */
+    static final String SHOW = "panel:show ";
+    // the corner is painted over, for all the pixels a unit of the page may take
+    private static final int CORNER = 8;
+
     private final Consumer<String> onMessage;
 
     private volatile Throwable error;
@@ -45,11 +60,15 @@ final class WebPanel {
     private WebView web;
     private EmbeddedWindow window;
 
-    // size of the page, and how many pixels each of its units takes
+    // in pixels
     private int width, height;
-    private float scale;
 
+    // JavaFX calls repaint() with a lock of its own, so nothing of it may be called with this one
     private final Object pictureLock = new Object();
+    private String address = "";
+    // new pictures wait, for one with this colour if it isn't 0
+    private boolean held = true;
+    private int awaited;
     private ByteBuffer picture;
     private int pictureWidth, pictureHeight;
     private boolean pictureNew;
@@ -66,6 +85,9 @@ final class WebPanel {
         // drawn without the graphics card: that is the game's, and a card doesn't move much
         System.setProperty("prism.order", "sw");
         System.setProperty("prism.lcdtext", "false");
+        // web pages are drawn for the scale of the screen and then resized, which blurs them
+        System.setProperty("glass.gtk.uiScale", "1.0");
+        System.setProperty("glass.win.uiScale", "1.0");
         fitWindow();
         try {
             Platform.startup(this::create);
@@ -88,9 +110,14 @@ final class WebPanel {
             web = new WebView();
             web.setPageFill(Color.TRANSPARENT);
             web.setContextMenuEnabled(false);
+            web.setZoom(zoom(height));
             web.getEngine().setOnAlert(e -> {
                 String message = e.getData();
-                Gdx.app.postRunnable(() -> onMessage.accept(message));
+                if (message.startsWith(HOLD) || message.startsWith(SHOW)) {
+                    holdOrShow(message);
+                } else {
+                    Gdx.app.postRunnable(() -> onMessage.accept(message));
+                }
             });
             Scene content = new Scene(web);
             content.setFill(Color.TRANSPARENT);
@@ -102,8 +129,30 @@ final class WebPanel {
         }
     }
 
+    /** The page before stays in the picture until this one says {@link #SHOW}. */
     void load(String url) {
+        synchronized (pictureLock) {
+            address = url;
+            held = true;
+            awaited = 0;
+        }
         onFx(() -> web.getEngine().load(url));
+    }
+
+    private void holdOrShow(String message) {
+        String[] parts = message.split(" ");
+        synchronized (pictureLock) {
+            if (!parts[parts.length - 1].equals(address)) {
+                return; // from the page before
+            }
+            if (message.startsWith(HOLD)) {
+                held = true;
+                awaited = 0;
+            } else if (held) {
+                awaited = Integer.parseInt(parts[1]);
+                held = awaited != 0;
+            }
+        }
     }
 
     void run(String script) {
@@ -130,29 +179,31 @@ final class WebPanel {
     // --- the picture
 
     private void fitWindow() {
-        int pixelsX = Gdx.graphics.getBackBufferWidth(), pixelsY = Gdx.graphics.getBackBufferHeight();
-        scale = Math.max(1f, Math.round(pixelsY / LAYOUT_HEIGHT * 4) / 4f);
-        width = (int) Math.ceil(pixelsX / scale);
-        height = (int) Math.ceil(pixelsY / scale);
+        width = Gdx.graphics.getBackBufferWidth();
+        height = Gdx.graphics.getBackBufferHeight();
         EmbeddedSceneInterface s = scene;
         EmbeddedStageInterface st = stage;
         if (s != null && st != null) {
-            s.setPixelScaleFactors(scale, scale);
+            double zoom = zoom(height);
+            onFx(() -> web.setZoom(zoom));
             st.setSize(width, height);
             s.setSize(width, height);
         }
     }
 
+    /** In thirds: the page draws the game's window borders 3 times their size, so their pixels stay even. */
+    private static double zoom(int height) {
+        return Math.max(3, Math.ceil(height / LAYOUT_HEIGHT * 3 - 0.5)) / 3;
+    }
+
     /** Over everything the game has drawn. */
     void draw() {
-        int w = (int) Math.ceil(Gdx.graphics.getBackBufferWidth() / scale);
-        int h = (int) Math.ceil(Gdx.graphics.getBackBufferHeight() / scale);
-        if (w != width || h != height) {
+        if (width != Gdx.graphics.getBackBufferWidth() || height != Gdx.graphics.getBackBufferHeight()) {
             fitWindow();
         }
 
         synchronized (pictureLock) {
-            if (pictureNew) {
+            if (pictureNew && !held) {
                 pictureNew = false;
                 if (texture == null) {
                     texture = new PanelTexture();
@@ -239,7 +290,7 @@ final class WebPanel {
         public void setEmbeddedScene(EmbeddedSceneInterface s) {
             scene = s;
             if (s != null) {
-                s.setPixelScaleFactors(scale, scale);
+                s.setPixelScaleFactors(1, 1);
                 s.setSize(width, height);
             }
         }
@@ -250,14 +301,23 @@ final class WebPanel {
             if (s == null) {
                 return;
             }
-            // whole pixels JavaFX draws for this size, which can be a few more than the window has
-            int w = (int) Math.ceil(width * scale), h = (int) Math.ceil(height * scale);
             synchronized (pictureLock) {
+                int w = width, h = height;
                 if (picture == null || picture.capacity() != w * h * 4) {
                     picture = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.LITTLE_ENDIAN);
                 }
                 picture.position(0);
-                if (s.getPixels(picture.asIntBuffer(), w, h)) {
+                IntBuffer pixels = picture.asIntBuffer();
+                if (s.getPixels(pixels, w, h)) {
+                    if (awaited != 0 && pixels.get(0) == (0xFF000000 | awaited)) {
+                        awaited = 0;
+                        held = false;
+                    }
+                    if (w > CORNER && h > CORNER) {
+                        for (int i = 0; i < CORNER * CORNER; i++) {
+                            pixels.put(i / CORNER * w + i % CORNER, pixels.get(CORNER));
+                        }
+                    }
                     pictureWidth = w;
                     pictureHeight = h;
                     pictureNew = true;
@@ -339,7 +399,8 @@ final class WebPanel {
         EmbeddedSceneInterface s = scene;
         if (s != null) {
             int px = pageX(x), py = pageY(y);
-            s.scrollEvent(AbstractEvents.SCROLLEVENT_SCROLL, 0, -notches, 0, 0, 40, 40,
+            double step = 40 * zoom(height);
+            s.scrollEvent(AbstractEvents.SCROLLEVENT_SCROLL, 0, -notches, 0, 0, step, step,
                     px, py, px, py, false, false, false, false, false);
         }
     }
