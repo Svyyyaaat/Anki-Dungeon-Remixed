@@ -193,7 +193,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         left--;
         final Tail tail = Tail.of(hero);
         if (left <= 0) {
-            if (tail == null || !tail.pay(1)) {
+            if (tail == null || !tail.pay(hero, 1)) {
                 GLog.w(Messages.get(this, "over"));
                 hero.interrupt();
                 puff(hero);
@@ -279,7 +279,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
             freeTrick = false;
         } else {
             final Tail tail = Tail.of((Hero) target);
-            if (tail != null) tail.pay(1);
+            if (tail != null) tail.pay((Hero) target, 1);
         }
         ActionIndicator.refresh();
         BuffIndicator.refreshHero();

@@ -889,12 +889,15 @@ public class ItemSpriteSheet {
 	public static final int TUFT_OF_FUR         = CUST+7;
 	//the tail in the colors of every monster, in the order of com.cramdungeon.kitsune.Shape
 	public static final int KITSUNE_TAILS       = CUST+16;
+	//the same, but it's tired of being that
+	public static final int KITSUNE_TAILS_TIRED = CUST+64;
 	static {
 		assignItemRect(KITSUNE_TAIL,        14, 14);
 		assignItemRect(ARMOR_KITSUNE,       14, 13);
 		assignItemRect(TUFT_OF_FUR,         14, 10);
 		for (int i = 0; i < 40; i++) {
 			assignItemRect(KITSUNE_TAILS + i, 14, 14);
+			assignItemRect(KITSUNE_TAILS_TIRED + i, 16, 16);
 		}
 	}
 

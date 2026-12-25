@@ -12,6 +12,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.IconTitle;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTitledMessage;
+import com.watabou.noosa.Image;
 
 import java.util.List;
 
@@ -26,7 +27,7 @@ public class WndShapes extends Window {
     WndShapes(final Hero hero, final Tail tail, List<List<Shape>> choices) {
         super();
 
-        final IconTitle title = new IconTitle(new ItemSprite(tail), Messages.titleCase(tail.name()));
+        final IconTitle title = new IconTitle(new ItemSprite(tail), Messages.titleCase(tail.title()));
         title.setRect(0, 0, WIDTH, 0);
         add(title);
 
@@ -48,6 +49,14 @@ public class WndShapes extends Window {
             final ShapePicture picture = new ShapePicture(shapes, hero.tails);
             picture.setRect(MARGIN, y, PICTURE, ROW);
             add(picture);
+
+            if (cost > 1) {
+                final Image sleeping = Icons.get(Icons.SLEEP);
+                sleeping.x = MARGIN + PICTURE - sleeping.width();
+                sleeping.y = y + MARGIN;
+                PixelScene.align(sleeping);
+                add(sleeping);
+            }
 
             final RenderedTextBlock text = PixelScene.renderTextBlock(Messages.titleCase(Shape.title(shapes)), 6);
             text.maxWidth(WIDTH - 18 - PICTURE - 3 * MARGIN);
