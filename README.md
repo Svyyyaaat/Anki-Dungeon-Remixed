@@ -162,7 +162,7 @@ her fox tail sticks out of every one of them.
   falls asleep in its slot until she was something else.
 - With the Tengu's mask she gets a second tail and remembers two kinds, with the King's
   crown three. She is a *Chimera* (two monsters mixed into one) or a *True Fox* (every
-  right card in a fight makes her harder to hit and more accurate, a wrong one ends it).
+  right attack or defense card makes her harder to hit and more accurate, a wrong one ends it).
 - With the crown she also gets *Boss face* (she looks like a boss she has beaten),
   *That's her!* (a monster looks like her, and all others attack it) or *Real shape*
   (every right card burns whoever she sees).
@@ -208,7 +208,12 @@ Code map:
   provider bridge, the WebView card overlay (which serves card media and plays
   audio) and the media import screen.
 - `core/src/main/assets/anki/`: the card page and its chrome.
+- `core/src/main/java/com/cramdungeon/HeroScene.java`: the moving splash arts on the hero
+  screen; their pictures are in `core/src/main/assets/splashes/`.
 - `tools/art/`: scripts that generate the launcher icon and title logo.
+
+How characters and splash arts should look is written down in
+[docs/ART_DIRECTION.md](docs/ART_DIRECTION.md).
 
 The upstream snapshot this fork started from is
 00-Evan/shattered-pixel-dungeon@57a4e06a4caf162446d1c28caa7983f0493fecf0.
