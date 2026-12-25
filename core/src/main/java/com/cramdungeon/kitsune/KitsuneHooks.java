@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AscensionChallenge;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barrier;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bless;
@@ -20,6 +21,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Levitation;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Ooze;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Roots;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Slow;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Terror;
@@ -241,6 +243,22 @@ public final class KitsuneHooks {
         }
     }
 
+    /**
+     * If a fight with {@code other} is worth something. Only what she has outleveled isn't, by more
+     * than {@code levels}, and on the way back up that would be everything.
+     */
+    static boolean counts(Hero hero, Char other, int levels) {
+        if (!(other instanceof Mob)) return false;
+        if (Char.hasProp(other, Char.Property.BOSS) || Char.hasProp(other, Char.Property.MINIBOSS)
+                || Char.hasProp(other, Char.Property.BOSS_MINION)
+                || hero.buff(AscensionChallenge.class) != null) {
+            return true;
+        }
+        //no level of its own: ripper demons, wraiths, mimics, the vault's and the blacksmith's monsters...
+        final int max = ((Mob) other).maxLvl;
+        return max <= 0 || max >= Hero.MAX_LEVEL - 1 || hero.lvl <= max + levels;
+    }
+
     // --- killing
 
     /** A mob died. {@code cause} is what its last damage came from. */
@@ -256,7 +274,8 @@ public final class KitsuneHooks {
 
         final Shifted form = Shifted.of(hero);
         if (form != null && form.mixed() && hero.hasTalent(Talent.NOTHING_TO_WASTE)
-                && mob.EXP > 0 && hero.lvl <= mob.maxLvl + 2) {
+                && Regeneration.regenOn() //like the tail itself, so that nobody farms the minions of a boss
+                && counts(hero, mob, 2)) {
             tail.refill(0.05f + 0.15f * hero.pointsInTalent(Talent.NOTHING_TO_WASTE));
         }
     }
