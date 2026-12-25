@@ -36,6 +36,17 @@ public final class CardCheck {
     private static final long CARD = 42;
     // of the picture on the answer side
     private static final int CYAN = 0x00FFFFFF;
+    // marks that the card's script saw a difference between two characters: empty boxes look the same
+    private static final int MAGENTA = 0xFF00FFFF;
+    private static final String COMPARE = "<script>(function () {"
+            + "function draw(c, weight) {"
+            + "  var canvas = document.createElement('canvas'), x = canvas.getContext('2d');"
+            + "  canvas.width = canvas.height = 40; x.font = weight + ' 32px sans-serif'; x.fillText(c, 2, 34);"
+            + "  return canvas.toDataURL(); }"
+            + "if (draw('太', 'normal') !== draw('陽', 'normal') && draw('太', 'bold') !== draw('陽', 'bold')"
+            + "    && draw('汉', 'normal') !== draw('한', 'normal'))"
+            + "  document.write('<div style=\"width:60px;height:20px;background:#f0f\"></div>');"
+            + "})()</script>";
 
     private static final CompletableFuture<JSONObject> finished = new CompletableFuture<>();
     private static final CompletableFuture<CardOutcome> outcome = new CompletableFuture<>();
@@ -97,7 +108,7 @@ public final class CardCheck {
                 return new JSONObject().put("ready", true).put("media", media.getPath());
             case "next":
                 return new JSONObject().put("id", CARD).put("isNew", true).put("css", ".card { font-size: 28px; }")
-                        .put("question", "<ruby>太陽<rt>たいよう</rt></ruby>")
+                        .put("question", "<ruby>太陽<rt>たいよう</rt></ruby> <b>太陽</b> 直 汉 한" + COMPARE)
                         .put("answer", "<ruby>太陽<rt>たいよう</rt></ruby> sun<br><img src=\"sun%20日.png\">")
                         .put("questionAudio", new JSONArray()).put("answerAudio", new JSONArray());
             case "finish":
@@ -133,6 +144,7 @@ public final class CardCheck {
 
         Shot question = waitForButtons("question");
         require(question.count(CYAN) == 0, "the answer is hidden at first");
+        require(question.count(MAGENTA) > 500, "there is a font for the characters on the card");
         click((question.left + question.right) / 2, question.middle());
         Thread.sleep(2000);
 

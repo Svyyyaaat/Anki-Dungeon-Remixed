@@ -84,6 +84,7 @@ final class WebPanel {
 
     private void create() {
         try {
+            CardFonts.add();
             web = new WebView();
             web.setPageFill(Color.TRANSPARENT);
             web.setContextMenuEnabled(false);

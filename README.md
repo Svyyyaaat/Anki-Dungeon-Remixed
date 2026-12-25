@@ -185,6 +185,8 @@ an add-on:
 
 Pictures and sounds come straight from Anki, without an export. If Anki is closed while
 a card is up, the game keeps the answer and hands it over once Anki is back.
+On Linux the game brings its own Japanese font for cards that don't name one, Noto Sans JP
+(SIL Open Font License, in `desktop/src/main/assets/fonts/`).
 
 Not in the desktop version yet: text-to-speech, the kanji decks and kanji drawing. The add-on
 only answers programs on the same computer, and refuses web pages.
