@@ -13,6 +13,14 @@ final class Shaders {
             "  #endif\n" +
             "#endif\n";
 
+    /** Many fires together don't get brighter than this: small lights stay as they are, big ones only come close to it. */
+    static final String CAPPED =
+            "vec3 capped(vec3 c, float most) {\n" +
+            "  float m = max(max(c.r, c.g), c.b) / most;\n" +
+            "  m *= m;\n" +
+            "  return c / sqrt(sqrt(1. + m * m));\n" +
+            "}\n";
+
     /** Bright light doesn't just turn white, and dark places are a little colder than bright ones. */
     static final String TONE =
             "uniform vec3 uShade;\n" +

@@ -48,6 +48,7 @@ public class ComposeScript extends NoosaScript {
             "uniform vec2 uSwing;\n" + //lamps that hang there move: when, and how far
             "uniform vec4 uHero;\n" + //x, up, z, how far the lamp shines
             PLACE +
+            Shaders.CAPPED +
             "void main() {\n" +
             "  place();\n" +
             "  vec4 b = texture2D(uBaked, pixel / (uSize * 16.));\n" +
@@ -74,7 +75,7 @@ public class ComposeScript extends NoosaScript {
             "    vec2 at = (floor(gl_FragCoord.xy) + .5) * uGlowing.yz;\n" +
             "    vec3 shine = texture2D(uGlow, at).rgb;\n" +
             "    shine *= shine * uGlowing.x;\n" +
-            "    light += shine / (1. + max(max(shine.r, shine.g), shine.b) * .3) * (1. - m.a);\n" +
+            "    light += capped(shine, .8) * (1. - m.a);\n" +
             "  }\n" +
             //soft steps, so it looks painted
             "  float l = max(max(light.r, light.g), light.b) + .0001;\n" +

@@ -21,9 +21,10 @@ public class BloomScript extends NoosaScript {
             "varying vec2 vUV;\n" +
             "uniform sampler2D uTex;\n" +
             "uniform float uStrength;\n" +
+            Shaders.CAPPED +
             "void main() {\n" +
             "  vec3 c = texture2D(uTex, vUV).rgb;\n" +
-            "  gl_FragColor = vec4(c * c * uStrength, 1.);\n" +
+            "  gl_FragColor = vec4(capped(c * c * uStrength, .08), 1.);\n" +
             "}\n";
     }
 }

@@ -66,6 +66,7 @@ public class LitSpriteScript extends NoosaScript {
             "uniform vec4 uGlowing;\n" +
             "uniform vec3 uSoft, uWay1, uWay2, uLamp1, uLamp2;\n" +
             Shaders.TONE +
+            Shaders.CAPPED +
             //1 where the picture is empty
             "float gap(vec2 by) {\n" +
             "  vec2 p = vUV + by * uPixel;\n" +
@@ -84,7 +85,7 @@ public class LitSpriteScript extends NoosaScript {
             "  vec3 light = uSoft + uLamp1 * steps(dot(facing, uWay1)) + uLamp2 * steps(dot(facing, uWay2));\n" +
             "  if (uGlowing.z > 0.) {\n" +
             "    vec3 a = texture2D(uGlow, uGlowing.xy - vec2(uGlowing.w, 0)).rgb, b = texture2D(uGlow, uGlowing.xy + vec2(uGlowing.w, 0)).rgb;\n" +
-            "    light += (a * a * steps(.35 - side.x) + b * b * steps(.35 + side.x)) * uGlowing.z * .8;\n" +
+            "    light += capped((a * a * steps(.35 - side.x) + b * b * steps(.35 + side.x)) * uGlowing.z * .8, .25);\n" +
             "  }\n" +
             //enough color to belong here, but white hair stays white
             "  light = mix(vec3(dot(light, vec3(.35, .5, .15))), light, .62);\n" +

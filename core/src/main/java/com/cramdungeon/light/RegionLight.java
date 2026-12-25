@@ -59,7 +59,7 @@ final class RegionLight implements Cloneable {
     }
 
     /** How bright the darkest places are. */
-    static final float LEAST = .42f;
+    static final float LEAST = .70f;
 
     /** The color of the light there always is. Half of it is the color of the place. */
     float least(int color) {
