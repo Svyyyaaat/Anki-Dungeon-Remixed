@@ -610,15 +610,21 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         //once it's done moving
         OniHooks.later(() -> {
             if (!BallCurse.there(ch) || !setsOff(ch)) return;
-            final List<BallCurse> curse = Collections.singletonList(ball().current());
+            final CursedBall ball = ball();
+            final ArrayList<BallCurse> curses = new ArrayList<>();
+            curses.add(ball.current());
+            if (hero().subClass == HeroSubClass.SPREADER) {
+                BallCurse other = other(ball, ch);
+                if (other != null) curses.add(other);
+            }
             steps++;
             cursed.add(ch.id());
             busy = true;
             try {
                 tag(ch);
                 final int at = ch.pos;
-                setOff(ch, at, pos, curse, true, true, 1f);
-                jump(at, curse);
+                setOff(ch, at, pos, curses, true, true, 1f);
+                jump(at, curses);
             } finally {
                 busy = false;
             }
