@@ -114,7 +114,7 @@ final class RegionLight implements Cloneable {
         r.first = r.second = rgb(2.7f, 1.72f, .78f);
         r.niches = true;
         r.above = LANTERN;
-        r.fall = rgb(1.34f, 1.02f, .55f);
+        r.fall = rgb(1.24f, .94f, .50f);
         r.height = 1.9f;
         r.wide = 1.9f;
         r.swing = 2;

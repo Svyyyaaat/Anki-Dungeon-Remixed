@@ -594,7 +594,7 @@ final class FloorLight {
 
     /** How far light from above goes to the sides. */
     private float far(Lamp lamp) {
-        if (region.above == RegionLight.LANTERN) return lamp.halfWidth * 2 + 2.2f;
+        if (region.above == RegionLight.LANTERN) return lamp.halfWidth * 2 + 3.6f;
         return Math.max(lamp.halfWidth, lamp.halfDepth) + (hung() ? 2.7f : 1.75f);
     }
 
@@ -603,7 +603,7 @@ final class FloorLight {
         if (region.above == RegionLight.LANTERN) {
             //there is glass all around it, so it lights up the room and not only the place below
             float far = far(lamp), square = x * x + z * z, fade = Math.max(0, 1 - square / (far * far));
-            return fade * fade / (1 + square * .10f);
+            return fade * fade / (1 + square * .07f);
         }
         float away = (float) Math.sqrt(x * x + z * z), wide = lamp.halfWidth;
         if (region.above == RegionLight.WORMS) return .8f * (1 - smooth(0, wide + .7f, away));
