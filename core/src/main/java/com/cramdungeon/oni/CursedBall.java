@@ -199,7 +199,7 @@ public class CursedBall extends Item {
         text.append("\n\n").append(Messages.get(this, "curses"));
         for (BallCurse curse : curses) {
             text.append("\n\n").append(curse == current() ? "_>_ " : "").append("_").append(curse.title()).append(":_ ")
-                    .append(curse.desc()).append(" ").append(Messages.get(this, "on_her", curse.onHer()));
+                    .append(curse.desc());
         }
         return text.toString();
     }

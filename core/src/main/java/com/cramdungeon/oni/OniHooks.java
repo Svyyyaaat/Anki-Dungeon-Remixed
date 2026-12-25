@@ -268,7 +268,7 @@ public final class OniHooks {
             return Messages.get(OniHooks.class, "kept_ring")
                     + (((Ring) item).isKnown() ? "\n" + Keeper.jewelry((Ring) item) : " ???");
         }
-        return Messages.get(OniHooks.class, "kept_worn");
+        return Messages.get(OniHooks.class, Keeper.infused(item) ? "kept_infused" : "kept_worn");
     }
 
     /** What happens when a hero puts on something cursed. {@code usual} is that they can't take it off again. */

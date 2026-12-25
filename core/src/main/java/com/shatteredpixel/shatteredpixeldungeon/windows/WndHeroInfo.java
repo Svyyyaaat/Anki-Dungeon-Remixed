@@ -224,7 +224,6 @@ public class WndHeroInfo extends WndTabbed {
 				case KITSUNE:
 					icons = new Image[]{ new ItemSprite(ItemSpriteSheet.KITSUNE_TAIL),
 							new RatSprite(),
-							new ItemSprite(ItemSpriteSheet.MASK),
 							new ItemSprite(ItemSpriteSheet.DAGGER),
 							new ItemSprite(ItemSpriteSheet.SCROLL_ISAZ)};
 					break;

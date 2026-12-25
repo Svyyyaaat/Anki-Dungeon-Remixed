@@ -325,8 +325,9 @@ public class Tail extends Artifact {
         }
         text.append("\n\n").append(Messages.get(this, "stats", Math.round(KitsuneHooks.turnsPerCharge(hero)),
                 Math.round(recharge())));
-        text.append(" ").append(Messages.get(this,
-                level() < FULL_LEVEL ? "next_charge" : level() < levelCap ? "next_faster" : "grown"));
+        if (level() < levelCap) {
+            text.append(" ").append(Messages.get(this, level() < FULL_LEVEL ? "next_charge" : "next_faster"));
+        }
         if (!last.isEmpty()) {
             for (List<Shape> choice : choices(hero)) {
                 if (tiredOf(choice)) {
