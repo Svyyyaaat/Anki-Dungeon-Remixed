@@ -98,6 +98,8 @@ public class Badges {
 		UNLOCK_HUNTRESS             ( 3 ),
 		UNLOCK_DUELIST              ( 4 ),
 		UNLOCK_CLERIC               ( 5 ),
+		UNLOCK_ONI                  ( CUST+0 ),
+		UNLOCK_KITSUNE              ( CUST+1 ),
 		MONSTERS_SLAIN_1            ( 6 ),
 		MONSTERS_SLAIN_2            ( 7 ),
 		GOLD_COLLECTED_1            ( 8 ),
@@ -1050,6 +1052,18 @@ public class Badges {
 	public static void validateClericUnlock(){
 		if (!isUnlocked(Badge.UNLOCK_CLERIC)){
 			displayBadge( Badge.UNLOCK_CLERIC );
+		}
+	}
+
+	public static void validateOniUnlock(){
+		if (!isUnlocked(Badge.UNLOCK_ONI)){
+			displayBadge( Badge.UNLOCK_ONI );
+		}
+	}
+
+	public static void validateKitsuneUnlock(){
+		if (Statistics.enemyKindsSlain.size() >= 5 && !isUnlocked(Badge.UNLOCK_KITSUNE)){
+			displayBadge( Badge.UNLOCK_KITSUNE );
 		}
 	}
 	

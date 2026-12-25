@@ -67,6 +67,8 @@ public abstract class AllyBuff extends Buff {
 			Statistics.qualifiedForNoKilling = false;
 			Bestiary.setSeen(enemy.getClass());
 			Bestiary.countEncounter(enemy.getClass());
+			Statistics.enemyKindsSlain.add(enemy.getClass());
+			Badges.validateKitsuneUnlock();
 
 			AscensionChallenge.processEnemyKill(enemy);
 

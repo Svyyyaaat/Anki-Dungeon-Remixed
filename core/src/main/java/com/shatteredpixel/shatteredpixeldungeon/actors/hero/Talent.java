@@ -887,6 +887,7 @@ public enum Talent {
 
 	public static void onItemEquipped( Hero hero, Item item ){
 		OniHooks.equipped(hero, item);
+		if (item.cursed) Badges.validateOniUnlock();
 		boolean identify = false;
 		if (hero.pointsInTalent(VETERANS_INTUITION) == 2 && item instanceof Armor){
 			identify = true;

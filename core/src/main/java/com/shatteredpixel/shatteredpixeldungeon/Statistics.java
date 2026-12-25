@@ -40,6 +40,8 @@ public class Statistics {
 	public static int ankhsUsed;
 	//tracks every item type 'seen' this run (i.e. would be added to catalogs)
 	public static HashSet<Class> itemTypesDiscovered = new HashSet<>();
+	//tracks every kind of enemy killed this run
+	public static HashSet<Class> enemyKindsSlain = new HashSet<>();
 
 	//These are used for score calculation
 	// some are built incrementally, most are assigned when full score is calculated
@@ -89,6 +91,7 @@ public class Statistics {
 		hazardAssistedKills = 0;
 		ankhsUsed		= 0;
 		itemTypesDiscovered.clear();
+		enemyKindsSlain.clear();
 
 		progressScore   = 0;
 		heldItemValue   = 0;
@@ -152,6 +155,7 @@ public class Statistics {
 	private static final String THROWN		= "thrownAssists";
 
 	private static final String ITEM_TYPES_DISCOVERED    = "item_types_discovered";
+	private static final String ENEMY_KINDS_SLAIN        = "enemy_kinds_slain";
 
 	private static final String SPAWNERS	= "spawnersAlive";
 	
@@ -177,6 +181,7 @@ public class Statistics {
 		bundle.put(HAZARD_ASSISTS, hazardAssistedKills);
 		bundle.put( ANKHS,		ankhsUsed );
 		bundle.put( ITEM_TYPES_DISCOVERED, itemTypesDiscovered.toArray(new Class<?>[0]) );
+		bundle.put( ENEMY_KINDS_SLAIN, enemyKindsSlain.toArray(new Class<?>[0]) );
 
 		bundle.put( PROG_SCORE,  progressScore );
 		bundle.put( ITEM_VAL,    heldItemValue );
@@ -228,6 +233,12 @@ public class Statistics {
 			itemTypesDiscovered = new HashSet<>(Arrays.asList(bundle.getClassArray(ITEM_TYPES_DISCOVERED)));
 		} else {
 			itemTypesDiscovered.clear();
+		}
+
+		if (bundle.contains( ENEMY_KINDS_SLAIN )) {
+			enemyKindsSlain = new HashSet<>(Arrays.asList(bundle.getClassArray(ENEMY_KINDS_SLAIN)));
+		} else {
+			enemyKindsSlain.clear();
 		}
 
 		progressScore   = bundle.getInt( PROG_SCORE );

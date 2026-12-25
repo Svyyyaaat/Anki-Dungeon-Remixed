@@ -1024,6 +1024,8 @@ public abstract class Mob extends Char {
 				Statistics.qualifiedForNoKilling = false;
 				Bestiary.setSeen(getClass());
 				Bestiary.countEncounter(getClass());
+				Statistics.enemyKindsSlain.add(getClass());
+				Badges.validateKitsuneUnlock();
 
 				AscensionChallenge.processEnemyKill(this);
 				
