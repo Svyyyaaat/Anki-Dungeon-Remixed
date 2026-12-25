@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.tiles;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.cramdungeon.light.Doors;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
@@ -51,7 +52,7 @@ public class GridTileMap extends DungeonTilemap {
 		} else if (DungeonTileSheet.doorTile(tile)){
 			if (DungeonTileSheet.wallStitcheable(map[pos - mapWidth])){
 				return 12 + gridSetting;
-			} else if ( tile == Terrain.OPEN_DOOR){
+			} else if ( Doors.shown(pos, tile) == Terrain.OPEN_DOOR){
 				return 8 + gridSetting;
 			} else {
 				return 4 + gridSetting;

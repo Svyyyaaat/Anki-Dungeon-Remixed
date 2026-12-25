@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.tiles;
 
+import com.cramdungeon.light.Doors;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.levels.LastShopLevel;
@@ -103,6 +104,8 @@ public class TerrainFeaturesTilemap extends DungeonTilemap {
 			return 138 + 16 * stage;
 
 		} else if (DungeonTileSheet.doorTile(tile) && wall(pos-1) && wall(pos+1)) {
+			//Cram Dungeon: a door that is just closing
+			tile = Doors.shown(pos, tile);
 			if (tile == Terrain.DOOR){
 				return 139 + 16*stage;
 			} else if (tile == Terrain.LOCKED_DOOR || tile == Terrain.HERO_LKD_DR){

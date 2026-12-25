@@ -295,6 +295,8 @@ public class GameScene extends PixelScene {
 		levelVisuals = Dungeon.level.addVisuals();
 		if (light != null) {
 			terrain.add( levelVisuals );
+			terrain.add( light.doors().onGround() );
+			terrain.add( light.grit().onGround() );
 			add( light.wakes() );
 			add( light.shining( levelVisuals ) );
 		} else {
@@ -347,8 +349,10 @@ public class GameScene extends PixelScene {
 		levelWallVisuals = Dungeon.level.addWallVisuals();
 		raised.add( levelWallVisuals );
 		if (light != null) {
+			raised.add( light.doors().above() );
 			add( light.shining( levelWallVisuals ) );
 			add( light.torches() );
+			add( light.grit().inAir() );
 		}
 
 		wallBlocking = new WallBlockingTilemap();
@@ -368,7 +372,10 @@ public class GameScene extends PixelScene {
 
 		fog = new FogOfWar( Dungeon.level.width(), Dungeon.level.height() );
 		add( fog );
-		if (light != null) add( light.air() );
+		if (light != null) {
+			fog.soften();
+			add( light.air() );
+		}
 
 		spells = new Group();
 		add( spells );
@@ -832,7 +839,8 @@ public class GameScene extends PixelScene {
 	@Override
 	public synchronized void draw() {
 		if (light != null) {
-			light.prepare( mobs, terrain, raised, levelVisuals, floorEmitters, levelWallVisuals, emitters, effects, gases, spells, overFogEffects );
+			fog.follow();
+			light.prepare( fog, mobs, terrain, raised, levelVisuals, floorEmitters, levelWallVisuals, emitters, effects, gases, spells, overFogEffects );
 			occlusion.visible = !light.works();
 		}
 		super.draw();
@@ -1402,6 +1410,7 @@ public class GameScene extends PixelScene {
 
 	public static void resetMap() {
 		if (scene != null) {
+			if (scene.light != null) scene.light.doors().reset();
 			scene.tiles.map(Dungeon.level.map, Dungeon.level.width() );
 			scene.occlusion.map(Dungeon.level.map, Dungeon.level.width() );
 			scene.visualGrid.map(Dungeon.level.map, Dungeon.level.width() );
@@ -1416,6 +1425,7 @@ public class GameScene extends PixelScene {
 	//updates the whole map
 	public static void updateMap() {
 		if (scene != null) {
+			if (scene.light != null) scene.light.doors().reset();
 			scene.tiles.updateMap();
 			if (scene.light != null) scene.light.mapChanged();
 			scene.occlusion.updateMap();
@@ -1430,8 +1440,19 @@ public class GameScene extends PixelScene {
 		}
 	}
 	
+	//Cram Dungeon: the door there isn't on its way any more
+	public static void updateDoor( int cell ) {
+		if (scene != null) {
+			scene.tiles.updateMapCell( cell );
+			scene.visualGrid.updateMapCell( cell );
+			scene.terrainFeatures.updateMapCell( cell );
+			scene.walls.updateMapCell( cell );
+		}
+	}
+
 	public static void updateMap( int cell ) {
 		if (scene != null) {
+			if (scene.light != null) scene.light.doors().changed( cell );
 			scene.tiles.updateMapCell( cell );
 			if (scene.light != null) scene.light.mapChanged();
 			scene.occlusion.updateMapCell( cell );

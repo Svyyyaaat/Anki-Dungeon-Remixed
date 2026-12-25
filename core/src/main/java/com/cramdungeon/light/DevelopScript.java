@@ -12,7 +12,7 @@ public class DevelopScript extends NoosaScript {
     final Uniform uLayers = uniform("uLayers"), uLight = uniform("uLight"), uKinds = uniform("uKinds"), uNoise = uniform("uNoise"),
             uView = uniform("uView"), uPixel = uniform("uPixel"), uSize = uniform("uSize"), uTime = uniform("uTime"),
             uShade = uniform("uShade"), uBright = uniform("uBright"), uWater = uniform("uWater"), uDeep = uniform("uDeep"),
-            uHaze = uniform("uHaze"), uAlgae = uniform("uAlgae"), uWhat = uniform("uWhat");
+            uHaze = uniform("uHaze"), uAlgae = uniform("uAlgae"), uPast = uniform("uPast"), uWhat = uniform("uWhat");
 
     /** Light at a point of the picture. */
     static final String LIGHT =
@@ -41,7 +41,7 @@ public class DevelopScript extends NoosaScript {
             "uniform vec3 uWater, uDeep, uHaze;\n" +
             "uniform vec3 uAlgae;\n" +
             "uniform vec4 uWhat;\n" + //whether there is mist, whether this is lava, and how strong cracks glow
-            LIGHT + Shaders.TONE +
+            LIGHT + Shaders.TONE + Shaders.PAST +
             "float land(vec2 at) { return step(.5, texture2D(uLayers, at * uPixel.xy).a); }\n" +
             "vec3 lava(vec2 at, vec2 q, vec3 own) {\n" +
             "  float a = texture2D(uNoise, vec2(q.x * .5 + uTime * .5, q.y * .8 - uTime * .35) / 64.).r;\n" +
@@ -100,7 +100,7 @@ public class DevelopScript extends NoosaScript {
             "      c = mix(c, uHaze * (.25 + 2.4 * n * n), deep);\n" +
             "    }\n" +
             "  } else c = uWhat.y > 0. ? lava(at, q, g.rgb) : water(at, q, g.rgb);\n" +
-            "  gl_FragColor = vec4(tone(c), 1.);\n" +
+            "  gl_FragColor = vec4(past(tone(c), texture2D(uLight, at * uPixel.zw).a), 1.);\n" +
             "}\n";
     }
 }

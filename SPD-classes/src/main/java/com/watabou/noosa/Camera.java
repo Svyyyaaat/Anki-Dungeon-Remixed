@@ -223,7 +223,7 @@ public class Camera extends Gizmo {
 
 			//whatever is left of a drag, always the same part of it in the same time
 			if (!toDrag.isZero()) {
-				float part = 1f - (float)Math.exp( -(held ? DRAG : SLIDE) * Game.elapsed );
+				float part = 1f - (float)Math.exp( -(held ? DRAG : DRIFT) * Game.elapsed );
 				scroll.offset( toDrag.x * part, toDrag.y * part );
 				toDrag.scale( 1f - part );
 				if (!held && toDrag.length() * zoom < 0.5f) toDrag.set( 0, 0 );
@@ -255,9 +255,9 @@ public class Camera extends Gizmo {
 		panIntensity = 0f;
 	}
 
-	//Cram Dungeon: someone drags what the camera shows. It stays with their finger, a moment behind, and slides on
-	// when they let go. Both work by always moving the same part of the way that is left
-	private static final float DRAG = 30f, SLIDE = 5f;
+	//Cram Dungeon: someone drags what the camera shows. It stays with their finger, a moment behind. When they let go
+	// it drifts over the little that is left, to right where they dragged it: always the same part of that in the same time
+	private static final float DRAG = 30f, DRIFT = 4.6f;
 
 	private final PointF toDrag = new PointF();
 	private boolean held = false;
@@ -269,22 +269,13 @@ public class Camera extends Gizmo {
 		panIntensity = 0f;
 	}
 
-	//with the speed it should go on with at first, in pixels per second
-	public synchronized void letGo( PointF speed ){
-		if (!held) return;
+	public synchronized void letGo(){
 		held = false;
-		toDrag.set( speed ).invScale( SLIDE );
-		//not further than to what is at the edge of the screen now
-		float most = Math.max( width, height ) / 2f, length = toDrag.length();
-		if (length > most) toDrag.scale( most / length );
 	}
 
-	//returns how far it would have gone
-	public synchronized float stopSliding(){
-		float left = held ? 0 : toDrag.length();
+	public synchronized void stopDrifting(){
 		toDrag.set( 0, 0 );
 		held = false;
-		return left;
 	}
 
 	public synchronized void setCenterOffset( float x, float y ){
@@ -299,7 +290,7 @@ public class Camera extends Gizmo {
 	
 	public synchronized void snapTo(float x, float y ) {
 		scroll.set( x - width / 2f, y - height / 2f ).offset(centerOffset);
-		stopSliding();
+		stopDrifting();
 		panIntensity = 0f;
 		followTarget = null;
 	}
@@ -310,14 +301,14 @@ public class Camera extends Gizmo {
 	
 	public synchronized void panTo( PointF dst, float intensity ){
 		panTarget = dst.offset(centerOffset);
-		stopSliding();
+		stopDrifting();
 		panIntensity = intensity;
 		followTarget = null;
 	}
 	
 	public synchronized void panFollow(Visual target, float intensity ){
 		followTarget = target;
-		stopSliding();
+		stopDrifting();
 		panIntensity = intensity;
 	}
 

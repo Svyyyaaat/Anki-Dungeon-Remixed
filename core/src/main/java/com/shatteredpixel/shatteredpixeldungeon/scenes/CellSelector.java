@@ -81,7 +81,7 @@ public class CellSelector extends ScrollArea {
 			
 			dragging = false;
 			
-		} else if (!caught) {
+		} else {
 			
 			//Cram Dungeon: what was there when the finger came down, as the camera may have moved on since then
 			int x = (int) (event.current.x + (downScroll.x - Camera.main.scroll.x) * Camera.main.zoom);
@@ -177,18 +177,6 @@ public class CellSelector extends ScrollArea {
 	}
 	
 	private final PointF downScroll = new PointF();
-	private boolean caught = false;
-
-	//how fast the finger was in the last moments, so it doesn't matter much if it moved in the very last one
-	private final PointF lastFinger = new PointF(), fingerSpeed = new PointF();
-
-	private void followFinger(){
-		if (curEvent == null || Game.elapsed <= 0) return;
-		float part = 1f - (float)Math.exp( -15f * Game.elapsed );
-		fingerSpeed.offset( ((curEvent.current.x - lastFinger.x) / Game.elapsed - fingerSpeed.x) * part,
-				((curEvent.current.y - lastFinger.y) / Game.elapsed - fingerSpeed.y) * part );
-		lastFinger.set( curEvent.current );
-	}
 
 	private boolean pinching = false;
 	private PointerEvent another;
@@ -197,12 +185,9 @@ public class CellSelector extends ScrollArea {
 	
 	@Override
 	protected void onPointerDown( PointerEvent event ) {
-		//Cram Dungeon: a touch stops the map if it is still sliding. While it is fast nobody can aim at a tile,
-		// so then it does nothing else
-		caught = camera.stopSliding() > DungeonTilemap.SIZE / 3f;
+		//Cram Dungeon: a touch stops the map if it still drifts, and what is below the finger now is what a tap is for
+		camera.stopDrifting();
 		downScroll.set( Camera.main.scroll );
-		lastFinger.set( curEvent.current );
-		fingerSpeed.set( 0, 0 );
 		camera.edgeScroll.set(-1);
 		if (event != curEvent && another == null) {
 					
@@ -228,8 +213,7 @@ public class CellSelector extends ScrollArea {
 	protected void onPointerUp( PointerEvent event ) {
 		camera.edgeScroll.set(1);
 		if (dragging && event == curEvent) {
-			if (event.type == PointerEvent.Type.UP) camera.letGo( fingerSpeed.negate().invScale( camera.zoom ) );
-			else camera.stopSliding();
+			camera.letGo();
 		}
 		if (pinching && (event == curEvent || event == another)) {
 			
@@ -243,8 +227,6 @@ public class CellSelector extends ScrollArea {
 			}
 			another = null;
 			lastPos.set( curEvent.current );
-			lastFinger.set( curEvent.current );
-			fingerSpeed.set( 0, 0 );
 		}
 	}
 	
@@ -389,7 +371,6 @@ public class CellSelector extends ScrollArea {
 	@Override
 	public void update() {
 		super.update();
-		followFinger();
 
 		GameAction newLeftStick = actionFromStick(ControllerHandler.leftStickPosition.x,
 				ControllerHandler.leftStickPosition.y);

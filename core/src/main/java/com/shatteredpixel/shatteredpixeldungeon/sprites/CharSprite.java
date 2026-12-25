@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
+import com.cramdungeon.light.Poise;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -284,6 +285,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		animCallback = callback;
 		turnTo( ch.pos, cell );
 		play( attack );
+		if (attack != null) poise.strike( ch.pos, cell, attack.delay * attack.frames.length );
 	}
 	
 	public void operate( int cell ) {
@@ -604,6 +606,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		
 		super.update();
 		if (skin != null) skin.updateWith( this );
+		if (ch != null) poise.follow( this, ch, isMoving );
 		
 		if (flashTime > 0 && (flashTime -= Game.elapsed) <= 0) {
 			resetColor();
@@ -790,14 +793,33 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 
 	private float[] shadowMatrix = new float[16];
 
+	//Cram Dungeon: steps and blows move the picture a little, but never the character
+	protected Poise poise = new Poise();
+
+	public Poise poise() {
+		return poise;
+	}
+
+	//Cram Dungeon: a blow has just landed
+	public void struckBy( Char attacker, int damage ) {
+		if (visible && ch != null && ch != attacker) {
+			if (Dungeon.level.adjacent( attacker.pos, ch.pos )) attacker.sprite.poise.lands( attacker.pos, ch.pos );
+			poise.struck( this, attacker.sprite.center(), damage / (float)Math.max( 1, ch.HT ), !Char.hasProp( ch, Char.Property.IMMOVABLE ) );
+		}
+	}
+
 	@Override
 	protected void updateMatrix() {
 		super.updateMatrix();
+		matrix[12] += poise.x;
+		matrix[13] += poise.y;
 		Matrix.copy(matrix, shadowMatrix);
 		Matrix.translate(shadowMatrix,
 				shadowCenter() * (1f - shadowWidth),
 				(height * (1f - shadowHeight)) + shadowOffset);
 		Matrix.scale(shadowMatrix, shadowWidth, shadowHeight);
+		//the shadow stays on the ground
+		matrix[13] -= poise.up;
 	}
 
 	protected float shadowCenter() {

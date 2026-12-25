@@ -568,6 +568,7 @@ public abstract class Char extends Actor {
 
 			if (enemy.sprite != null) {
 				enemy.sprite.bloodBurstA(sprite.center(), effectiveDamage);
+				enemy.sprite.struckBy(this, effectiveDamage);
 				enemy.sprite.flash();
 			}
 

@@ -15,6 +15,8 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.CustomTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTerrainTilemap;
+import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTileSheet;
+import com.shatteredpixel.shatteredpixeldungeon.tiles.FogOfWar;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.gltextures.TextureCache;
 import com.watabou.glwrap.Blending;
@@ -122,6 +124,9 @@ public final class DungeonLight {
     private final Torches torches;
     private Air air;
     private final Lamps lamps;
+    private final Doors doors;
+    private final Grit grit;
+    private final Turning turning = new Turning();
 
     private float flickerA = 1, flickerB = 1, above = 1;
     private float heroX, heroZ, lampReach;
@@ -214,6 +219,8 @@ public final class DungeonLight {
         torches = new Torches(this, floor.torches);
         air = new Air(this, floor.above, region);
         lamps = new Lamps(this, floor.above, region);
+        doors = new Doors(level, region.hinge);
+        grit = new Grit(level, tiles);
         Texture.clear();
     }
 
@@ -226,7 +233,10 @@ public final class DungeonLight {
 
     private int[] visuals() {
         int[] visuals = new int[level.length()];
-        for (int i = 0; i < visuals.length; i++) visuals[i] = tiles.visual(i);
+        for (int i = 0; i < visuals.length; i++) {
+            //a door that is just closing still looks open
+            visuals[i] = level.map[i] == Terrain.DOOR && i >= level.width() ? DungeonTileSheet.getRaisedDoorTile(Terrain.DOOR, level.map[i - level.width()]) : tiles.visual(i);
+        }
         return visuals;
     }
 
@@ -235,6 +245,7 @@ public final class DungeonLight {
         if (current == this) current = null;
         for (Target target : new Target[]{mask, light, layers, picture, shine, small, across, glow, lastGlow}) target.dispose();
         air.dispose();
+        turning.dispose();
         lamps.destroy();
         noise.dispose();
         bakedTexture.dispose();
@@ -260,6 +271,7 @@ public final class DungeonLight {
     }
 
     private void followChanges() {
+        boolean atOnce = work != null || next != null;
         if (work != null) {
             if (!work.isDone()) return;
             work = null;
@@ -275,13 +287,17 @@ public final class DungeonLight {
         if (area != null) {
             replace();
             copy(area[1], area[3]);
-            ByteBuffer pixels = baked.getPixels();
-            ((Buffer) pixels).position(area[1] * SIZE * baked.getWidth() * 4);
-            bakedTexture.bind();
-            Gdx.gl.glPixelStorei(GL20.GL_UNPACK_ALIGNMENT, 4);
-            Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, area[1] * SIZE, baked.getWidth(), (area[3] - area[1]) * SIZE,
-                    GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, pixels);
-            ((Buffer) pixels).position(0);
+            if (atOnce) {
+                ByteBuffer pixels = baked.getPixels();
+                ((Buffer) pixels).position(area[1] * SIZE * baked.getWidth() * 4);
+                bakedTexture.bind();
+                Gdx.gl.glPixelStorei(GL20.GL_UNPACK_ALIGNMENT, 4);
+                Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, area[1] * SIZE, baked.getWidth(), (area[3] - area[1]) * SIZE,
+                        GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, pixels);
+                ((Buffer) pixels).position(0);
+            } else {
+                turning.start(baked, area[0] * SIZE, area[1] * SIZE, area[2] * SIZE, area[3] * SIZE);
+            }
             fillKinds();
             upload(kindsTexture, kinds);
         }
@@ -314,7 +330,9 @@ public final class DungeonLight {
                     working = false;
                     if (touched != null) {
                         if (update != null) {
+                            touched[0] = Math.min(touched[0], update[0]);
                             touched[1] = Math.min(touched[1], update[1]);
+                            touched[2] = Math.max(touched[2], update[2]);
                             touched[3] = Math.max(touched[3], update[3]);
                         }
                         update = touched;
@@ -391,17 +409,18 @@ public final class DungeonLight {
         Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, 0, pixmap.getWidth(), pixmap.getHeight(), GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, pixmap.getPixels());
     }
 
-    /** What the hero sees, which fades in and out a little. */
+    /** What the hero sees, as soon as the fog is gone there. */
     private void followSight() {
         boolean[] sight = level.heroFOV;
         ByteBuffer pixels = seen.getPixels();
-        int step = Math.max(1, Math.round(Game.elapsed * 255 / .16f));
+        int width = level.width(), hero = Dungeon.hero.pos;
+        float back = SoftFog.share(false, 0);
         boolean moved = false;
         for (int i = 0; i < sight.length && i < level.length(); i++) {
             int now = pixels.get(i * 4) & 0xFF, to = sight[i] ? 255 : 0;
             if (now == to) continue;
-            now = now < to ? Math.min(to, now + step) : Math.max(to, now - step);
-            pixels.put(i * 4, (byte) now);
+            int dx = i % width - hero % width, dy = i / width - hero / width;
+            pixels.put(i * 4, (byte) SoftFog.closer(now, to, to == 0 ? back : SoftFog.share(true, (float) Math.sqrt(dx * dx + dy * dy))));
             moved = true;
         }
         if (moved) upload(seenTexture, seen);
@@ -412,11 +431,12 @@ public final class DungeonLight {
     /**
      * Gets everything ready for what is on the screen. This has to be done before anything else is drawn.
      *
+     * @param fog       what hides the places nobody sees
      * @param ground    the floor and all that lies on it
      * @param raised    what hides the characters
      * @param shining   where things may be that shine
      */
-    public void prepare(Group characters, LitLayer ground, LitLayer raised, Group... shining) {
+    public void prepare(FogOfWar fog, Group characters, LitLayer ground, LitLayer raised, Group... shining) {
         if (slow > 1) {
             ready = false;
             return;
@@ -450,7 +470,10 @@ public final class DungeonLight {
 
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
         Gdx.gl.glClearColor(0, 0, 0, 0);
+        lit(TurnScript.class);
+        turning.follow(bakedTexture, Game.elapsed);
         this.characters = characters;
+        this.fog = fog;
         boolean shines = slow == 0 && gather(shining);
         glowTime = shines ? .7f : glowTime - Game.elapsed;
         glows = slow == 0 && glowTime > 0;
@@ -563,6 +586,12 @@ public final class DungeonLight {
         script.uMask.value1i(3);
         script.uGlow.value1i(4);
         if (glows) glow.bind(4);
+        script.uFog.value1i(5);
+        Texture.activate(5);
+        Gdx.gl.glBindTexture(GL20.GL_TEXTURE_2D, fog.texture.id);
+        Texture.activate(0);
+        script.uFogSize.value2f(1 / fog.width(), 1 / fog.height());
+        script.uPast.value1f(1 / fog.remembered());
         script.uGlowing.value3f(glows ? GLOWING : 0, glows ? 1f / GLOW / glow.width() : 0, glows ? 1f / GLOW / glow.height() : 0);
         script.uOrigin.value2f(view.x, view.y);
         script.uSize.value2f(level.width(), level.height());
@@ -582,6 +611,7 @@ public final class DungeonLight {
     private static final float GLOWING = 34;
 
     private Group characters;
+    private FogOfWar fog;
     private boolean drawing;
 
     private void drawLayers(LitLayer ground, LitLayer raised) {
@@ -629,6 +659,7 @@ public final class DungeonLight {
         color(ground.uDeep, region.deep, 1);
         color(ground.uHaze, region.haze, 1);
         color(ground.uAlgae, region.algae, 1);
+        ground.uPast.value3f(region.least(0), region.least(1), region.least(2));
         ground.uWhat.value4f(misty ? 1 : 0, region.lava ? 1 : 0, region.cracks ? above : 0, 0);
         quad(ground, -1, -1, 1, 1, view.width, view.height);
         Gdx.gl.glViewport(0, view.height, view.width, view.height);
@@ -639,10 +670,11 @@ public final class DungeonLight {
         raised.uOffset.value1f(view.height);
         color(raised.uShade, region.shade, 1);
         color(raised.uBright, region.bright, 1);
+        raised.uPast.value3f(region.least(0), region.least(1), region.least(2));
         quad(raised, -1, -1, 1, 1, view.width, view.height);
     }
 
-    private static final float[] IDENTITY = new float[16];
+    static final float[] IDENTITY = new float[16];
 
     static {
         Matrix.setIdentity(IDENTITY);
@@ -700,6 +732,9 @@ public final class DungeonLight {
         float x = feetX(sprite), z = feetZ(sprite);
         if (sprite.alpha() < .5f || !view.shows((x - 3) * SIZE, (z - 3) * SIZE, (x + 3) * SIZE, (z + 3) * SIZE)) return;
         int count = floor.rays(x, .4f, z, rays);
+        float bodyX = x, bodyZ = z;
+        x += sprite.poise().x / SIZE;
+        z += sprite.poise().y / SIZE;
         script.uFeet.value2f(x, z);
         for (int i = 0; i < count; i++) {
             FloorLight.Ray ray = rays[i];
@@ -723,7 +758,7 @@ public final class DungeonLight {
                 if (part == null || part.texture == null) continue;
                 RectF frame = part.frame();
                 part.texture.bind();
-                script.uBox.value4f(part.x - x * SIZE, z * SIZE - part.y - part.height(), part.width(), part.height());
+                script.uBox.value4f(part.x - bodyX * SIZE, bodyZ * SIZE - part.y - part.height(), part.width(), part.height());
                 script.uFrame.value4f(part.flipHorizontal ? frame.right : frame.left, frame.top, part.flipHorizontal ? frame.left : frame.right, frame.bottom);
                 quad(script, (x - 3) * SIZE, (z - 3) * SIZE, (x + 3) * SIZE, (z + 3) * SIZE, 1, 1);
             }
@@ -754,7 +789,7 @@ public final class DungeonLight {
             if (sprite.alpha() < .5f || !(water(x, line + 1) || water(x, line + 6) || water(x - 7, line + 3) || water(x + 7, line + 3))) continue;
             if (!view.shows(x - 20, line - 4, x + 20, line + 30)) continue;
             for (Image part : sprite.outline()) {
-                if (part != null && part.texture != null) mirror(script, part, line - 1, .5f);
+                if (part != null && part.texture != null) mirror(script, part, line - 1, .5f, sprite.poise().x, sprite.poise().y + sprite.poise().up);
             }
         }
         torches.mirror(script);
@@ -762,12 +797,16 @@ public final class DungeonLight {
     }
 
     void mirror(MirrorScript script, Image image, float line, float share) {
+        mirror(script, image, line, share, 0, 0);
+    }
+
+    private void mirror(MirrorScript script, Image image, float line, float share, float dx, float dy) {
         RectF frame = image.frame();
         image.texture.bind();
         script.mirror(frame, line, share, 1f / image.texture.width);
         script.lighting(image.rm, image.gm, image.bm, image.am, 0, 0, 0, 0);
-        float top = line + line - image.y - image.height();
-        Quad.fill(corners, image.x, image.x + image.width(), top, top + image.height(),
+        float left = image.x + dx, top = line + line - image.y - image.height() + dy;
+        Quad.fill(corners, left, left + image.width(), top, top + image.height(),
                 image.flipHorizontal ? frame.right : frame.left, image.flipHorizontal ? frame.left : frame.right, frame.bottom, frame.top);
         ((Buffer) quad).position(0);
         quad.put(corners);
@@ -804,6 +843,17 @@ public final class DungeonLight {
         }
         float needed = RegionLight.needed(soft[0] * .3f + soft[1] * .55f + soft[2] * .15f);
         for (int c = 0; c < 3; c++) soft[c] += region.least(c) * needed;
+        //what lies in places out of sight is as the hero remembers it, see ComposeScript
+        float now = cell < 0 || cell >= level.length() ? 1 : seen(cell % level.width(), cell / level.width());
+        if (now < 1) {
+            float was = soft[0] * .3f + soft[1] * .55f + soft[2] * .15f;
+            was = .85f + .95f * was / (1 + was * .4f);
+            for (int c = 0; c < 3; c++) {
+                soft[c] = was * region.least(c) * (1 - now) + soft[c] * now;
+                colors[0][c] *= now;
+                colors[1][c] *= now;
+            }
+        }
         LitSpriteScript script = (LitSpriteScript) NoosaScript.get();
         script.light(soft, ways[0], colors[0], ways[1], colors[1]);
         if (glows) {
@@ -987,6 +1037,19 @@ public final class DungeonLight {
     }
 
     private static DungeonLight current;
+
+    /** The light of the level that is played now, or null if it is turned off. */
+    static DungeonLight current() {
+        return current;
+    }
+
+    public Doors doors() {
+        return doors;
+    }
+
+    public Grit grit() {
+        return grit;
+    }
 
     /** Whether the level that is played now has this light. */
     public static boolean isOn() {

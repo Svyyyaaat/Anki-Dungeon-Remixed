@@ -23,6 +23,14 @@ final class Shaders {
             "  return c / (big * sqrt(sqrt(1. + small * small)));\n" +
             "}\n";
 
+    /** Colors of what the hero only remembers: a little colder, whatever burns there. */
+    static final String PAST =
+            "uniform vec3 uPast;\n" +
+            "vec3 past(vec3 c, float now) {\n" +
+            "  float l = dot(c, vec3(.3, .55, .15));\n" +
+            "  return mix(mix(vec3(l), c, .95) * uPast, c, now);\n" +
+            "}\n";
+
     /** Bright light doesn't just turn white, and dark places are a little colder than bright ones. */
     static final String TONE =
             "uniform vec3 uShade;\n" +

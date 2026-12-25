@@ -52,6 +52,8 @@ final class RegionLight implements Cloneable {
     float[] shade, bright;
     /** How much of the light lit places give to what is around them. */
     float bounce = .5f;
+    /** Which side doors hang on: -1 is left, 1 is right, and 0 if there are two leaves. */
+    int hinge = -1;
     /** How far a torch shines, and how far apart they are at least, in tiles. */
     float reach = 6.6f, every = 5.5f;
 
@@ -124,6 +126,7 @@ final class RegionLight implements Cloneable {
         r.every = 5;
 
         r = CAVES;
+        r.hinge = 1;
         r.sky = rgb(.10f, .165f, .235f);
         r.first = rgb(2.5f, 1.15f, .36f);
         r.second = rgb(.34f, 1.5f, 1.65f);
@@ -149,6 +152,7 @@ final class RegionLight implements Cloneable {
         r.every = 5.2f;
 
         r = CITY;
+        r.hinge = 0;
         r.sky = rgb(.13f, .14f, .225f);
         r.first = r.second = rgb(2.2f, 1.16f, .46f);
         r.above = STONE;
@@ -167,6 +171,7 @@ final class RegionLight implements Cloneable {
         r.bright = rgb(1.05f, 1, .93f);
 
         r = HALLS;
+        r.hinge = 0;
         r.sky = rgb(.235f, .145f, .20f);
         r.first = r.second = rgb(2.6f, .88f, .30f);
         r.firstLook = r.secondLook = RED_TORCH;
