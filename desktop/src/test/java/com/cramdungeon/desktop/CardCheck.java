@@ -21,6 +21,7 @@ import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -38,7 +39,7 @@ public final class CardCheck {
 
     private static final CompletableFuture<JSONObject> finished = new CompletableFuture<>();
     private static final CompletableFuture<CardOutcome> outcome = new CompletableFuture<>();
-    private static File out;
+    private static File out, media;
     private static volatile String failure = "the game closed too early";
 
     private CardCheck() {
@@ -47,6 +48,7 @@ public final class CardCheck {
     public static void main(String[] args) throws Exception {
         out = new File(args[0]).getAbsoluteFile();
         out.mkdirs();
+        media = Files.createTempDirectory("cram-media").toFile();
         // the packaged game has no console on Windows
         PrintStream log = new PrintStream(new File(out, "log.txt"), "UTF-8");
         System.setOut(log);
@@ -92,7 +94,7 @@ public final class CardCheck {
     private static Object reply(JSONObject request) {
         switch (request.getString("action")) {
             case "status":
-                return new JSONObject().put("ready", true).put("media", out.getPath());
+                return new JSONObject().put("ready", true).put("media", media.getPath());
             case "next":
                 return new JSONObject().put("id", CARD).put("isNew", true).put("css", ".card { font-size: 28px; }")
                         .put("question", "<ruby>太陽<rt>たいよう</rt></ruby>")
@@ -119,7 +121,7 @@ public final class CardCheck {
             Pixmap picture = new Pixmap(120, 80, Pixmap.Format.RGBA8888);
             picture.setColor(CYAN);
             picture.fill();
-            PixmapIO.writePNG(new FileHandle(new File(out, "sun 日.png")), picture);
+            PixmapIO.writePNG(new FileHandle(new File(media, "sun 日.png")), picture);
             picture.dispose();
             AnkiCheck.platform().presentCard(1, new CardRequest("Checking", 60_000, true), outcome::complete);
             return Gdx.graphics.getWidth() + "x" + Gdx.graphics.getHeight() + " window, "

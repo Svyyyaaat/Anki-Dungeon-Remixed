@@ -63,7 +63,7 @@ jobs:
         if: matrix.system == 'linux'
         timeout-minutes: 8
         run: |
-          docker run --rm -v "$PWD/desktop:/desktop" fedora:latest bash -c '
+          docker run --rm -e LANG=C.UTF-8 -v "$PWD/desktop:/desktop" fedora:latest bash -c '
             dnf install -y -q xorg-x11-server-Xvfb mesa-dri-drivers gtk3 libXtst libXxf86vm google-noto-sans-cjk-fonts >/dev/null &&
             cat /etc/fedora-release &&
             timeout 150 xvfb-run -a -s "-screen 0 1280x800x24" /desktop/check-package.sh /desktop/build/shots'
