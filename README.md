@@ -208,12 +208,7 @@ Code map:
   provider bridge, the WebView card overlay (which serves card media and plays
   audio) and the media import screen.
 - `core/src/main/assets/anki/`: the card page and its chrome.
-- `core/src/main/java/com/cramdungeon/HeroScene.java`: the moving splash arts on the hero
-  screen; their pictures are in `core/src/main/assets/splashes/`.
 - `tools/art/`: scripts that generate the launcher icon and title logo.
-
-How characters and splash arts should look is written down in
-[docs/ART_DIRECTION.md](docs/ART_DIRECTION.md).
 
 The upstream snapshot this fork started from is
 00-Evan/shattered-pixel-dungeon@57a4e06a4caf162446d1c28caa7983f0493fecf0.
