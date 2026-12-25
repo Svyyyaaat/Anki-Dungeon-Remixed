@@ -11,6 +11,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.ui.Component;
+import com.watabou.utils.DeviceCompat;
 
 import java.util.ArrayList;
 
@@ -278,6 +279,11 @@ public class FlashcardsTab extends Component {
     private static void showMediaOptions() {
         AnkiPlatform platform = AnkiCheck.platform();
         if (platform == null) {
+            return;
+        }
+        if (DeviceCompat.isDesktop()) {
+            // nothing to add or remove: they come from Anki's own folder
+            ShatteredPixelDungeon.scene().addToFront(new WndMessage(platform.mediaSummary()));
             return;
         }
         String message = platform.mediaSummary() + "\n\n"

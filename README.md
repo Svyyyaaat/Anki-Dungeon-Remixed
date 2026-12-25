@@ -169,10 +169,26 @@ her fox tail sticks out of every one of them.
 
 The texts of the Oni and the Kitsune are English only so far.
 
+## On a computer
+
+Work in progress: it runs on Linux, hasn't been tried on Windows or macOS yet, and there is
+no download. The cards come from the normal Anki program, through an add-on:
+
+1. Build the add-on with `python3 anki-addon/build.py`.
+2. In Anki, *Tools > Add-ons > Install from file...*, pick
+   `anki-addon/build/cram_dungeon.ankiaddon` and restart Anki.
+3. Leave Anki open and start the game with `./gradlew :desktop:debug` (needs Java 17 or newer).
+
+Pictures and sounds come straight from Anki, without an export. If Anki is closed while
+a card is up, the game keeps the answer and hands it over once Anki is back.
+
+Not in the desktop version yet: text-to-speech, the kanji decks and kanji drawing. The add-on
+only answers programs on the same computer, and refuses web pages.
+
 ## Limitations
 
-- AnkiDroid only. Anki desktop and AnkiMobile have no API for other apps.
-- Card images and audio need a one-off export from AnkiDroid (see above); new
+- AnkiMobile (iPhone, iPad) has no API for other apps, so there is no version for it.
+- On Android, card images and audio need a one-off export from AnkiDroid (see above); new
   media needs another export. Text, HTML, styling and furigana (`<ruby>`) work
   straight away.
 - Enemy abilities that don't roll to hit (gas vents, summons, debuff fists) don't ask cards.
@@ -180,7 +196,7 @@ The texts of the Oni and the Kitsune are English only so far.
 
 ## Building
 
-Android only for now. With the Android SDK installed:
+For Android, with the Android SDK installed:
 
 ```
 ./gradlew :android:assembleDebug
@@ -191,6 +207,10 @@ The APK lands in `android/build/outputs/apk/debug/`. Test builds are also on the
 running it by hand publishes a pre-release. Those APKs are signed with the shared
 test key in `android/ci-debug.keystore`, which is not meant for Play Store releases. Run the rule tests with
 `./gradlew :core:test`.
+
+For a computer, `./gradlew :desktop:jpackageImage` makes a folder with the game and its own Java in
+`desktop/build/jpackage/`, for the system it is built on. The add-on's tests need Anki's library:
+`pip install anki pytest`, then `pytest anki-addon`.
 
 Code map:
 - `core/src/main/java/com/cramdungeon/`: check queue, combat momentum, stealth,
@@ -207,6 +227,9 @@ Code map:
 - `android/src/main/java/com/cramdungeon/android/`: the AnkiDroid content
   provider bridge, the WebView card overlay (which serves card media and plays
   audio) and the media import screen.
+- `desktop/src/main/java/com/cramdungeon/desktop/`: the same for the desktop game. The card page runs in
+  JavaFX's browser, which draws into a texture instead of a window.
+- `anki-addon/`: the add-on for desktop Anki that the desktop game talks to.
 - `core/src/main/assets/anki/`: the card page and its chrome.
 - `tools/art/`: scripts that generate the launcher icon and title logo.
 - `tools/scenes/`: scripts that build the 3D places on the character screens.

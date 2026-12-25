@@ -2,6 +2,7 @@ package com.cramdungeon;
 
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
+import com.watabou.utils.DeviceCompat;
 
 import java.util.Locale;
 
@@ -30,9 +31,14 @@ public final class KanjiSetup {
     private KanjiSetup() {
     }
 
+    /** The desktop version has no kanji decks or drawing yet. */
+    private static boolean available() {
+        return !DeviceCompat.isDesktop();
+    }
+
     /** Asks once (after the first deck is chosen) which kanji practice the player wants. */
     public static void askOnce() {
-        if (AnkiPrefs.kanjiAsked()) {
+        if (!available() || AnkiPrefs.kanjiAsked()) {
             return;
         }
         AnkiPrefs.kanjiAsked(true);
@@ -41,6 +47,10 @@ public final class KanjiSetup {
 
     /** The chooser, also opened from Settings > Flashcards. */
     public static void showChooser() {
+        if (!available()) {
+            done(Txt.get("kanji.not_yet"));
+            return;
+        }
         Mode[] modes = Mode.values();
         String[] labels = new String[modes.length];
         for (int i = 0; i < modes.length; i++) {
