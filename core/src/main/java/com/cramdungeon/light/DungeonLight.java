@@ -190,7 +190,7 @@ public final class DungeonLight {
             //the hero sees less and less far in the halls, and there are fewer torches too
             boolean dark = level instanceof LastLevel || level.feeling == Level.Feeling.DARK || Dungeon.isChallenged(Challenges.DARKNESS) || (level.viewDistance <= 4 && !region.lava);
             float every = dark ? 0 : region.every * (1 + .22f * Math.max(0, 5 - level.viewDistance));
-            floor = new FloorLight(level.width(), level.height(), level.map.clone(), visuals(), relief, region, Dungeon.seedCurDepth(), every);
+            floor = new FloorLight(level.width(), level.height(), level.map.clone(), visuals(), relief, Places.of(level), region, Dungeon.seedCurDepth(), every);
             floor.darken();
             lastFloor = floor;
             lastLevel = level;

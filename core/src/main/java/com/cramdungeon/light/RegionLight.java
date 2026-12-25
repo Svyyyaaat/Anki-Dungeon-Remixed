@@ -25,8 +25,6 @@ final class RegionLight implements Cloneable {
     float[] fall, from = {0, 1, 0};
     /** How high a lamp hangs, how far its light reaches on the ground, and how wide it is at the top, in tiles. */
     float height = 1, wide = 1, top;
-    /** How far apart these are at least, in tiles. */
-    float apart = 6.7f;
     /** How far its light swings on the ground, in pixels, and how fast. */
     float swing, swingSpeed;
     /** The same light in the dusty air, and the dust. */
@@ -51,7 +49,7 @@ final class RegionLight implements Cloneable {
     static final int DRIPS = 1, CHAINS = 2, CRUMBS = 3, PAGES = 4, HOPS = 5;
     /** The lamp that goes with the hero. */
     float[] lamp = {.78f, .66f, .56f};
-    /** Tints of dark and of bright places. */
+    /** Tints of dark and of bright places. Shadows have almost no color of their own: all of it comes from what shines. */
     float[] shade, bright;
     /** How much of the light lit places give to what is around them. */
     float bounce = .5f;
@@ -97,7 +95,7 @@ final class RegionLight implements Cloneable {
     static {
         RegionLight r = SEWERS;
         r.life = DRIPS;
-        r.sky = rgb(.115f, .18f, .26f);
+        r.sky = rgb(.151f, .178f, .199f);
         r.first = r.second = rgb(2.65f, 1.62f, 1.02f);
         r.fall = rgb(.58f, .87f, 1.05f);
         r.from = rgb(.42f, 1, .30f);
@@ -107,12 +105,11 @@ final class RegionLight implements Cloneable {
         r.water = rgb(.74f, .95f, 1);
         r.deep = rgb(.012f, .035f, .045f);
         r.haze = rgb(.010f, .024f, .034f);
-        r.shade = rgb(.88f, .98f, 1.1f);
+        r.shade = rgb(.76f, .82f, .84f);
         r.bright = rgb(1.05f, 1, .95f);
 
         r = PRISON;
         r.life = CHAINS;
-        //shadows have almost no color of their own, all of it comes from the fire
         r.sky = rgb(.11f, .13f, .145f);
         r.first = r.second = rgb(2.7f, 1.72f, .78f);
         r.niches = true;
@@ -137,7 +134,7 @@ final class RegionLight implements Cloneable {
         r = CAVES;
         r.life = CRUMBS;
         r.hinge = 1;
-        r.sky = rgb(.10f, .165f, .235f);
+        r.sky = rgb(.136f, .161f, .180f);
         r.first = rgb(2.65f, 1.56f, .98f);
         r.second = rgb(.34f, 1.5f, 1.65f);
         r.secondLook = CRYSTAL;
@@ -146,7 +143,6 @@ final class RegionLight implements Cloneable {
         r.height = 2.4f;
         r.wide = 2.3f;
         r.top = 1.1f;
-        r.apart = 8.2f;
         r.beam = rgb(.08f, .20f, .25f);
         r.dust = rgb(.45f, .95f, 1);
         r.algae = rgb(.06f, .55f, .62f);
@@ -155,7 +151,7 @@ final class RegionLight implements Cloneable {
         r.water = rgb(1.1f, 1.7f, 1.75f);
         r.deep = rgb(.012f, .04f, .05f);
         r.haze = rgb(.010f, .028f, .036f);
-        r.shade = rgb(.88f, 1, 1.08f);
+        r.shade = rgb(.76f, .82f, .84f);
         r.bright = rgb(1.05f, 1.01f, .94f);
         r.bounce = .6f;
         r.reach = 6.2f;
@@ -164,7 +160,7 @@ final class RegionLight implements Cloneable {
         r = CITY;
         r.life = PAGES;
         r.hinge = 0;
-        r.sky = rgb(.13f, .14f, .225f);
+        r.sky = rgb(.131f, .155f, .172f);
         r.first = r.second = rgb(2.3f, 1.5f, 1f);
         r.above = STONE;
         r.fall = rgb(.46f, .64f, .69f);
@@ -178,17 +174,17 @@ final class RegionLight implements Cloneable {
         r.water = rgb(.80f, 1.35f, 1.65f);
         r.deep = rgb(.022f, .022f, .042f);
         r.haze = rgb(.018f, .018f, .034f);
-        r.shade = rgb(.93f, .95f, 1.12f);
+        r.shade = rgb(.76f, .82f, .84f);
         r.bright = rgb(1.05f, 1, .93f);
 
         r = HALLS;
         r.life = HOPS;
         r.hinge = 0;
-        r.sky = rgb(.235f, .145f, .20f);
-        r.first = r.second = rgb(2.65f, 1.12f, .62f);
+        r.sky = rgb(.157f, .186f, .207f);
+        r.first = r.second = rgb(3, 1.12f, .40f);
         r.firstLook = r.secondLook = RED_TORCH;
         r.cracks = true;
-        r.fall = rgb(2.1f, .46f, .14f);
+        r.fall = rgb(2.7f, .62f, .15f);
         r.many = 3;
         r.rise = 11;
         r.embers = true;
@@ -197,10 +193,10 @@ final class RegionLight implements Cloneable {
         r.deep = rgb(.06f, .008f, .004f);
         r.haze = rgb(.050f, .010f, .016f);
         r.spark = rgb(1, .35f, .1f);
-        r.lamp = rgb(.92f, .72f, .65f);
-        r.shade = rgb(1.03f, .9f, 1.08f);
-        r.bright = rgb(1.06f, .98f, .94f);
-        r.bounce = .55f;
+        r.lamp = rgb(.94f, .72f, .52f);
+        r.shade = rgb(.76f, .82f, .84f);
+        r.bright = rgb(1.08f, .98f, .84f);
+        r.bounce = .7f;
         r.reach = 6.4f;
 
         //lamps shouldn't look like what matters there: crystals that can be mined, and crystals that keep watch

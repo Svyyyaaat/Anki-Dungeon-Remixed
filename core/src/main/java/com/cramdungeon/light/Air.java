@@ -10,6 +10,8 @@ import com.watabou.noosa.NoosaScript;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -30,7 +32,8 @@ final class Air {
     private final List<FloorLight.Lamp> above;
     /** The way a beam goes on the map, from its foot to its top, in pixels. */
     private final float wayX, wayY;
-    private final Shaft wide, small;
+    /** One for each light, but those of the same size share one picture. */
+    private final Shaft[] shafts;
     /** Whether the light comes from lamps, and not from far above. */
     private final boolean hung;
 
@@ -50,17 +53,12 @@ final class Air {
         float up = hung ? region.height : TOP;
         wayX = from[0] / from[1] * up * SIZE;
         wayY = from[2] / from[1] * up * SIZE - up * UP;
-        FloorLight.Lamp a = null, b = null;
-        for (FloorLight.Lamp lamp : above) {
-            if (wide(lamp)) a = lamp;
-            else b = lamp;
+        shafts = new Shaft[above.size()];
+        for (int i = 0; i < shafts.length; i++) {
+            FloorLight.Lamp lamp = above.get(i);
+            for (int k = 0; k < i && shafts[i] == null; k++) if (above.get(k).halfWidth == lamp.halfWidth && above.get(k).halfDepth == lamp.halfDepth) shafts[i] = shafts[k];
+            if (shafts[i] == null) shafts[i] = new Shaft(lamp);
         }
-        wide = a == null ? null : new Shaft(a);
-        small = b == null ? null : new Shaft(b);
-    }
-
-    private boolean wide(FloorLight.Lamp lamp) {
-        return hung ? lamp.halfWidth >= region.wide : lamp.halfWidth > 1;
     }
 
     /** A picture of one beam. For each point it adds up all the lit air that is seen there. */
@@ -112,8 +110,7 @@ final class Air {
     }
 
     void dispose() {
-        if (wide != null) wide.dispose();
-        if (small != null) small.dispose();
+        for (Shaft shaft : new HashSet<>(Arrays.asList(shafts))) shaft.dispose();
     }
 
     void draw(float time, View view, Torches torches, com.badlogic.gdx.graphics.Texture noise) {
@@ -123,7 +120,7 @@ final class Air {
         ((Buffer) motes).position(0);
         for (int n = 0; n < above.size(); n++) {
             FloorLight.Lamp lamp = above.get(n);
-            Shaft shaft = wide(lamp) ? wide : small;
+            Shaft shaft = shafts[n];
             float x = Math.round(lamp.x * SIZE), y = Math.round(lamp.z * SIZE);
             if (!view.shows(x + shaft.left, y + shaft.top, x + shaft.left + shaft.width, y + shaft.top + shaft.height)) continue;
             float strength = seen((int) lamp.x, (int) lamp.z) * light.flicker(FloorLight.ABOVE);
@@ -188,7 +185,7 @@ final class Air {
     }
 
     private void dust(FloorLight.Lamp lamp, int index, float x, float y, float strength, float time) {
-        int amount = wide(lamp) ? 16 : 8;
+        int amount = lamp.halfWidth > 1.5f ? 16 : lamp.halfWidth > 1 ? 13 : 8;
         for (int i = 0; i < amount; i++) {
             int seed = (index * 40 + i) * 5;
             float a = hash(seed), b = hash(seed + 1), c = hash(seed + 2), d = hash(seed + 3);
