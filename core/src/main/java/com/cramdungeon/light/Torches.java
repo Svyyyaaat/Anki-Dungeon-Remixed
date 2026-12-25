@@ -3,9 +3,11 @@ package com.cramdungeon.light;
 import com.watabou.glwrap.Blending;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.Image;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 
 import java.util.List;
 import java.util.Random;
@@ -20,6 +22,11 @@ class Torches extends Group {
     private final DungeonLight light;
     private Torch[] torches;
     private float time;
+
+    /** The two torches that flicker the most because someone ran past: x and z in tiles, and how much light is gone. */
+    final float[] gusts = new float[6];
+    /** How near someone has to be, in tiles, and how fast a flame bends and gets up again. */
+    private static final float NEAR = 1.75f, BENDS = 11, RISES = 1.9f;
 
     Torches(DungeonLight light, List<FloorLight.Lamp> lamps) {
         this.light = light;
@@ -42,6 +49,8 @@ class Torches extends Group {
         final boolean crystal;
         final int channel, start, tileX, tileY;
         int frame = -1;
+        float stir, way;
+        boolean stirred;
 
         Torch(FloorLight.Lamp lamp, int start) {
             this.start = start;
@@ -74,8 +83,8 @@ class Torches extends Group {
             glow.y = ground - (mushroom ? 7 : 15) - GLOW / 2f;
             if (mushroom) glow.hardlight(.2f, .85f, .7f);
             else if (crystal) glow.hardlight(.2f, .8f, .9f);
-            else if (lamp.look == RegionLight.RED_TORCH) glow.hardlight(1, .42f, .16f);
-            else glow.hardlight(1, .56f, .2f);
+            else if (lamp.look == RegionLight.RED_TORCH) glow.hardlight(1, .47f, .23f);
+            else glow.hardlight(1, .62f, .31f);
         }
 
         boolean onScreen(Camera camera) {
@@ -94,7 +103,33 @@ class Torches extends Group {
             if (crystal) return;
             //nobody remembers a fire that moves
             flame.am = light.seen(tileX, tileY) * light.strength();
-            if (flame.am > 0) flame.draw();
+            if (flame.am > 0) flame();
+        }
+
+        /** The flame, which bends if someone runs past: the higher up, the further. */
+        private void flame() {
+            int bent = Math.round(way * stir * 2.4f);
+            if (bent == 0) {
+                flame.draw();
+                return;
+            }
+            float x = flame.x, y = flame.y;
+            int left = Math.max(0, frame) * WIDTH;
+            for (int part = 0; part < PARTS.length; part++) {
+                int top = part == 0 ? 0 : PARTS[part - 1];
+                flame.frame(left, top, WIDTH, PARTS[part] - top);
+                flame.x = x + Math.round(bent * (1 - part / (PARTS.length - 1f)));
+                flame.y = y + top;
+                flame.draw();
+            }
+            flame.x = x;
+            flame.y = y;
+            flame.frame(left, 0, WIDTH, HEIGHT);
+        }
+
+        /** How much of its light is left. */
+        float left() {
+            return stir <= 0 ? 1 : 1 - stir * (.30f + .10f * (float) Math.sin(time * 17 + start));
         }
 
         void drawFlame() {
@@ -102,14 +137,60 @@ class Torches extends Group {
             if (seen <= 0 || !light.known(tileX, tileY)) return;
             if (!crystal) {
                 flame.am = seen;
-                flame.draw();
+                flame();
             }
             Blending.setLightMode();
-            float flicker = light.flicker(channel);
+            float flicker = light.flicker(channel) * left();
             glow.am = .34f * flicker * flicker * seen;
             glow.draw();
             Blending.setNormalMode();
         }
+    }
+
+    private static final int[] PARTS = {3, 5, 8, HEIGHT};
+
+    /** Whoever goes past a torch stirs the air. */
+    void stir(Group characters, float delta) {
+        for (Torch torch : torches) torch.stirred = false;
+        for (Gizmo g : LitGroup.members(characters)) {
+            if (!(g instanceof CharSprite) || !g.exists || !g.isVisible()) continue;
+            CharSprite sprite = (CharSprite) g;
+            float dx = sprite.poise().movesX, dy = sprite.poise().movesY;
+            if (dx * dx + dy * dy < .04f) continue;
+            float x = DungeonLight.feetX(sprite), z = DungeonLight.feetZ(sprite);
+            for (Torch torch : torches) {
+                if (torch.crystal || !torch.lamp.on) continue;
+                float farX = torch.lamp.x - x, farZ = torch.lamp.z - z;
+                if (farX * farX + farZ * farZ > NEAR * NEAR) continue;
+                torch.stirred = true;
+                //it goes along with them, or away from who comes straight at it
+                if (Math.abs(dx) > .1f) torch.way = Math.signum(dx);
+                else if (torch.stir == 0) torch.way = farX < 0 ? -1 : 1;
+            }
+        }
+        for (int i = 0; i < gusts.length; i++) gusts[i] = 0;
+        for (Torch torch : torches) {
+            if (torch.stirred) torch.stir += (1 - torch.stir) * Math.min(1, delta * BENDS);
+            else torch.stir = Math.max(0, torch.stir - delta * RISES);
+            if (torch.stir == 0 || !torch.onScreen(Camera.main)) continue;
+            float gone = 1 - torch.left();
+            int at = gusts[2] <= gusts[5] ? 0 : 3;
+            if (gone <= gusts[at + 2]) continue;
+            gusts[at] = torch.lamp.x;
+            gusts[at + 1] = torch.lamp.z;
+            gusts[at + 2] = gone;
+        }
+    }
+
+    /** How much light of the torches is left there. */
+    float gust(float x, float z) {
+        float left = 1;
+        for (int i = 0; i < gusts.length; i += 3) {
+            if (gusts[i + 2] <= 0) continue;
+            float dx = x - gusts[i], dz = z - gusts[i + 1];
+            left *= 1 - gusts[i + 2] * FloorLight.smooth(5, 1, (float) Math.sqrt(dx * dx + dz * dz));
+        }
+        return left;
     }
 
     @Override

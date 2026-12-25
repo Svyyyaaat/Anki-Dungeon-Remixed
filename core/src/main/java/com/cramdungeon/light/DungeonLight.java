@@ -127,6 +127,7 @@ public final class DungeonLight {
     private final Doors doors;
     private final Grit grit;
     private final Turning turning = new Turning();
+    private final Breeze breeze = new Breeze();
 
     private float flickerA = 1, flickerB = 1, above = 1;
     private float heroX, heroZ, lampReach;
@@ -219,7 +220,7 @@ public final class DungeonLight {
         torches = new Torches(this, floor.torches);
         air = new Air(this, floor.above, region);
         lamps = new Lamps(this, floor.above, region);
-        doors = new Doors(level, region.hinge);
+        doors = new Doors(level, view, region.hinge);
         grit = new Grit(level, tiles);
         Texture.clear();
     }
@@ -459,7 +460,11 @@ public final class DungeonLight {
         view.follow(Camera.main, baked.getWidth(), baked.getHeight());
         CanvasScript.view(view);
         float steps = (float) Math.floor(time % 640 * 5) / 5;
-        SwayScript.time(time % 6283);
+        if (slow == 0) {
+            breeze.follow(characters, view, level.width(), Game.elapsed);
+            torches.stir(characters, Game.elapsed);
+        }
+        SwayScript.time(time % 6283, slow == 0 ? breeze : null);
         MirrorScript.time(steps);
 
         lampReach = Math.max(1.8f, Math.min(5.2f, Dungeon.hero.viewDistance * .65f));
@@ -523,6 +528,7 @@ public final class DungeonLight {
         lit(CanvasScript.class);
         Blending.enable();
         Blending.only(Blending.SHINING);
+        gathers = true;
         for (Group group : shining) {
             if (group == null || !group.exists || !group.isVisible()) continue;
             if (group instanceof LitGroup) ((LitGroup) group).drawShining();
@@ -530,6 +536,7 @@ public final class DungeonLight {
         }
         if (characters instanceof LitGroup) ((LitGroup) characters).drawShining();
         drawWakes(1.8f);
+        gathers = false;
         return Blending.only(Blending.ALL);
     }
 
@@ -602,6 +609,8 @@ public final class DungeonLight {
         color(script.uTorchA, region.first, flickerA);
         color(script.uTorchB, region.second, flickerB);
         color(script.uAbove, region.fall, above);
+        script.uGustA.value3f(torches.gusts[0], torches.gusts[1], torches.gusts[2]);
+        script.uGustB.value3f(torches.gusts[3], torches.gusts[4], torches.gusts[5]);
         script.uSwing.value2f((float) ((time * region.swingSpeed) % (Math.PI * 2)), region.swing);
         color(script.uLamp, region.lamp, 1);
         quad(script, -1, -1, 1, 1, view.width / (float) mask.width(), view.height / (float) mask.height());
@@ -729,8 +738,8 @@ public final class DungeonLight {
     }
 
     private void drawShadow(ShadowScript script, CharSprite sprite) {
-        float x = feetX(sprite), z = feetZ(sprite);
-        if (sprite.alpha() < .5f || !view.shows((x - 3) * SIZE, (z - 3) * SIZE, (x + 3) * SIZE, (z + 3) * SIZE)) return;
+        float x = feetX(sprite), z = feetZ(sprite), solid = sprite.solid();
+        if (solid <= 0 || !view.shows((x - 3) * SIZE, (z - 3) * SIZE, (x + 3) * SIZE, (z + 3) * SIZE)) return;
         int count = floor.rays(x, .4f, z, rays);
         float bodyX = x, bodyZ = z;
         x += sprite.poise().x / SIZE;
@@ -743,6 +752,7 @@ public final class DungeonLight {
             //how much of the light that is there comes from this one
             float share = fromAbove ? 1 : .92f * Math.min(1, ray.ground / Math.max(.01f, floor.light(x, z, lamp.channel)));
             if (share < .1f) continue;
+            share *= solid;
             if (fromAbove && !floor.hung()) {
                 script.uFrom.value4f(ray.x, ray.y, ray.z, 1);
             } else if (fromAbove) {
@@ -820,6 +830,7 @@ public final class DungeonLight {
     void stand(Visual visual) {
         float x = feetX(visual), z = feetZ(visual);
         int count = floor.rays(x, .4f, z, rays);
+        float flickerA = this.flickerA * torches.gust(x, z), flickerB = this.flickerB * torches.gust(x, z);
         for (int i = 0; i < 2; i++) {
             boolean used = i < count;
             boolean fromAbove = used && rays[i].lamp.channel == FloorLight.ABOVE;
@@ -867,6 +878,11 @@ public final class DungeonLight {
 
     boolean ready() {
         return ready;
+    }
+
+    /** Whether the phone is fast enough for all of it. */
+    boolean extras() {
+        return ready && slow == 0;
     }
 
     void sprites() {
@@ -1037,6 +1053,12 @@ public final class DungeonLight {
     }
 
     private static DungeonLight current;
+    private static boolean gathers;
+
+    /** Whether things are drawn right now only to find out how much light they give. */
+    public static boolean gathers() {
+        return gathers;
+    }
 
     /** The light of the level that is played now, or null if it is turned off. */
     static DungeonLight current() {

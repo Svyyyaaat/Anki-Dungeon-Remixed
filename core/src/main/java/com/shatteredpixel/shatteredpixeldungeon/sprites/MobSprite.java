@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
+import com.cramdungeon.light.Crumble;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
 import com.watabou.noosa.Game;
@@ -46,6 +47,7 @@ public class MobSprite extends CharSprite {
 		super.onComplete( anim );
 		
 		if (anim == die && parent != null) {
+			crumble = Crumble.of( this );
 			parent.add( new AlphaTweener( this, 0, FADE_TIME ) {
 				@Override
 				protected void onComplete() {

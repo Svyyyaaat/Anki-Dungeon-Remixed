@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
+import com.cramdungeon.light.Crumble;
 import com.cramdungeon.light.Poise;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -840,7 +841,19 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 			return;
 
 		drawShadow();
+		if (crumble != null) {
+			updateMatrix();
+			crumble.draw( this, matrix );
+			return;
+		}
 		super.draw();
+	}
+
+	//Cram Dungeon: set once they are dead and fade away, if there is a light
+	protected Crumble crumble;
+
+	public float solid() {
+		return crumble != null ? crumble.left() : alpha() < 0.5f ? 0 : 1;
 	}
 
 	//Cram Dungeon: split so a sprite can draw something between its shadow and itself

@@ -11,7 +11,8 @@ public class ComposeScript extends NoosaScript {
             uSky = uniform("uSky"), uFill = uniform("uFill"), uTorchA = uniform("uTorchA"), uTorchB = uniform("uTorchB"),
             uAbove = uniform("uAbove"), uLamp = uniform("uLamp"), uLeast = uniform("uLeast"),
             uFog = uniform("uFog"), uPast = uniform("uPast"), uFogSize = uniform("uFogSize"),
-            uSwing = uniform("uSwing"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing");
+            uSwing = uniform("uSwing"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing"),
+            uGustA = uniform("uGustA"), uGustB = uniform("uGustB");
 
     /** Where a point of the picture is in the world, and which way the surface there faces. */
     static final String PLACE =
@@ -50,6 +51,7 @@ public class ComposeScript extends NoosaScript {
             "uniform vec4 uLeast;\n" +
             "uniform vec2 uSwing;\n" + //lamps that hang there move: when, and how far
             "uniform vec4 uHero;\n" + //x, up, z, how far the lamp shines
+            "uniform vec3 uGustA, uGustB;\n" + //x, z of a torch that someone just ran past, and how much light that takes
             PLACE +
             Shaders.CAPPED +
             "void main() {\n" +
@@ -59,6 +61,8 @@ public class ComposeScript extends NoosaScript {
             "  b *= b;\n" +
             "  vec4 m = texture2D(uMask, vUV);\n" +
             "  float blocked = max(m.r, m.g);\n" +
+            "  if (uGustA.z > 0.) b.rg *= 1. - uGustA.z * smoothstep(5., 1., distance(P.xz, uGustA.xy));\n" +
+            "  if (uGustB.z > 0.) b.rg *= 1. - uGustB.z * smoothstep(5., 1., distance(P.xz, uGustB.xy));\n" +
             "  vec3 light = uSky * b.a * (1. - blocked * .3) + uTorchA * b.r * (1. - m.r) + uTorchB * b.g * (1. - m.g) + uAbove * b.b * (1. - m.b * .9);\n" +
             //the hero's lamp, only where they can see
             "  vec3 way = uHero.xyz - P;\n" +

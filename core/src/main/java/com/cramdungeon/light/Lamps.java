@@ -58,7 +58,7 @@ final class Lamps {
                 body = new Image(Assets.Environment.LAMPS, 0, 0, 9, 12);
                 chain = new Image[LINKS];
                 for (int i = 0; i < LINKS; i++) chain[i] = new Image(Assets.Environment.LAMPS, 10, 0, 3, 8);
-                glow.hardlight(1, .68f, .28f);
+                glow.hardlight(1, .73f, .40f);
             } else {
                 body = new Image(Assets.Environment.LAMPS, 16, 0, 7, 10);
                 chain = new Image[0];

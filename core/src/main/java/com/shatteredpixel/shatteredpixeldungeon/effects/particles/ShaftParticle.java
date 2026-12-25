@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.effects.particles;
 
+import com.cramdungeon.light.DungeonLight;
 import com.watabou.noosa.particles.Emitter;
 import com.watabou.noosa.particles.Emitter.Factory;
 import com.watabou.noosa.particles.PixelParticle;
@@ -66,5 +67,14 @@ public class ShaftParticle extends PixelParticle {
 		am = p < 0.5f ? p : 1 - p;
 		scale.x = (1 - p) * 4;
 		scale.y = 16 + (1 - p) * 16;
+	}
+
+	//Cram Dungeon: they shine, but they are no lamps
+	@Override
+	public void draw() {
+		float alpha = am;
+		if (DungeonLight.gathers()) am *= 0.15f;
+		super.draw();
+		am = alpha;
 	}
 }

@@ -25,6 +25,8 @@ public final class Poise {
 
     /** Where the picture is instead, in pixels, and how high above the ground. */
     public float x, y, up;
+    /** How far they went since the last frame, in pixels. */
+    float movesX, movesY;
 
     private float lastX, lastY, walked, stands = 1;
     private float wayX, wayY, time, lands = -1, lean;
@@ -35,7 +37,7 @@ public final class Poise {
     public void follow(CharSprite sprite, Char ch, boolean walks) {
         DungeonLight light = DungeonLight.current();
         if (light == null) {
-            x = y = up = 0;
+            x = y = up = movesX = movesY = 0;
             return;
         }
         float delta = Math.min(.05f, Game.elapsed);
@@ -55,6 +57,8 @@ public final class Poise {
         float dx = feetX - lastX, dy = feetY - lastY, way = (float) Math.sqrt(dx * dx + dy * dy) / TILE;
         lastX = feetX;
         lastY = feetY;
+        movesX = way < 1 ? dx : 0;
+        movesY = way < 1 ? dy : 0;
         //nobody hops who flies or swims, and between two tiles there may be a frame without a step
         if (ch.flying || Dungeon.level.water[ch.pos]) {
             stands = 1;

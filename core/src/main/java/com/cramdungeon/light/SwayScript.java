@@ -1,25 +1,35 @@
 package com.cramdungeon.light;
 
+import com.badlogic.gdx.Gdx;
 import com.watabou.glwrap.Uniform;
 
 /**
  * Like {@link CanvasScript}, but plants move in the air: each row of a plant goes to the side by whole
- * pixels, the higher up the more. {@link #sheet} says which tiles of a picture are plants.
+ * pixels, the higher up the more. They also lean away from those who walk by, see {@link Breeze}. {@link #sheet} says which tiles of a picture are plants.
  */
 public class SwayScript extends CanvasScript {
 
+    /** How bright the top of a wall is, so that it doesn't draw more attention than the floor. */
+    private static final float TOPS = .55f;
+
     static final int NONE = 0, FEATURES = 1, RAISED = 2, WALLS = 3;
 
-    private final Uniform uTime = uniform("uTime"), uKind = uniform("uKind"), uTiles = uniform("uTiles");
+    private final Uniform uTime = uniform("uTime"), uKind = uniform("uKind"), uTiles = uniform("uTiles"),
+            uFeet = uniform("uFeet[0]"), uAny = uniform("uAny");
     private static float time;
+    private static Breeze breeze;
 
-    static void time(float now) {
+    static void time(float now, Breeze by) {
         time = now;
+        breeze = by;
     }
 
     @Override
     protected void prepare() {
         uTime.value1f(time);
+        boolean any = breeze != null && breeze.any();
+        uAny.value1f(any ? 1 : 0);
+        if (any) Gdx.gl.glUniform4fv(uFeet.location(), Breeze.MOST, breeze.places, 0);
     }
 
     /** Which picture comes next, and how many tiles are in a row of it. */
@@ -36,7 +46,8 @@ public class SwayScript extends CanvasScript {
             "uniform sampler2D uTex;\n" +
             "uniform vec4 uColorM;\n" +
             "uniform vec4 uColorA;\n" +
-            "uniform float uTime, uKind, uTiles;\n" +
+            "uniform float uTime, uKind, uTiles, uAny;\n" +
+            "uniform vec4 uFeet[" + Breeze.MOST + "];\n" +
             "void main() {\n" +
             "  vec2 uv = vUV;\n" +
             "  vec2 tile = floor(uv * uTiles);\n" +
@@ -48,6 +59,9 @@ public class SwayScript extends CanvasScript {
             "    if (tile.x < 4.) plant = mod(tile.x, 2.) < .5 ? 1. : .5;\n" +
             "  } else if (tile.y == 14. && (tile.x == 10. || tile.x == 11. || tile.x == 13. || tile.x == 14.)) {\n" +
             "    plant = tile.x == 10. || tile.x == 13. ? 1. : .5; above = 1.;\n" +
+            "  } else {\n" + //the tops of the walls, also next to doors
+            "    vec2 at = (uv * uTiles - tile) * 16.;\n" +
+            "    if (tile.y > 8.5 && tile.y < 12.5 || tile.y == 13. && at.y > 5. || tile.y == 14. && tile.x < 2.5 && abs(at.x - 8.) > 5.) light = " + TOPS + ";\n" +
             "  }\n" +
             "  if (plant > 0.) {\n" +
             "    vec2 on = floor(vMap / 16.);\n" +
@@ -55,7 +69,19 @@ public class SwayScript extends CanvasScript {
             "    float high = 1. - fract(uv.y * uTiles) + above;\n" +
             "    float row = floor(high * 5.) / 5.;\n" +
             "    float wind = sin(uTime * 1.1 + on.x * .9 + on.y * .35 + row * .8) * .7 + sin(uTime * 2.3 + on.x * 2.1 + on.y * 1.7) * .3;\n" +
-            "    uv.x -= floor(wind * high * high * plant * 2.2 + .5) / (uTiles * 16.);\n" +
+            "    float to = wind * high * high * plant * 2.2;\n" +
+            "    if (uAny > .5) {\n" +
+            //tufts of a few pixels stay together
+            "      vec2 tuft = vec2(floor(vMap.x / 3.) * 3. + 1.5, on.y * 16. + 13.);\n" +
+            "      float lean = 0.;\n" +
+            "      for (int i = 0; i < " + Breeze.MOST + "; i++) {\n" +
+            "        vec2 d = tuft - uFeet[i].xy;\n" +
+            "        float near = max(0., 1. - length(d) / 25.);\n" +
+            "        lean += near * (uFeet[i].z * clamp(d.x / 5., -1., 1.) * 1.5 + uFeet[i].w * .8);\n" +
+            "      }\n" +
+            "      to += clamp(lean, -1., 1.) * high * (1. + 5. * plant);\n" +
+            "    }\n" +
+            "    uv.x -= floor(to + .5) / (uTiles * 16.);\n" +
             "    if (floor(uv.x * uTiles) != tile.x) discard;\n" +
             "    light = mix(1., .62 + high * .62, min(1., plant * 1.4));\n" +
             "  }\n" +
