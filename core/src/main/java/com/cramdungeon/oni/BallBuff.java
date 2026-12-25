@@ -87,8 +87,10 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     private boolean sure;
     /** It was thrown this turn. */
     private boolean thrown;
-    /** Someone already stepped next to it since the last throw. */
-    private boolean stepped;
+    /** How many set it off by stepping next to it since the last throw. */
+    private int steps;
+    /** Ids of everyone the last throw cursed so far. Nobody gets cursed twice by the same throw. */
+    private final HashSet<Integer> cursed = new HashSet<>();
     /** She hasn't hit the tagged enemy since the last throw. */
     private boolean kick;
     /** Id of the last enemy it hit. */
@@ -189,7 +191,8 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         sure = false;
         live = false;
         kick = false;
-        stepped = false;
+        steps = 0;
+        cursed.clear();
         abroad = false;
         depth = Dungeon.depth;
         branch = Dungeon.branch;
@@ -225,6 +228,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
             if (hit) {
                 live = true;
                 kick = true;
+                cursed.add(enemy.id());
                 last.clear();
                 last.addAll(curses);
                 if (comfort != null) comfort.used();
@@ -240,7 +244,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
                     enemy.sprite.showStatus(CharSprite.NEUTRAL, Messages.get(this, "again"));
                 }
                 setOff(enemy, cell, hero.pos, curses, right, false, 1f);
-                jump(enemy, cell);
+                jump(cell, last);
             }
         } finally {
             busy = false;
@@ -352,6 +356,8 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
             }
             last.clear();
             last.addAll(curses);
+            cursed.clear();
+            cursed.add(enemy.id());
             tag(enemy);
             setOff(enemy, at, hero.pos, curses, right, true, 1f);
         } finally {
@@ -382,16 +388,14 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         return new float[]{0.5f, 0.6f, 0.75f, 0.9f}[hero.pointsInTalent(Talent.HOT_POTATO)];
     }
 
-    /** The curses of the last throw may jump from one enemy to the next. */
-    private void jump(Char enemy, int from) {
+    /** Curses may jump from one enemy to the next, to those the last throw didn't curse yet. */
+    private void jump(int from, Collection<BallCurse> curses) {
         final Hero hero = hero();
         final float chance = jumpChance(hero);
-        final HashSet<Char> been = new HashSet<>();
-        been.add(enemy);
-        while (hero.isAlive() && !last.isEmpty() && Random.Float() < chance) {
-            Char next = nearest(from, JUMP, been);
+        while (hero.isAlive() && !curses.isEmpty() && Random.Float() < chance) {
+            Char next = nearest(from, JUMP, cursed);
             if (next == null) break;
-            been.add(next);
+            cursed.add(next.id());
 
             if (Dungeon.level.heroFOV[from] || Dungeon.level.heroFOV[next.pos]) {
                 ((MissileSprite) hero.sprite.parent.recycle(MissileSprite.class))
@@ -400,17 +404,17 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
 
             tag(next);
             int at = next.pos;
-            setOff(next, at, from, last, true, true, 1f);
+            setOff(next, at, from, curses, true, true, 1f);
             from = at;
         }
     }
 
-    /** The closest enemy a curse can jump to. */
-    static Char nearest(int from, int range, Collection<Char> without) {
+    /** The closest enemy a curse can jump to, but none of those with an id in {@code without}. */
+    static Char nearest(int from, int range, Collection<Integer> without) {
         Char nearest = null;
         for (Mob mob : Dungeon.level.mobs) {
             int distance = Dungeon.level.distance(from, mob.pos);
-            if (distance <= range && !without.contains(mob) && BallCurse.canFind(mob)
+            if (distance <= range && !without.contains(mob.id()) && BallCurse.canFind(mob)
                     && (nearest == null || distance < Dungeon.level.distance(from, nearest.pos))
                     && reaches(from, mob.pos)) {
                 nearest = mob;
@@ -432,7 +436,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
             OniHooks.later(() -> {
                 busy = true;
                 try {
-                    jump(mob, from);
+                    jump(from, last);
                 } finally {
                     busy = false;
                 }
@@ -602,27 +606,44 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
 
     /** An enemy moved. */
     void walked(Char ch) {
-        final int points = hero().pointsInTalent(Talent.WATCH_YOUR_STEP);
-        if (points == 0 || busy || !live || !here() || points == 1 && stepped
-                || !BallCurse.canHit(ch) || Dungeon.level.distance(ch.pos, pos) > 1) {
-            return;
-        }
-        final CursedBall ball = ball();
-        if (ball == null || next(ball, ch) == null) return;
-        stepped = true;
+        if (busy || !setsOff(ch) || Dungeon.level.distance(ch.pos, pos) > 1) return;
         //once it's done moving
         OniHooks.later(() -> {
-            BallCurse curse = BallCurse.there(ch) ? next(ball, ch) : null;
-            if (curse == null) return;
+            if (!BallCurse.there(ch) || !setsOff(ch)) return;
+            final CursedBall ball = ball();
+            final ArrayList<BallCurse> curses = new ArrayList<>();
+            curses.add(ball.current());
+            if (hero().subClass == HeroSubClass.SPREADER) {
+                BallCurse other = other(ball, ch);
+                if (other != null) curses.add(other);
+            }
+            steps++;
+            cursed.add(ch.id());
             busy = true;
             try {
                 tag(ch);
-                setOff(ch, ch.pos, pos >= 0 ? pos : ch.pos, Collections.singletonList(curse), true, true, 1f);
+                final int at = ch.pos;
+                setOff(ch, at, pos, curses, true, true, 1f);
+                jump(at, curses);
             } finally {
                 busy = false;
             }
             refresh();
         });
+    }
+
+    /** Watch your step: whether {@code ch} sets off the picked curse if it's next to the lying ball. */
+    private boolean setsOff(Char ch) {
+        final CursedBall ball = ball();
+        return ball != null && live && here() && steps < mostSteps(hero())
+                && BallCurse.canHit(ch) && !cursed.contains(ch.id())
+                && CurseMarks.left(ch, ball.current()) == 0;
+    }
+
+    /** How many enemies can set off the lying ball after each throw. */
+    static int mostSteps(Hero hero) {
+        final int points = hero.pointsInTalent(Talent.WATCH_YOUR_STEP);
+        return points > 1 && hero.subClass == HeroSubClass.SPREADER ? Integer.MAX_VALUE : points;
     }
 
     /** Wanna play?: whether {@code mob} spends its turn on the ball. */
@@ -862,7 +883,8 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     private static final String LIVE = "live";
     private static final String SURE = "sure";
     private static final String THROWN = "thrown";
-    private static final String STEPPED = "stepped";
+    private static final String STEPS = "steps";
+    private static final String CURSED = "cursed";
     private static final String KICK = "kick";
     private static final String TAGGED = "tagged";
     private static final String LAST = "last";
@@ -883,7 +905,13 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         bundle.put(LIVE, live);
         bundle.put(SURE, sure);
         bundle.put(THROWN, thrown);
-        bundle.put(STEPPED, stepped);
+        bundle.put(STEPS, steps);
+        int[] ids = new int[cursed.size()];
+        int i = 0;
+        for (int id : cursed) {
+            ids[i++] = id;
+        }
+        bundle.put(CURSED, ids);
         bundle.put(KICK, kick);
         bundle.put(TAGGED, tagged);
         bundle.put(LAST, BallCurse.names(last));
@@ -905,7 +933,13 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         live = bundle.getBoolean(LIVE);
         sure = bundle.getBoolean(SURE);
         thrown = bundle.getBoolean(THROWN);
-        stepped = bundle.getBoolean(STEPPED);
+        steps = bundle.getInt(STEPS);
+        cursed.clear();
+        if (bundle.contains(CURSED)) {
+            for (int id : bundle.getIntArray(CURSED)) {
+                cursed.add(id);
+            }
+        }
         kick = bundle.getBoolean(KICK);
         tagged = bundle.getInt(TAGGED);
         last.clear();

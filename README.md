@@ -150,14 +150,16 @@ can always take them off again. And she has a ball that curses whoever it hits.
 A small god whose village is long gone. She turns into the monsters she kills, and
 her fox tail sticks out of every one of them.
 
-- The tail is an item with 3 charges, up to 10 at higher levels. It remembers the last
-  kind of monster she killed. Tapping it turns her into that monster at once, until she
-  taps it again or runs out of charges. They only come back while she is herself.
+- The tail is an item with 3 charges. It levels up the more it is used, like the Rogue's
+  cloak, and holds up to 10 then. It remembers the last kind of monster she killed.
+  Tapping it turns her into that monster at once, until she taps it again or runs out of
+  charges. They only come back while she is herself.
 - As a monster she keeps her health, weapon and armor, but gets one thing that the
   monster can do: walk away from hits like a crab, steal like a thief, fly like a bat...
   There are 40 of them. Some have a button for it, and what is aimed at an enemy asks a
   card.
-- The same monster twice in a row costs twice as much. The tail gets tired of it.
+- The same monster twice in a row costs twice as much. The tail gets tired of it, and
+  falls asleep in its slot until she was something else.
 - With the Tengu's mask she gets a second tail and remembers two kinds, with the King's
   crown three. She is a *Chimera* (two monsters mixed into one) or a *True Fox* (every
   right card in a fight makes her harder to hit and more accurate, a wrong one ends it).

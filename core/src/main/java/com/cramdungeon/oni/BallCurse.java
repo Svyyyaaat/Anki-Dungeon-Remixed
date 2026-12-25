@@ -541,12 +541,6 @@ public enum BallCurse {
         return Messages.get(BallCurse.class, key() + ".desc", numbers);
     }
 
-    /** What happens if it goes off on her. */
-    public String onHer() {
-        return Messages.get(BallCurse.class, key() + ".her",
-                Dungeon.hero == null ? 2 : Backfire.burning(Dungeon.hero));
-    }
-
     private String key() {
         return name().toLowerCase(Locale.ENGLISH);
     }

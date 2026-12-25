@@ -1,13 +1,17 @@
 package com.cramdungeon.kitsune;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Catalog;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
@@ -25,7 +29,8 @@ import java.util.List;
 /**
  * The Kitsune's tail. It remembers the last kind of monster she killed, and turns her
  * into it as long as it has charges. Later there are more tails, and each of them
- * remembers one kind. She doesn't wear it like an artifact, it's always with her.
+ * remembers one kind. She doesn't wear it like an artifact, it's always with her, but it
+ * levels up like one: the more charges she uses, the better it gets.
  */
 public class Tail extends Artifact {
 
@@ -33,8 +38,11 @@ public class Tail extends Artifact {
     public static final String AC_CHANGE_BACK = "CHANGE_BACK";
 
     public static final int MAX_CHARGES = 10;
+    private static final int FIRST_CHARGES = 3;
+    /** From this level on it can't hold more charges, they come back faster instead. */
+    private static final int FULL_LEVEL = MAX_CHARGES - FIRST_CHARGES;
     /** Turns until a charge is back, while she's herself. */
-    public static final float RECHARGE = 40f;
+    private static final float RECHARGE = 40f;
 
     /** What the tails remember, newest first. */
     private final ArrayList<Shape> memory = new ArrayList<>();
@@ -49,7 +57,7 @@ public class Tail extends Artifact {
         image = ItemSpriteSheet.KITSUNE_TAIL;
 
         levelCap = 10;
-        chargeCap = capAt(1);
+        chargeCap = FIRST_CHARGES;
         charge = chargeCap;
 
         defaultAction = AC_CHANGE;
@@ -72,15 +80,14 @@ public class Tail extends Artifact {
         Tail tail = new Tail();
         ArrayList<Shape> all = new ArrayList<>(Arrays.asList(Shape.values()));
         for (int i = 0; i < Math.max(1, tails); i++) tail.memory.add(all.remove(Random.Int(all.size())));
+        //as good as the cloak or the tome from there
+        tail.upgrade(8);
+        tail.charge = tail.chargeCap;
         return tail;
     }
 
     public static Tail of(Hero hero) {
         return KitsuneHooks.is(hero) ? hero.belongings.getItem(Tail.class) : null;
-    }
-
-    private static int capAt(int heroLevel) {
-        return Math.min(MAX_CHARGES, 3 + heroLevel / 3);
     }
 
     // --- what it remembers
@@ -137,11 +144,44 @@ public class Tail extends Artifact {
         return !last.isEmpty() && new HashSet<>(last).equals(new HashSet<>(shapes));
     }
 
-    boolean pay(int charges) {
+    boolean pay(Hero hero, int charges) {
         if (charge < charges) return false;
         charge -= charges;
+        for (int i = 0; i < charges; i++) practice(hero);
         updateQuickslot();
         return true;
+    }
+
+    /** Turns until a charge is back, while she's herself and nothing else helps. */
+    float recharge() {
+        return RECHARGE - 5f * Math.max(0, level() - FULL_LEVEL) / (levelCap - FULL_LEVEL);
+    }
+
+    // --- levels
+
+    /** She used a charge. The levels come just like the ones of the Cloak of Shadows. */
+    private void practice(Hero hero) {
+        if (level() >= levelCap) return;
+        //it should be at +1 when she's at level 3, at +2 when she's at level 5 and so on
+        int ahead = hero.lvl - (1 + 2 * level());
+        if (level() >= 7) ahead -= level() - 6;
+        exp += Math.round(10 * Math.pow(ahead >= 0 ? 1.1 : 0.75, Math.abs(ahead)));
+        if (exp < (level() + 1) * 50) return;
+
+        upgrade();
+        exp -= level() * 50;
+        Catalog.countUse(Tail.class);
+        GLog.p(Messages.get(this, "levelup", level()));
+        if (hero.sprite != null && ShatteredPixelDungeon.scene() instanceof GameScene) {
+            hero.sprite.emitter().start(Speck.factory(Speck.UP), 0.2f, 3);
+        }
+    }
+
+    @Override
+    public Item upgrade() {
+        super.upgrade();
+        chargeCap = Math.min(MAX_CHARGES, FIRST_CHARGES + level());
+        return this;
     }
 
     /** Fills it up again by this many charges, also parts of them. */
@@ -200,7 +240,7 @@ public class Tail extends Artifact {
     /** Turns her into {@code shapes}. Takes no turn. */
     void change(Hero hero, List<Shape> shapes) {
         final boolean tired = tiredOf(shapes);
-        if (!pay(cost(shapes))) {
+        if (!pay(hero, cost(shapes))) {
             GLog.w(Messages.get(this, "too_tired", Shape.withArticle(shapes)));
             return;
         }
@@ -236,8 +276,18 @@ public class Tail extends Artifact {
 
     @Override
     public int image() {
-        //in the colors of what she'd turn into next
-        return memory.isEmpty() ? image : ItemSpriteSheet.KITSUNE_TAILS + memory.get(0).ordinal();
+        //in the colors of what she'd turn into next. If it's tired of that, it's asleep
+        final Shape[] next = memory.toArray(new Shape[0]);
+        if (next.length == 0) return image;
+        return (asleep(Dungeon.hero, next) ? ItemSpriteSheet.KITSUNE_TAILS_TIRED : ItemSpriteSheet.KITSUNE_TAILS)
+                + next[0].ordinal();
+    }
+
+    /** Whether it's tired of the newest thing it remembers. It doesn't matter while she's still a monster. */
+    private boolean asleep(Hero hero, Shape[] next) {
+        if (last.isEmpty() || !KitsuneHooks.is(hero) || hero.buff(Shifted.class) != null) return false;
+        final boolean mix = hero.subClass == HeroSubClass.CHIMERA && next.length > 1;
+        return tiredOf(Arrays.asList(next).subList(0, mix ? 2 : 1));
     }
 
     @Override
@@ -274,7 +324,10 @@ public class Tail extends Artifact {
             text.append("\n\n_").append(Messages.titleCase(shape.title())).append(":_ ").append(shape.desc());
         }
         text.append("\n\n").append(Messages.get(this, "stats", Math.round(KitsuneHooks.turnsPerCharge(hero)),
-                Math.round(RECHARGE)));
+                Math.round(recharge())));
+        if (level() < levelCap) {
+            text.append(" ").append(Messages.get(this, level() < FULL_LEVEL ? "next_charge" : "next_faster"));
+        }
         if (!last.isEmpty()) {
             for (List<Shape> choice : choices(hero)) {
                 if (tiredOf(choice)) {
@@ -327,14 +380,8 @@ public class Tail extends Artifact {
         @Override
         public boolean act() {
             final Hero hero = (Hero) target;
-            final int cap = capAt(hero.lvl);
-            if (cap > chargeCap) {
-                //it just grew
-                charge = Math.min(cap, charge + cap - chargeCap);
-                chargeCap = cap;
-            }
             if (charge < chargeCap && resting(hero) && Regeneration.regenOn() && hero.buff(MagicImmune.class) == null) {
-                refill(rechargeSpeedMultiplier(hero) / RECHARGE);
+                refill(rechargeSpeedMultiplier(hero) / recharge());
             }
             Nose.sniff(hero, Tail.this);
             spend(TICK);
@@ -362,6 +409,7 @@ public class Tail extends Artifact {
     private static final String WORN = "worn";
     private static final String WORN_DEPTH = "worn_depth";
     private static final String WORN_BRANCH = "worn_branch";
+    //only in saves from before it had levels
     private static final String CHARGE_CAP = "charge_cap";
     private static final String SMELLED = "smelled";
 
@@ -373,15 +421,16 @@ public class Tail extends Artifact {
         bundle.put(WORN, Shape.names(worn));
         bundle.put(WORN_DEPTH, wornDepth);
         bundle.put(WORN_BRANCH, wornBranch);
-        bundle.put(CHARGE_CAP, chargeCap);
         bundle.put(SMELLED, smelled.toArray(new Class[0]));
     }
 
     @Override
     public void restoreFromBundle(Bundle bundle) {
-        //before the charges, those can't be more than this
-        if (bundle.contains(CHARGE_CAP)) chargeCap = bundle.getInt(CHARGE_CAP);
+        //it used to grow with her, so it gets the level for as many charges as it had
+        final int oldCap = bundle.getInt(CHARGE_CAP);
+        if (oldCap > chargeCap) chargeCap = oldCap;
         super.restoreFromBundle(bundle);
+        if (oldCap > 0) upgrade(oldCap - FIRST_CHARGES);
         memory.clear();
         memory.addAll(Shape.fromNames(bundle.getStringArray(MEMORY)));
         last.clear();
