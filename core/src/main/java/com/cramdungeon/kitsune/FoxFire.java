@@ -20,7 +20,7 @@ final class FoxFire extends EmoIcon {
     private static final float FRAME_TIME = 0.12f;
     private static final String SHINE = "sprites/fox/shine.png";
     /** How much light the ground gets from it, and how well the shine around it can be seen. */
-    private static final float LIGHT = 0.64f, HALO = 0.7f;
+    private static final float LIGHT = 0.7f, HALO = 0.7f;
 
     private final CharSprite her;
     private final Skin skin;
@@ -70,14 +70,15 @@ final class FoxFire extends EmoIcon {
             shine.camera = camera();
             shine.scale.set(scale);
             shine.x = x + (width() - shine.width()) / 2;
-            shine.y = y + (height() - shine.height()) / 2 + scale.y;
+            //it hardly goes down, so that her face keeps its colors
+            shine.y = y + (height() - shine.height()) / 2;
             if (gathers) {
                 shine.hardlight(.06f, .42f, 1);
                 shine.am = her.am * LIGHT * (.94f + .06f * (float) Math.sin(time * 5));
                 Blending.setLightMode();
             } else {
                 //not added to what's there: in a bright place it would only get whiter, and not blue
-                shine.hardlight(.30f, .68f, 1);
+                shine.hardlight(.52f, .84f, 1);
                 shine.am = her.am * HALO;
             }
             shine.draw();
