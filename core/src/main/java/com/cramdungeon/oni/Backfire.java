@@ -83,7 +83,7 @@ final class Backfire {
                 for (Char ch : around(hero)) {
                     ch.damage(Math.max(0, BallCurse.round(BallCurse.blast()) - ch.drRoll()), BallCurse.HARM);
                 }
-                hero.damage(Math.max(0, BallCurse.round(BallCurse.blast()) - hero.drRoll()), BallCurse.HARM);
+                hero.damage(Math.max(0, BallCurse.round(BallCurse.blastOnHer()) - hero.drRoll()), BallCurse.HARM);
                 break;
             case CORROSION:
                 Sample.INSTANCE.play(Assets.Sounds.DEBUFF);

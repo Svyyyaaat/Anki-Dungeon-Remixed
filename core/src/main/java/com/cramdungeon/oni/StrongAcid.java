@@ -26,7 +26,7 @@ public class StrongAcid extends Ooze {
 
     static float perTurn() {
         int depth = Dungeon.scalingDepth();
-        return STRENGTH * (depth > 5 ? 1 + depth / 5 : depth == 5 ? 1 : 0.5f);
+        return STRENGTH * (depth > 5 ? 1 + depth / 5 : depth == 5 ? 1 : 0.8f);
     }
 
     @Override
