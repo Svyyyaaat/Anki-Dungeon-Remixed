@@ -163,11 +163,13 @@ final class Air {
         Texture.clear();
         torches.sparks(this, time);
         if (region.many > 0) drift(view, time);
+        if (light.extras()) fall(view, time);
         if (count > 0) {
             MoteScript small = (MoteScript) DungeonLight.lit(MoteScript.class);
             small.camera(null);
             small.uFirst.value3f(region.dust[0], region.dust[1], region.dust[2]);
             small.uSecond.value3f(region.spark[0], region.spark[1], region.spark[2]);
+            small.uThird.value3f(.62f, .53f, .42f);
             ((Buffer) motes).position(0);
             small.drawQuadSet(motes, count);
         }
@@ -233,6 +235,98 @@ final class Air {
                 }
             }
         }
+    }
+
+    /** Now and then a drop or some grit falls from the ceiling, or a spark jumps out of the lava. */
+    private void fall(View view, float time) {
+        int kind = region.life;
+        if (kind != RegionLight.DRIPS && kind != RegionLight.CRUMBS && kind != RegionLight.HOPS) return;
+        int size = (kind == RegionLight.CRUMBS ? 4 : 3) * SIZE;
+        for (int cellY = Math.max(0, view.y / size); cellY * size < view.y + view.height + HIGH; cellY++) {
+            for (int cellX = Math.max(0, view.x / size); cellX * size < view.x + view.width; cellX++) {
+                int seed = (cellX * 83 + cellY * 157) * 19 + 5;
+                if (hash(seed) > (kind == RegionLight.CRUMBS ? .85f : .6f)) continue;
+                float each = (kind == RegionLight.CRUMBS ? 5 : 3) + 5 * hash(seed + 1), all = time / each + hash(seed + 2);
+                int turn = (int) all;
+                float age = (all - turn) * each;
+                if (age > 2.6f) continue;
+                //a leak stays where it is
+                int place = seed + (kind == RegionLight.DRIPS ? 0 : turn * 23);
+                float x = (cellX + hash(place + 3)) * size, y = (cellY + hash(place + 4)) * size;
+                int ground = light.ground(x, y);
+                if (ground == DungeonLight.NOTHING || (kind == RegionLight.HOPS) != (ground == DungeonLight.LAVA)) continue;
+                float seen = light.inSight(x, y);
+                if (seen <= 0) continue;
+                if (kind == RegionLight.DRIPS) drip(x, y, age, seen, ground == DungeonLight.WATER);
+                else if (kind == RegionLight.CRUMBS) crumbs(x, y, age, seen, place + 5);
+                else hop(x, y, age, seen, hash(place + 5), hash(place + 6));
+            }
+        }
+    }
+
+    /** From how high they fall, in pixels, and how long that takes. */
+    private static final float HIGH = 52, FALLS = .5f;
+
+    private void drip(float x, float y, float age, float seen, boolean water) {
+        float down = age / FALLS;
+        if (down < 1) {
+            float length = (float) Math.floor(1 + 3 * down);
+            box(x, y - HIGH * (1 - down * down) - length, 1, length, Math.min(1, down * 4) * (.4f + .35f * down) * seen, 0);
+            return;
+        }
+        float after = (age - FALLS) / (water ? .7f : .32f);
+        if (after >= 1) return;
+        float bright = (1 - after) * .75f * seen;
+        if (water) {
+            //a ring that gets wider
+            float wide = (float) Math.floor(1 + 6 * after), high = (float) Math.floor(wide * .45f);
+            box(x - wide + 1, y - high, wide * 2 - 1, 1, bright * .6f, 0);
+            box(x - wide + 1, y + high, wide * 2 - 1, 1, bright * .8f, 0);
+            if (high > 1) {
+                box(x - wide, y - high + 1, 1, high * 2 - 1, bright * .7f, 0);
+                box(x + wide, y - high + 1, 1, high * 2 - 1, bright * .7f, 0);
+            }
+        } else {
+            float up = 9 * after * (1 - after) * 2;
+            mote(x - 1 - 4 * after, y - up, bright, 0);
+            mote(x + 1 + 3 * after, y - up * .7f, bright, 0);
+            if (after < .4f) mote(x, y, bright, 0);
+        }
+    }
+
+    /** A trickle that gets thinner, and a little dust where it lands. */
+    private void crumbs(float x, float y, float age, float seen, int seed) {
+        for (int i = 0; i < 30; i++) {
+            float a = hash(seed + i * 3), b = hash(seed + i * 3 + 1), down = (age - i * i * .0011f - i * .012f - a * .05f) / FALLS;
+            if (down <= 0 || down > 2.6f) continue;
+            float side = (b - .5f) * (i < 18 ? 3 : 5);
+            if (down < 1) {
+                box(x + side, y - HIGH * (1 - down * down), 1, down > .5f ? 2 : 1, Math.min(1, down * 3) * (.55f + .4f * a) * seen, 2);
+            } else {
+                float after = (down - 1) / 1.6f;
+                if (i % 3 == 0) box(x + side + (b - .5f) * 14 * after, y - 1 - 5 * after * a, 2, 2, (1 - after) * .34f * seen, 2);
+                else mote(x + side * (1 + after * 1.8f), y - 3 * after * (1 - after) * 2 + a * 2, (1 - after) * .7f * seen, 2);
+            }
+        }
+    }
+
+    private void hop(float x, float y, float age, float seen, float a, float b) {
+        for (int i = 0; i < 3; i++) {
+            float along = (age - i * .045f) / (.8f + .3f * a);
+            if (along <= 0 || along >= 1) continue;
+            float bright = (i == 0 ? 1 : .55f / i) * (1 - along * .5f) * seen;
+            mote(x + (b - .5f) * 20 * along, y - (12 + 9 * a) * 4 * along * (1 - along), bright, 1);
+        }
+        if (age < .3f) box(x - 1, y, 3, 1, (1 - age / .3f) * .8f * seen, 1);
+    }
+
+    private void box(float x, float y, float width, float height, float bright, float kind) {
+        if (count == MOST || bright < .02f) return;
+        x = (float) Math.floor(x);
+        y = (float) Math.floor(y);
+        Quad.fill(corners, x, x + width, y, y + height, bright, bright, kind, kind);
+        motes.put(corners);
+        count++;
     }
 
     /** A line down that gets brighter. */

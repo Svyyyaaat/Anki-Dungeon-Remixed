@@ -277,6 +277,8 @@ public class GameScene extends PixelScene {
 		customTiles = new Group();
 		terrain.add(customTiles);
 
+		if (light != null) terrain.add( light.onWalls() );
+
 		visualGrid = new GridTileMap();
 		terrain.add( visualGrid );
 
@@ -296,6 +298,7 @@ public class GameScene extends PixelScene {
 		if (light != null) {
 			terrain.add( levelVisuals );
 			terrain.add( light.doors().onGround() );
+			terrain.add( light.litter() );
 			terrain.add( light.grit().onGround() );
 			add( light.wakes() );
 			add( light.shining( levelVisuals ) );

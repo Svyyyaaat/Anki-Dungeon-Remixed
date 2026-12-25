@@ -128,6 +128,7 @@ public final class DungeonLight {
     private final Grit grit;
     private final Turning turning = new Turning();
     private final Breeze breeze = new Breeze();
+    private final Life life;
 
     private float flickerA = 1, flickerB = 1, above = 1;
     private float heroX, heroZ, lampReach;
@@ -222,6 +223,8 @@ public final class DungeonLight {
         lamps = new Lamps(this, floor.above, region);
         doors = new Doors(level, view, region.hinge);
         grit = new Grit(level, tiles);
+        life = new Life(this, region, level, view);
+        life.hang(floor.torches);
         Texture.clear();
     }
 
@@ -351,6 +354,7 @@ public final class DungeonLight {
             next = null;
         }
         torches.hang(floor.torches);
+        life.hang(floor.torches);
         lamps.hang(floor.above);
         air.dispose();
         air = new Air(this, floor.above, region);
@@ -463,6 +467,8 @@ public final class DungeonLight {
         if (slow == 0) {
             breeze.follow(characters, view, level.width(), Game.elapsed);
             torches.stir(characters, Game.elapsed);
+            life.swing(characters, time, Game.elapsed);
+            life.time(time);
         }
         SwayScript.time(time % 6283, slow == 0 ? breeze : null);
         MirrorScript.time(steps);
@@ -828,7 +834,10 @@ public final class DungeonLight {
 
     /** What is drawn next stands there. */
     void stand(Visual visual) {
-        float x = feetX(visual), z = feetZ(visual);
+        stand(feetX(visual), feetZ(visual));
+    }
+
+    void stand(float x, float z) {
         int count = floor.rays(x, .4f, z, rays);
         float flickerA = this.flickerA * torches.gust(x, z), flickerB = this.flickerB * torches.gust(x, z);
         for (int i = 0; i < 2; i++) {
@@ -952,6 +961,25 @@ public final class DungeonLight {
 
     public static final int NONE = SwayScript.NONE, FEATURES = SwayScript.FEATURES, RAISED = SwayScript.RAISED, WALLS = SwayScript.WALLS;
 
+    /** What hangs on the walls. */
+    public Gizmo onWalls() {
+        return life.onWalls();
+    }
+
+    /** What lies around for a moment. */
+    public Gizmo litter() {
+        return life.onGround();
+    }
+
+    static final int NOTHING = 0, FLOOR = 1, WATER = 2, LAVA = 3;
+
+    /** What someone would land on who falls down there. */
+    int ground(float x, float y) {
+        int tileX = (int) Math.floor(x / SIZE), tileY = (int) Math.floor(y / SIZE), cell = tileX + tileY * level.width();
+        if (tileX < 0 || tileY < 0 || tileX >= level.width() || tileY >= level.height() || level.solid[cell] || level.pit[cell]) return NOTHING;
+        return level.map[cell] != Terrain.WATER ? FLOOR : region.lava ? LAVA : WATER;
+    }
+
     /** What comes next are plants, among other things: see {@link SwayScript}. */
     public Gizmo sway(int kind) {
         return new Gizmo() {
@@ -980,6 +1008,7 @@ public final class DungeonLight {
                 if (!ready) return;
                 if (glows) showGlow();
                 lamps.draw();
+                life.draw();
                 air.draw(time, view, torches, noise);
                 torches.drawFlames();
             }

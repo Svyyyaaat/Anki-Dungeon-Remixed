@@ -46,6 +46,9 @@ final class RegionLight implements Cloneable {
     int many;
     float rise;
     boolean embers;
+    /** What else moves there by itself. */
+    int life = NOTHING;
+    static final int DRIPS = 1, CHAINS = 2, CRUMBS = 3, PAGES = 4, HOPS = 5;
     /** The lamp that goes with the hero. */
     float[] lamp = {.78f, .66f, .56f};
     /** Tints of dark and of bright places. */
@@ -90,6 +93,7 @@ final class RegionLight implements Cloneable {
 
     static {
         RegionLight r = SEWERS;
+        r.life = DRIPS;
         r.sky = rgb(.115f, .18f, .26f);
         r.first = r.second = rgb(2.65f, 1.62f, 1.02f);
         r.fall = rgb(.58f, .87f, 1.05f);
@@ -104,6 +108,7 @@ final class RegionLight implements Cloneable {
         r.bright = rgb(1.05f, 1, .95f);
 
         r = PRISON;
+        r.life = CHAINS;
         r.sky = rgb(.12f, .14f, .245f);
         r.first = r.second = rgb(2.8f, 1.64f, 1.02f);
         r.niches = true;
@@ -126,6 +131,7 @@ final class RegionLight implements Cloneable {
         r.every = 5;
 
         r = CAVES;
+        r.life = CRUMBS;
         r.hinge = 1;
         r.sky = rgb(.10f, .165f, .235f);
         r.first = rgb(2.65f, 1.56f, .98f);
@@ -152,6 +158,7 @@ final class RegionLight implements Cloneable {
         r.every = 5.2f;
 
         r = CITY;
+        r.life = PAGES;
         r.hinge = 0;
         r.sky = rgb(.13f, .14f, .225f);
         r.first = r.second = rgb(2.3f, 1.5f, 1f);
@@ -171,6 +178,7 @@ final class RegionLight implements Cloneable {
         r.bright = rgb(1.05f, 1, .93f);
 
         r = HALLS;
+        r.life = HOPS;
         r.hinge = 0;
         r.sky = rgb(.235f, .145f, .20f);
         r.first = r.second = rgb(2.65f, 1.12f, .62f);
@@ -196,6 +204,7 @@ final class RegionLight implements Cloneable {
         CRYSTAL_MINE.secondLook = MUSHROOM;
         VAULT = CITY.copy();
         VAULT.above = NOTHING;
+        VAULT.life = NOTHING;
 
         r = DEAD_END;
         r.sky = CAVES.sky;
