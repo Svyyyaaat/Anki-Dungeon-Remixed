@@ -53,10 +53,6 @@ final class RegionLight implements Cloneable {
     float[] lamp = {.78f, .66f, .56f};
     /** Tints of dark and of bright places. */
     float[] shade, bright;
-    /** The color of all shadows there. See {@link Shaders#TONE}. */
-    float[] mood;
-    /** How much color of their own its tiles keep. */
-    float own = .42f;
     /** How much of the light lit places give to what is around them. */
     float bounce = .5f;
     /** Which side doors hang on: -1 is left, 1 is right, and 0 if there are two leaves. */
@@ -92,18 +88,11 @@ final class RegionLight implements Cloneable {
         return new float[]{r, g, b};
     }
 
-    /** That color, as bright as white. */
-    private static float[] even(float r, float g, float b) {
-        float l = r * .3f + g * .55f + b * .15f;
-        return rgb(r / l, g / l, b / l);
-    }
-
     private static final RegionLight SEWERS = new RegionLight(), PRISON = new RegionLight(), CAVES = new RegionLight(),
-            CITY = new RegionLight(), HALLS = new RegionLight(), DEAD_END = new RegionLight(), CRYSTAL_MINE, GNOLL_MINE, VAULT;
+            CITY = new RegionLight(), HALLS = new RegionLight(), DEAD_END = new RegionLight(), CRYSTAL_MINE, VAULT;
 
     static {
         RegionLight r = SEWERS;
-        r.mood = even(0.68f, 0.94f, 1.33f);
         r.life = DRIPS;
         r.sky = rgb(.115f, .18f, .26f);
         r.first = r.second = rgb(2.65f, 1.62f, 1.02f);
@@ -119,7 +108,6 @@ final class RegionLight implements Cloneable {
         r.bright = rgb(1.05f, 1, .95f);
 
         r = PRISON;
-        r.mood = even(0.78f, 0.86f, 1.40f);
         r.life = CHAINS;
         r.sky = rgb(.12f, .14f, .245f);
         r.first = r.second = rgb(2.8f, 1.64f, 1.02f);
@@ -143,7 +131,6 @@ final class RegionLight implements Cloneable {
         r.every = 5;
 
         r = CAVES;
-        r.mood = even(0.68f, 1.00f, 1.26f);
         r.life = CRUMBS;
         r.hinge = 1;
         r.sky = rgb(.10f, .165f, .235f);
@@ -171,7 +158,6 @@ final class RegionLight implements Cloneable {
         r.every = 5.2f;
 
         r = CITY;
-        r.mood = even(0.80f, 0.86f, 1.40f);
         r.life = PAGES;
         r.hinge = 0;
         r.sky = rgb(.13f, .14f, .225f);
@@ -192,7 +178,6 @@ final class RegionLight implements Cloneable {
         r.bright = rgb(1.05f, 1, .93f);
 
         r = HALLS;
-        r.mood = even(1.26f, 0.76f, 0.84f);
         r.life = HOPS;
         r.hinge = 0;
         r.sky = rgb(.235f, .145f, .20f);
@@ -217,9 +202,6 @@ final class RegionLight implements Cloneable {
         //lamps shouldn't look like what matters there: crystals that can be mined, and crystals that keep watch
         CRYSTAL_MINE = CAVES.copy();
         CRYSTAL_MINE.secondLook = MUSHROOM;
-        CRYSTAL_MINE.own = .8f;
-        GNOLL_MINE = CAVES.copy();
-        GNOLL_MINE.own = .8f;
         VAULT = CITY.copy();
         VAULT.above = NOTHING;
         VAULT.life = NOTHING;
@@ -239,7 +221,6 @@ final class RegionLight implements Cloneable {
         r.lava = true;
         r.deep = HALLS.deep;
         r.haze = CAVES.haze;
-        r.mood = CAVES.mood;
         r.shade = CAVES.shade;
         r.bright = CAVES.bright;
     }
@@ -258,7 +239,7 @@ final class RegionLight implements Cloneable {
             case Assets.Environment.TILES_CAVES_CRYSTAL:
                 return CRYSTAL_MINE;
             case Assets.Environment.TILES_CAVES_GNOLL:
-                return GNOLL_MINE;
+                return CAVES;
             case Assets.Environment.TILES_CITY:
                 return level instanceof VaultLevel ? VAULT : CITY;
             case Assets.Environment.TILES_HALLS:

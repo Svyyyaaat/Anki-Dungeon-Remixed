@@ -13,7 +13,6 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.LastLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
-import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.CustomTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTerrainTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTileSheet;
@@ -471,7 +470,6 @@ public final class DungeonLight {
         if (!ready && region.lava) findCandles();
         view.follow(Camera.main, baked.getWidth(), baked.getHeight());
         CanvasScript.view(view);
-        TileScript.region(region);
         float steps = (float) Math.floor(time % 640 * 5) / 5;
         if (slow == 0) {
             breeze.follow(characters, view, level.width(), Game.elapsed);
@@ -502,7 +500,6 @@ public final class DungeonLight {
         drawShadows(characters);
         mix();
         drawLayers(ground, raised);
-        findMood();
         develop(steps);
         Target.stop();
         Gdx.gl.glClearColor(0, 0, 0, 1);
@@ -512,7 +509,7 @@ public final class DungeonLight {
         Texture.activate(0);
         Texture.clear();
         lit(LitSpriteScript.class);
-        ((LitSpriteScript) NoosaScript.get()).region(region, mood);
+        ((LitSpriteScript) NoosaScript.get()).region(region);
         lit(null);
         ready = true;
     }
@@ -656,20 +653,10 @@ public final class DungeonLight {
         Gdx.gl.glColorMask(true, true, true, true);
         Gdx.gl.glViewport(0, view.height, view.width, view.height);
         Blending.setNormalMode();
-        lit(TileScript.class);
+        lit(CanvasScript.class);
         raised.drawAll();
         Blending.only(Blending.ALL);
         drawing = false;
-    }
-
-    /** The color of all shadows. When a boss lights up the room, that is where most of its color goes. */
-    private final float[] mood = new float[3];
-
-    private void findMood() {
-        float some = boss.shines() ? boss.strength() * .6f * Math.min(1, boss.front() / 8) : 0;
-        float[] color = boss.color;
-        float bright = Math.max(.01f, color[0] * .3f + color[1] * .55f + color[2] * .15f);
-        for (int c = 0; c < 3; c++) mood[c] = region.mood[c] * (1 - some) + (some > 0 ? Math.min(1.8f, color[c] / bright) * some : 0);
     }
 
     /** Puts the light on both. */
@@ -692,7 +679,6 @@ public final class DungeonLight {
         ground.uTime.value1f(steps);
         color(ground.uShade, region.shade, 1);
         color(ground.uBright, region.bright, 1);
-        color(ground.uMood, mood, 1);
         color(ground.uWater, region.water, 1);
         color(ground.uDeep, region.deep, 1);
         color(ground.uHaze, region.haze, 1);
@@ -708,7 +694,6 @@ public final class DungeonLight {
         raised.uOffset.value1f(view.height);
         color(raised.uShade, region.shade, 1);
         color(raised.uBright, region.bright, 1);
-        color(raised.uMood, mood, 1);
         raised.uPast.value3f(region.least(0), region.least(1), region.least(2));
         quad(raised, -1, -1, 1, 1, view.width, view.height);
     }
@@ -859,8 +844,6 @@ public final class DungeonLight {
     /** What is drawn next stands there. */
     void stand(Visual visual) {
         stand(feetX(visual), feetZ(visual));
-        //things can be told by their color, such as potions
-        if (visual instanceof ItemSprite) ((LitSpriteScript) NoosaScript.get()).own(.9f);
     }
 
     void stand(float x, float z) {
@@ -904,7 +887,6 @@ public final class DungeonLight {
         }
         LitSpriteScript script = (LitSpriteScript) NoosaScript.get();
         script.light(soft, ways[0], colors[0], ways[1], colors[1]);
-        script.own(.68f);
         if (glows) {
             script.glow((x * SIZE - view.x) / GLOW / glow.width(), (z * SIZE - 4 - view.y) / GLOW / glow.height(), GLOWING, 5f / glow.width());
         } else {
@@ -969,8 +951,7 @@ public final class DungeonLight {
             public void draw() {
                 if (!drawing) return;
                 if (slow == 0) drawMirrored();
-                lit(TileScript.class);
-                TileScript.sheet(true);
+                lit(CanvasScript.class);
                 Gdx.gl.glColorMask(true, true, true, true);
             }
         };
@@ -1010,15 +991,14 @@ public final class DungeonLight {
         return level.map[cell] != Terrain.WATER ? FLOOR : region.lava ? LAVA : WATER;
     }
 
-    /** What comes next are plants, among other things, or none of that: see {@link SwayScript} and {@link TileScript}. */
+    /** What comes next are plants, among other things: see {@link SwayScript}. */
     public Gizmo sway(int kind) {
         return new Gizmo() {
             @Override
             public void draw() {
                 if (!drawing) return;
                 if (kind == SwayScript.NONE) {
-                    lit(TileScript.class);
-                    TileScript.sheet(false);
+                    lit(CanvasScript.class);
                 } else {
                     ((SwayScript) lit(SwayScript.class)).sheet(kind);
                 }

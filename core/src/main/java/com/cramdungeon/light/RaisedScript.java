@@ -7,7 +7,7 @@ import com.watabou.noosa.NoosaScript;
 public class RaisedScript extends NoosaScript {
 
     final Uniform uLayers = uniform("uLayers"), uLight = uniform("uLight"), uPixel = uniform("uPixel"), uOffset = uniform("uOffset"),
-            uShade = uniform("uShade"), uBright = uniform("uBright"), uPast = uniform("uPast"), uMood = uniform("uMood");
+            uShade = uniform("uShade"), uBright = uniform("uBright"), uPast = uniform("uPast");
 
     @Override
     protected String shader() {
@@ -19,7 +19,7 @@ public class RaisedScript extends NoosaScript {
             "  vec2 at = floor(vUV) + .5;\n" +
             "  vec4 g = texture2D(uLayers, (at + vec2(0, uOffset)) * uPixel.xy);\n" +
             "  if (g.a < .01) { gl_FragColor = vec4(0); return; }\n" +
-            "  gl_FragColor = vec4(past(tone(paint(g.rgb / g.a, lightAt(at))), texture2D(uLight, at * uPixel.zw).a), g.a);\n" +
+            "  gl_FragColor = vec4(past(tone(g.rgb / g.a * lightAt(at)), texture2D(uLight, at * uPixel.zw).a), g.a);\n" +
             "}\n";
     }
 }

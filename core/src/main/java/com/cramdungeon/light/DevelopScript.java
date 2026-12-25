@@ -12,7 +12,7 @@ public class DevelopScript extends NoosaScript {
     final Uniform uLayers = uniform("uLayers"), uLight = uniform("uLight"), uKinds = uniform("uKinds"), uNoise = uniform("uNoise"),
             uView = uniform("uView"), uPixel = uniform("uPixel"), uSize = uniform("uSize"), uTime = uniform("uTime"),
             uShade = uniform("uShade"), uBright = uniform("uBright"), uWater = uniform("uWater"), uDeep = uniform("uDeep"),
-            uHaze = uniform("uHaze"), uAlgae = uniform("uAlgae"), uPast = uniform("uPast"), uMood = uniform("uMood"), uWhat = uniform("uWhat");
+            uHaze = uniform("uHaze"), uAlgae = uniform("uAlgae"), uPast = uniform("uPast"), uWhat = uniform("uWhat");
 
     /** Light at a point of the picture. */
     static final String LIGHT =
@@ -87,7 +87,7 @@ public class DevelopScript extends NoosaScript {
             "  vec4 g = texture2D(uLayers, at * uPixel.xy);\n" +
             "  vec3 c;\n" +
             "  if (g.a > .5) {\n" +
-            "    c = paint(g.rgb, lightAt(at));\n" +
+            "    c = g.rgb * lightAt(at);\n" +
             "    if (uWhat.z > 0. && g.g > .85 && g.r > .9) c = vec3(3.4, 2.1, .7) * (.6 + g.b);\n" + //the flame of a candle
             "    if (uWhat.z > 0. && g.r > .3 && g.g < g.r * .2) {\n" +
             "      float heat = texture2D(uNoise, (floor(q / 4.) * 1.3 + uTime * .55) / 64.).r;\n" +
@@ -99,7 +99,7 @@ public class DevelopScript extends NoosaScript {
             "      float deep = 1. - smoothstep(.05, .22, max(max(g.r, g.g), g.b));\n" +
             "      c = mix(c, uHaze * (.25 + 2.4 * n * n), deep);\n" +
             "    }\n" +
-            "  } else c = uWhat.y > 0. ? lava(at, q, g.rgb) : mood(water(at, q, g.rgb), .55) * .62;\n" +
+            "  } else c = uWhat.y > 0. ? lava(at, q, g.rgb) : water(at, q, g.rgb);\n" +
             "  gl_FragColor = vec4(past(tone(c), texture2D(uLight, at * uPixel.zw).a), 1.);\n" +
             "}\n";
     }

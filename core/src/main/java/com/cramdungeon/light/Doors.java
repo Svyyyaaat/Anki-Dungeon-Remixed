@@ -224,10 +224,8 @@ public final class Doors {
             script.camera(gizmo.camera());
             script.uModel.valueM4(DungeonLight.IDENTITY);
             script.lighting(1, 1, 1, 1, 0, 0, 0, 0);
-            TileScript.sheet(true);
             script.drawQuadSet(quads, count);
         }
-        TileScript.sheet(false);
         ((Buffer) quads).position(0);
     }
 
