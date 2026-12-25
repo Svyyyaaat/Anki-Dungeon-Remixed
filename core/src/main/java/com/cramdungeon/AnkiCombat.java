@@ -76,8 +76,15 @@ public final class AnkiCombat {
     public static void check(Char attacker, Char defender, Runnable resolve) {
         final boolean attacking = heroAttacks(attacker, defender);
         final Hero hero = Dungeon.hero;
+        final CharSprite striking = attacker.sprite;
 
+        if (striking != null) {
+            striking.poise().waits(true);
+        }
         AnkiCheck.request(attacking ? CheckKind.ATTACK : CheckKind.DEFENSE, result -> {
+            if (striking != null) {
+                striking.poise().waits(false);
+            }
             if (!result.skipped && !result.momentum) {
                 if (!result.correct) {
                     hero.sprite.showStatus(CharSprite.NEGATIVE, Txt.get(attacking ? "status.fumble" : "status.exposed"));

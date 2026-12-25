@@ -803,7 +803,6 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	//Cram Dungeon: a blow has just landed
 	public void struckBy( Char attacker, int damage ) {
 		if (visible && ch != null && ch != attacker) {
-			if (Dungeon.level.adjacent( attacker.pos, ch.pos )) attacker.sprite.poise.lands( attacker.pos, ch.pos );
 			poise.struck( this, attacker.sprite.center(), damage / (float)Math.max( 1, ch.HT ), !Char.hasProp( ch, Char.Property.IMMOVABLE ) );
 		}
 	}

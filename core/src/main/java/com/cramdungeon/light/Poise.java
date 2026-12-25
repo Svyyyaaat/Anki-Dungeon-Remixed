@@ -7,7 +7,7 @@ import com.watabou.noosa.Game;
 import com.watabou.utils.PointF;
 
 /**
- * Gives a character some weight: a small hop with each step, it leans into a blow, and whoever is hit gives way.
+ * Gives a character some weight: a small hop with each step, a step into a blow, and whoever is hit gives way.
  * Only the picture moves. Where they are, how long all of it takes, and when a blow lands is up to the game.
  */
 public final class Poise {
@@ -16,8 +16,10 @@ public final class Poise {
 
     /** How high a hop is in pixels, and how many tiles it takes. */
     private static final float HOP = 1.6f, STRIDE = 2;
-    /** How far they lean in pixels, how far back before that, and how long it takes to stand up again. */
-    private static final float LEAN = 4.5f, BACK = 1.2f, RECOVER = .17f;
+    /** How far they go into a blow in pixels, and how long it takes to step back. */
+    private static final float LEAN = 3, RECOVER = .14f;
+    /** The part of the drawn attack in which the arm comes down. They move just then, and are still for the rest of it. */
+    private static final float SWINGS = .45f, SWUNG = .6f;
     /** How fast those who are hit are back in their place. */
     private static final float STAND = 17;
 
@@ -27,6 +29,7 @@ public final class Poise {
     private float lastX, lastY, walked, stands = 1;
     private float wayX, wayY, time, lands = -1, lean;
     private float pushX, pushY, speedX, speedY;
+    private volatile boolean waits;
 
     /** Called once for each frame. */
     public void follow(CharSprite sprite, Char ch, boolean walks) {
@@ -74,19 +77,23 @@ public final class Poise {
         float to = 0;
         if (lands > 0) {
             time += delta;
+            if (waits) time = Math.min(time, lands);
             float share = time / lands;
-            if (share < .4f) {
-                to = -BACK * (float) Math.sin(share / .4f * Math.PI);
-            } else if (share < 1) {
-                share = (share - .4f) / .6f;
-                to = LEAN * share * share;
-            } else {
+            if (share >= 1) {
                 float left = 1 - (time - lands) / RECOVER;
                 if (left <= 0) lands = -1;
                 else to = LEAN * left * left * (3 - 2 * left);
+            } else if (share > SWINGS) {
+                float left = Math.max(0, 1 - (share - SWINGS) / (SWUNG - SWINGS));
+                to = LEAN * (1 - left * left);
             }
         }
-        lean += (to - lean) * (1 - (float) Math.exp(-delta * 60));
+        lean += (to - lean) * (1 - (float) Math.exp(-delta * 120));
+    }
+
+    /** Whether something still has to be decided before the blow lands, like a card. They stay in it for so long. */
+    public void waits(boolean waits) {
+        this.waits = waits;
     }
 
     /** They start to strike at another cell, and that many seconds later it lands. */
@@ -100,13 +107,6 @@ public final class Poise {
         lands = Math.max(.05f, seconds);
     }
 
-    /** Their blow lands now. If it took them a while, because of a card for example, they lean into it once more. */
-    public void lands(int from, int to) {
-        if (lands > 0 && time < lands + RECOVER / 2) return;
-        strike(from, to, 0);
-        time = lands;
-    }
-
     /** They are hit from there. How hard is the part of their health that is gone. */
     public void struck(CharSprite sprite, PointF from, float hard, boolean gives) {
         DungeonLight light = DungeonLight.current();
@@ -117,7 +117,7 @@ public final class Poise {
         dy /= far;
         hard = Math.min(1, hard * 3);
         if (gives) {
-            float speed = (hard == 0 ? 1.2f : 2.4f + 2.4f * hard) * STAND * (float) Math.E;
+            float speed = (hard == 0 ? 1 : 2 + 1.5f * hard) * STAND * (float) Math.E;
             speedX = dx * speed;
             speedY = dy * speed;
         }
