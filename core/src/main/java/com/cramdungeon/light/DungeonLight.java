@@ -129,6 +129,7 @@ public final class DungeonLight {
     private final Turning turning = new Turning();
     private final Breeze breeze = new Breeze();
     private final Life life;
+    private final BossLight boss = new BossLight();
 
     private float flickerA = 1, flickerB = 1, above = 1;
     private float heroX, heroZ, lampReach;
@@ -460,6 +461,12 @@ public final class DungeonLight {
         above = strength * (region.cracks ? .8f + .2f * (float) Math.sin(time * 1.1f) : region.above == RegionLight.LANTERN ? .95f + .05f * wobble(time * .9f + 80)
                 : region.above > RegionLight.LANTERN ? .92f + .08f * (float) Math.sin(time * .6f + 2) : 1);
 
+        boss.follow(slow == 0, Game.elapsed);
+        flickerA *= boss.torches();
+        flickerB *= boss.torches();
+        //the sun doesn't care
+        if (region.above != RegionLight.DAYLIGHT) above *= boss.torches();
+
         if (!ready && region.lava) findCandles();
         view.follow(Camera.main, baked.getWidth(), baked.getHeight());
         CanvasScript.view(view);
@@ -617,6 +624,8 @@ public final class DungeonLight {
         color(script.uAbove, region.fall, above);
         script.uGustA.value3f(torches.gusts[0], torches.gusts[1], torches.gusts[2]);
         script.uGustB.value3f(torches.gusts[3], torches.gusts[4], torches.gusts[5]);
+        color(script.uBoss, boss.color, boss.strength());
+        script.uBossAt.value3f(boss.x, boss.z, boss.shines() ? boss.front() : 0);
         script.uSwing.value2f((float) ((time * region.swingSpeed) % (Math.PI * 2)), region.swing);
         color(script.uLamp, region.lamp, 1);
         quad(script, -1, -1, 1, 1, view.width / (float) mask.width(), view.height / (float) mask.height());
@@ -861,6 +870,8 @@ public final class DungeonLight {
         for (int c = 0; c < 3; c++) {
             soft[c] = DARKEST + region.sky[c] * (sky + .8f) * .95f + region.fall[c] * fall * .75f + (region.first[c] * first + region.second[c] * second + region.lamp[c] * lamp) * .38f;
         }
+        float shine = boss.at(x, z);
+        for (int c = 0; c < 3; c++) soft[c] += boss.color[c] * (sky + .4f) * .8f * shine;
         float needed = RegionLight.needed(soft[0] * .3f + soft[1] * .55f + soft[2] * .15f);
         for (int c = 0; c < 3; c++) soft[c] += region.least(c) * needed;
         //what lies in places out of sight is as the hero remembers it, see ComposeScript

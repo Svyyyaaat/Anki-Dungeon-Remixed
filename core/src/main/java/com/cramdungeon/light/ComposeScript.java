@@ -12,7 +12,7 @@ public class ComposeScript extends NoosaScript {
             uAbove = uniform("uAbove"), uLamp = uniform("uLamp"), uLeast = uniform("uLeast"),
             uFog = uniform("uFog"), uPast = uniform("uPast"), uFogSize = uniform("uFogSize"),
             uSwing = uniform("uSwing"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing"),
-            uGustA = uniform("uGustA"), uGustB = uniform("uGustB");
+            uGustA = uniform("uGustA"), uGustB = uniform("uGustB"), uBoss = uniform("uBoss"), uBossAt = uniform("uBossAt");
 
     /** Where a point of the picture is in the world, and which way the surface there faces. */
     static final String PLACE =
@@ -52,6 +52,7 @@ public class ComposeScript extends NoosaScript {
             "uniform vec2 uSwing;\n" + //lamps that hang there move: when, and how far
             "uniform vec4 uHero;\n" + //x, up, z, how far the lamp shines
             "uniform vec3 uGustA, uGustB;\n" + //x, z of a torch that someone just ran past, and how much light that takes
+            "uniform vec3 uBoss, uBossAt;\n" + //the light of a boss, where it is, and how far that has come
             PLACE +
             Shaders.CAPPED +
             "void main() {\n" +
@@ -64,6 +65,10 @@ public class ComposeScript extends NoosaScript {
             "  if (uGustA.z > 0.) b.rg *= 1. - uGustA.z * smoothstep(5., 1., distance(P.xz, uGustA.xy));\n" +
             "  if (uGustB.z > 0.) b.rg *= 1. - uGustB.z * smoothstep(5., 1., distance(P.xz, uGustB.xy));\n" +
             "  vec3 light = uSky * b.a * (1. - blocked * .3) + uTorchA * b.r * (1. - m.r) + uTorchB * b.g * (1. - m.g) + uAbove * b.b * (1. - m.b * .9);\n" +
+            "  if (uBossAt.z > 0.) {\n" +
+            "    float off = distance(P.xz, uBossAt.xy);\n" +
+            "    light += uBoss * (.3 + .7 * b.a) * step(.004, b.a) * (1. - blocked * .3) * smoothstep(0., 3.5, uBossAt.z - off) * (.5 + .5 * smoothstep(9., 0., off));\n" +
+            "  }\n" +
             //the hero's lamp, only where they can see
             "  vec3 way = uHero.xyz - P;\n" +
             "  float far = length(way);\n" +
