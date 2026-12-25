@@ -162,7 +162,7 @@ her fox tail sticks out of every one of them.
   falls asleep in its slot until she was something else.
 - With the Tengu's mask she gets a second tail and remembers two kinds, with the King's
   crown three. She is a *Chimera* (two monsters mixed into one) or a *True Fox* (every
-  right card in a fight makes her harder to hit and more accurate, a wrong one ends it).
+  right attack or defense card makes her harder to hit and more accurate, a wrong one ends it).
 - With the crown she also gets *Boss face* (she looks like a boss she has beaten),
   *That's her!* (a monster looks like her, and all others attack it) or *Real shape*
   (every right card burns whoever she sees).

@@ -3,6 +3,7 @@ package com.cramdungeon.kitsune;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AscensionChallenge;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light;
@@ -66,13 +67,17 @@ public class Untouched extends Buff {
         }
     }
 
-    /** What's too weak to learn anything from doesn't count. */
+    /** Only what she has outleveled doesn't count, and on the way back up that would be everything. */
     private static boolean counts(Hero hero, Char other) {
+        if (!(other instanceof Mob)) return false;
         if (Char.hasProp(other, Char.Property.BOSS) || Char.hasProp(other, Char.Property.MINIBOSS)
-                || Char.hasProp(other, Char.Property.BOSS_MINION)) {
+                || Char.hasProp(other, Char.Property.BOSS_MINION)
+                || hero.buff(AscensionChallenge.class) != null) {
             return true;
         }
-        return other instanceof Mob && ((Mob) other).EXP > 0 && hero.lvl <= ((Mob) other).maxLvl;
+        //no level of its own: ripper demons, wraiths, mimics, the vault's and the blacksmith's monsters...
+        final int max = ((Mob) other).maxLvl;
+        return max <= 0 || max >= Hero.MAX_LEVEL - 1 || hero.lvl <= max;
     }
 
     static float bonus(Char hero) {
