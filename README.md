@@ -209,6 +209,7 @@ Code map:
   audio) and the media import screen.
 - `core/src/main/assets/anki/`: the card page and its chrome.
 - `tools/art/`: scripts that generate the launcher icon and title logo.
+- `tools/scenes/`: scripts that build the 3D places on the character screens.
 
 The upstream snapshot this fork started from is
 00-Evan/shattered-pixel-dungeon@57a4e06a4caf162446d1c28caa7983f0493fecf0.
