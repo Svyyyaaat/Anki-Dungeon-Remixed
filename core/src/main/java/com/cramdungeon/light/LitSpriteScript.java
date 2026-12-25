@@ -89,11 +89,14 @@ public class LitSpriteScript extends NoosaScript {
             "  }\n" +
             //enough color to belong here, but white hair stays white
             "  light = mix(vec3(dot(light, vec3(.35, .5, .15))), light, .62);\n" +
+            //right below a lamp all of it comes together, but they should still have their colors
+            "  light = capped(light, 1.4);\n" +
             "  vec3 rim = (uLamp1 * smoothstep(.25, .6, dot(side, normalize(uWay1.xy + 1e-4)))\n" +
             "      + uLamp2 * smoothstep(.25, .6, dot(side, normalize(uWay2.xy + 1e-4)))) * edge;\n" +
             //light from above runs along the upper edge, almost white
             "  rim += (uSoft * .9 + (uLamp1 + uLamp2) * .25) * edge * max(side.y + .35, 0.);\n" +
             "  rim = mix(rim, vec3(dot(rim, vec3(.3, .55, .15))), .45);\n" +
+            "  rim = capped(rim, 1.);\n" +
             "  vec3 o = c.rgb * light * .84 + rim * (c.rgb * 1.7 + .50 * uColorM.rgb);\n" +
             "  o /= 1. + max(max(o.r, o.g), o.b) * .42;\n" +
             "  gl_FragColor = vec4(tone(o), c.a) + uColorA;\n" +

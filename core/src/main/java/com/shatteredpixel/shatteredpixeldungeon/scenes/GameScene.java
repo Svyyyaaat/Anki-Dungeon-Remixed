@@ -851,7 +851,7 @@ public class GameScene extends PixelScene {
 	public synchronized void draw() {
 		if (light != null) {
 			fog.follow();
-			light.prepare( fog, mobs, terrain, raised, levelVisuals, floorEmitters, levelWallVisuals, emitters, effects, gases, spells, overFogEffects );
+			light.prepare( fog, mobs, terrain, raised, levelVisuals, floorEmitters, levelWallVisuals, emitters, effects, gases, spells, overFogEffects, emoicons );
 			occlusion.visible = !light.works();
 		}
 		super.draw();

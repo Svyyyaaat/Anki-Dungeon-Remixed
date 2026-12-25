@@ -32,7 +32,7 @@ final class Air {
     private final List<FloorLight.Lamp> above;
     /** The way a beam goes on the map, from its foot to its top, in pixels. */
     private final float wayX, wayY;
-    /** One for each light, but those of the same size share one picture. */
+    /** One for each light, but those of the same size share one picture. A lantern shines to all sides, so it has none. */
     private final Shaft[] shafts;
     /** Whether the light comes from lamps, and not from far above. */
     private final boolean hung;
@@ -53,12 +53,17 @@ final class Air {
         float up = hung ? region.height : TOP;
         wayX = from[0] / from[1] * up * SIZE;
         wayY = from[2] / from[1] * up * SIZE - up * UP;
-        shafts = new Shaft[above.size()];
+        shafts = new Shaft[region.above == RegionLight.LANTERN ? 0 : above.size()];
         for (int i = 0; i < shafts.length; i++) {
             FloorLight.Lamp lamp = above.get(i);
             for (int k = 0; k < i && shafts[i] == null; k++) if (above.get(k).halfWidth == lamp.halfWidth && above.get(k).halfDepth == lamp.halfDepth) shafts[i] = shafts[k];
             if (shafts[i] == null) shafts[i] = new Shaft(lamp);
         }
+    }
+
+    /** Beams end above the ground: who stands in one should still be seen well. */
+    private static float low(float up) {
+        return .06f + .94f * FloorLight.smooth(.12f, .62f, up);
     }
 
     /** A picture of one beam. For each point it adds up all the lit air that is seen there. */
@@ -89,13 +94,13 @@ final class Air {
                             float round = lamp.halfWidth + (region.top - lamp.halfWidth) * up;
                             air = 1 - FloorLight.smooth(.45f, 1, (float) Math.sqrt(px * px + py * py) / round);
                             if (air <= 0) continue;
-                            sum += air * (.25f + .75f * FloorLight.smooth(0, .4f, up)) * (region.above == RegionLight.WORMS ? 1 : 1 + 1.6f * up * up * up);
+                            sum += air * low(up) * (region.above == RegionLight.WORMS ? 1 : 1 + 1.6f * up * up * up);
                             continue;
                         }
                         air = FloorLight.pool(lamp, px, py);
                         if (air <= 0) continue;
                         air *= (1 - .75f * FloorLight.bar(px)) * (1 - .75f * FloorLight.bar(py));
-                        sum += air * FloorLight.smooth(1, .35f, up) * (.35f + .65f * FloorLight.smooth(0, .3f, up));
+                        sum += air * FloorLight.smooth(1, .5f, up) * low(up);
                     }
                     pixels.put((x + y * width) * 4, (byte) Math.min(255, Math.round(sum / steps * 2.6f * 255)));
                 }
@@ -120,11 +125,15 @@ final class Air {
         ((Buffer) motes).position(0);
         for (int n = 0; n < above.size(); n++) {
             FloorLight.Lamp lamp = above.get(n);
-            Shaft shaft = shafts[n];
             float x = Math.round(lamp.x * SIZE), y = Math.round(lamp.z * SIZE);
-            if (!view.shows(x + shaft.left, y + shaft.top, x + shaft.left + shaft.width, y + shaft.top + shaft.height)) continue;
             float strength = seen((int) lamp.x, (int) lamp.z) * light.flicker(FloorLight.ABOVE);
             if (strength <= 0) continue;
+            if (shafts.length == 0) {
+                if (view.shows(x - 3 * SIZE, y - 5 * SIZE, x + 3 * SIZE, y + 3 * SIZE)) dust(lamp, n, x, y, strength * .7f, time);
+                continue;
+            }
+            Shaft shaft = shafts[n];
+            if (!view.shows(x + shaft.left, y + shaft.top, x + shaft.left + shaft.width, y + shaft.top + shaft.height)) continue;
             if (script == null) {
                 script = (BeamScript) DungeonLight.lit(BeamScript.class);
                 script.camera(null);
@@ -138,23 +147,12 @@ final class Air {
             script.uColor.value3f(region.beam[0] * strength, region.beam[1] * strength, region.beam[2] * strength);
             shaft.texture.bind(0);
             Quad.fill(corners, x + shaft.left, x + shaft.left + shaft.width, y + shaft.top, y + shaft.top + shaft.height, 0, 1, 0, 1);
-            float swing = light.swing(lamp);
-            if (hung && region.above != RegionLight.WORMS) {
-                //the lamp swings less far than its light on the ground
-                script.uFan.value3f(-wayY, swing * .6f, 14);
-                float high = swing + swing * .4f * (shaft.top / -wayY), low = swing + swing * .4f * ((shaft.top + shaft.height) / -wayY);
-                corners[0] += high;
-                corners[4] += high;
-                corners[8] += low;
-                corners[12] += low;
-            } else {
-                script.uFan.value3f(0, 0, 0);
-            }
+            script.uFan.value2f(hung && region.above != RegionLight.WORMS ? -wayY : 0, 14);
             ((Buffer) quad).position(0);
             quad.put(corners);
             script.drawQuad(quad);
             if (region.above == RegionLight.WORMS) worms(n, x, y + wayY, strength, time);
-            else dust(lamp, n, x + swing, y, strength, time);
+            else dust(lamp, n, x, y, strength, time);
         }
         Texture.activate(0);
         Texture.clear();
@@ -191,7 +189,7 @@ final class Air {
             float a = hash(seed), b = hash(seed + 1), c = hash(seed + 2), d = hash(seed + 3);
             float up = a - time * (.012f + .014f * b);
             up -= (float) Math.floor(up);
-            float side = hung ? 1 + (region.top / lamp.halfWidth - 1) * up : 1;
+            float side = shafts.length == 0 ? 1.4f : hung ? 1 + (region.top / lamp.halfWidth - 1) * up : 1;
             float px = x + (c * 2 - 1) * side * lamp.halfWidth * SIZE + wayX * up + (float) Math.sin(time * (.25 + .2 * b) + a * 20) * 4;
             float py = y + (d * 2 - 1) * side * lamp.halfDepth * SIZE + wayY * up + (float) Math.sin(time * (.2 + .2 * c) + b * 20) * 2;
             float bright = Math.min(1, up * 6) * Math.min(1, (1 - up) * 1.8f) * (.55f + .45f * (float) Math.sin(time * (.5 + d) + c * 30));

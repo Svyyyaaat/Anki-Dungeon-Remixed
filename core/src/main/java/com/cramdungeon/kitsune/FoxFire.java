@@ -1,13 +1,15 @@
 package com.cramdungeon.kitsune;
 
+import com.cramdungeon.light.DungeonLight;
 import com.shatteredpixel.shatteredpixeldungeon.effects.EmoIcon;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.Skin;
+import com.watabou.glwrap.Blending;
 import com.watabou.noosa.Game;
 
 /**
  * A little blue flame over the Kitsune while she looks like a monster, to tell her from the real
- * ones. It's gone as soon as she looks like something else.
+ * ones. It's gone as soon as she looks like something else. In the dark it gives a little light.
  */
 final class FoxFire extends EmoIcon {
 
@@ -15,6 +17,8 @@ final class FoxFire extends EmoIcon {
     private static final int WIDTH = 5;
     private static final int HEIGHT = 7;
     private static final float FRAME_TIME = 0.12f;
+    /** It lights up more than such a small picture would, but only a little. */
+    private static final float SHINE = 1.45f;
 
     private final CharSprite her;
     private final Skin skin;
@@ -58,6 +62,22 @@ final class FoxFire extends EmoIcon {
 
     @Override
     public void draw() {
+        if (DungeonLight.gathers()) {
+            final float size = scale.x, left = x, top = y;
+            x -= width() * (SHINE - 1) / 2;
+            y -= height() * (SHINE - 1) / 2;
+            scale.set(size * SHINE);
+            am = her.am;
+            hardlight(.55f, .8f, 1);
+            Blending.setLightMode();
+            super.draw();
+            Blending.setNormalMode();
+            resetColor();
+            scale.set(size);
+            x = left;
+            y = top;
+            return;
+        }
         am = her.am;
         super.draw();
     }

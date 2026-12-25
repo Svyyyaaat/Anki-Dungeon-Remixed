@@ -25,7 +25,7 @@ final class RegionLight implements Cloneable {
     float[] fall, from = {0, 1, 0};
     /** How high a lamp hangs, how far its light reaches on the ground, and how wide it is at the top, in tiles. */
     float height = 1, wide = 1, top;
-    /** How far its light swings on the ground, in pixels, and how fast. */
+    /** How far a lamp on a chain swings, in pixels, and how fast. */
     float swing, swingSpeed;
     /** The same light in the dusty air, and the dust. */
     float[] beam = {0, 0, 0}, dust = {0, 0, 0};
@@ -114,13 +114,11 @@ final class RegionLight implements Cloneable {
         r.first = r.second = rgb(2.7f, 1.72f, .78f);
         r.niches = true;
         r.above = LANTERN;
-        r.fall = rgb(1.18f, 1, .62f);
+        r.fall = rgb(1.34f, 1.02f, .55f);
         r.height = 1.9f;
         r.wide = 1.9f;
-        r.top = .16f;
-        r.swing = 3.4f;
+        r.swing = 2;
         r.swingSpeed = 1.15f;
-        r.beam = rgb(.36f, .26f, .15f);
         r.dust = rgb(.9f, .68f, .36f);
         r.water = rgb(1, 1.15f, 1.35f);
         r.deep = rgb(.018f, .03f, .055f);
@@ -163,14 +161,14 @@ final class RegionLight implements Cloneable {
         r.sky = rgb(.131f, .155f, .172f);
         r.first = r.second = rgb(2.3f, 1.5f, 1f);
         r.above = STONE;
-        r.fall = rgb(.46f, .64f, .69f);
+        r.fall = rgb(.52f, .44f, .83f);
         //a lot of what is there is white
         r.lamp = rgb(.62f, .56f, .50f);
         r.height = 1.8f;
         r.wide = 2.2f;
         r.top = .2f;
-        r.beam = rgb(.105f, .15f, .17f);
-        r.dust = rgb(.75f, .9f, 1);
+        r.beam = rgb(.13f, .09f, .20f);
+        r.dust = rgb(.92f, .75f, 1);
         r.water = rgb(.80f, 1.35f, 1.65f);
         r.deep = rgb(.022f, .022f, .042f);
         r.haze = rgb(.018f, .018f, .034f);

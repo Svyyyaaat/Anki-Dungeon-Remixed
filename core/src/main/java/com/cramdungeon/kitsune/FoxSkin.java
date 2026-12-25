@@ -38,8 +38,8 @@ final class FoxSkin {
     /** Not a color: takes away what the monster has there, like a tail of its own. */
     private static final int NOTHING = 15;
 
-    /** Where the top of the head is, for every file. */
-    private static final Map<String, int[]> HEADS = new HashMap<>();
+    /** Where the top of the head is in each cell, for every file. */
+    private static final Map<String, int[][]> HEADS = new HashMap<>();
 
     private FoxSkin() {
     }
@@ -95,8 +95,9 @@ final class FoxSkin {
                             : palette.getPixel(index, colors) & 0xFFFFFF00 | pixel & 0xFF);
                 }
             }
-            HEADS.put(file, head(source, Math.round(frame.left * source.getWidth()),
-                    Math.round(frame.top * source.getHeight()), width, height, drawn, left, top));
+            final int x = Math.round(frame.left * source.getWidth());
+            final int y = Math.round(frame.top * source.getHeight());
+            HEADS.put(file, heads(source, x, y, width, height, head(source, x, y, width, height, drawn, left, top)));
             drawn.dispose();
             palette.dispose();
             put(key, sheet);
@@ -105,8 +106,7 @@ final class FoxSkin {
         final int cellWidth = sheet.width / cols;
         final int cellHeight = sheet.height / rows;
         final Skin skin = new Skin(sheet, model, cellWidth, cellHeight, cellWidth - width, cellHeight - height);
-        final int[] head = HEADS.get(file);
-        skin.head(head[0], head[1]);
+        skin.heads(HEADS.get(file));
         return skin;
     }
 
@@ -173,6 +173,42 @@ final class FoxSkin {
         int row = height;
         for (int i = Math.max(0, middle - 1); i <= Math.min(width - 1, middle + 1); i++) row = Math.min(row, heights[i]);
         return new int[]{middle, row};
+    }
+
+    /** Where that head is in all the other frames: it looks nearly the same there, but not at the same place. */
+    private static int[][] heads(Pixmap sheet, int x, int y, int width, int height, int[] head) {
+        final int cols = sheet.getWidth() / width;
+        final int[][] heads = new int[cols * (sheet.getHeight() / height)][];
+        for (int cell = 0; cell < heads.length; cell++) {
+            final int cellX = cell % cols * width;
+            final int cellY = cell / cols * height;
+            float least = Float.MAX_VALUE;
+            for (int dy = -4; dy <= 4; dy++) {
+                for (int dx = -5; dx <= 5; dx++) {
+                    float differs = .5f * (Math.abs(dx) + Math.abs(dy));
+                    for (int j = head[1]; j < head[1] + 6 && differs < least; j++) {
+                        for (int i = head[0] - 3; i <= head[0] + 3; i++) {
+                            final int was = pixel(sheet, x, y, i, j, width, height);
+                            final int is = pixel(sheet, cellX, cellY, i + dx, j + dy, width, height);
+                            if (was != is) differs += was == 0 || is == 0 ? 2 : 1;
+                        }
+                    }
+                    if (differs >= least) continue;
+                    least = differs;
+                    heads[cell] = new int[]{head[0] + dx, head[1] + dy};
+                }
+            }
+            //nothing like it is there
+            if (least > 42) heads[cell] = head;
+        }
+        return heads;
+    }
+
+    /** Everything that can be seen through is 0, and so is what isn't in that frame. */
+    private static int pixel(Pixmap sheet, int cellX, int cellY, int x, int y, int width, int height) {
+        if (x < 0 || y < 0 || x >= width || y >= height) return 0;
+        final int pixel = sheet.getPixel(cellX + x, cellY + y);
+        return (pixel & 0xFF) <= 40 ? 0 : pixel;
     }
 
     private static Pixmap blank(int width, int height) {

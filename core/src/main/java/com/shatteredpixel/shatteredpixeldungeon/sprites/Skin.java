@@ -16,9 +16,11 @@ public class Skin extends CharSprite {
 	private final int bodyWidth;
 	private final int bodyHeight;
 
-	//the top of its head, in the original frame
-	private int headX;
-	private int headY;
+	private final int cellWidth;
+	private final int cellHeight;
+
+	//the top of its head in each cell, in the original frame
+	private int[][] heads;
 
 	private boolean idleNext;
 
@@ -33,6 +35,8 @@ public class Skin extends CharSprite {
 
 		this.left = left;
 		this.top = top;
+		this.cellWidth = cellWidth;
+		this.cellHeight = cellHeight;
 		RectF first = model.idle.frames[0];
 		bodyWidth = Math.round( first.width() * model.texture.width );
 		bodyHeight = Math.round( first.height() * model.texture.height );
@@ -74,9 +78,16 @@ public class Skin extends CharSprite {
 		return icon;
 	}
 
-	public void head( int x, int y ) {
-		headX = x;
-		headY = y;
+	public void heads( int[][] heads ) {
+		this.heads = heads;
+	}
+
+	/** In the picture it shows now. */
+	private int[] head() {
+		RectF now = frame();
+		int col = Math.round( now.left * texture.width / cellWidth );
+		int row = Math.round( now.top * texture.height / cellHeight );
+		return heads[Math.min( col + row * (texture.width / cellWidth), heads.length - 1 )];
 	}
 
 	/**
@@ -86,13 +97,17 @@ public class Skin extends CharSprite {
 	 */
 	public boolean putOver( Image picture, CharSprite host ) {
 		if (host.sleeping) return false;
-		int column = host.flipHorizontal ? bodyWidth - 1 - headX : headX;
+		int[] head = head();
+		int column = host.flipHorizontal ? bodyWidth - 1 - head[0] : head[0];
 		float dx = (host.width - bodyWidth) / 2f + column - (picture.width - 1) / 2f;
-		float dy = host.height - bodyHeight + headY - 1 - picture.height;
+		float dy = host.height - bodyHeight + head[1] - 1 - picture.height;
 		picture.scale.set( host.scale );
 		picture.x = host.x + host.origin.x + (dx - host.origin.x) * host.scale.x;
 		picture.y = host.y + host.origin.y + (dy - host.origin.y) * host.scale.y
 				+ (host.perspectiveRaise - perspectiveRaise) * 16;
+		//they lean into a blow, and hop when they walk
+		picture.x += host.poise().x;
+		picture.y += host.poise().y - host.poise().up;
 		return true;
 	}
 

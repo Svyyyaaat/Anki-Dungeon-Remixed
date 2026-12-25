@@ -23,12 +23,12 @@ public class BeamScript extends NoosaScript {
             "varying vec2 vMap;\n" +
             "uniform sampler2D uTex, uNoise;\n" +
             "uniform vec4 uWay;\n" + //across the beam, and where it stands
-            "uniform vec3 uFan;\n" + //for a lamp: how high it is, how far it swings, and how wide its light is
+            "uniform vec2 uFan;\n" + //for a lamp: how high it is, and how wide its light is
             "uniform float uTime;\n" +
             "uniform vec3 uColor;\n" +
             "void main() {\n" +
             "  vec2 from = floor(vMap) - uWay.zw;\n" +
-            "  float across = uFan.x > 0. ? floor((from.x - uFan.y) / max(6., uFan.x + from.y) * uFan.z) : floor(dot(from, uWay.xy));\n" +
+            "  float across = uFan.x > 0. ? floor(from.x / max(6., uFan.x + from.y) * uFan.y) : floor(dot(from, uWay.xy));\n" +
             "  float a = texture2D(uNoise, vec2(across * 1.7 + uWay.z, uTime * .9 + uWay.w) / 64.).r;\n" +
             "  float b = texture2D(uNoise, vec2(across * .55 - uTime * .35, uWay.w + 9.) / 64.).g;\n" +
             "  gl_FragColor = vec4(uColor * texture2D(uTex, vUV).r * (.18 + 1.5 * a * a + .5 * b), 1.);\n" +

@@ -18,6 +18,8 @@ import java.util.List;
 final class Lamps {
 
     private static final int SIZE = FloorLight.SIZE, GLOW = 64, LINKS = 3;
+    /** How much wider the shine around a lantern is than its picture. */
+    private static final float HALO = 1.6f;
 
     private final DungeonLight light;
     private final RegionLight region;
@@ -59,10 +61,11 @@ final class Lamps {
                 chain = new Image[LINKS];
                 for (int i = 0; i < LINKS; i++) chain[i] = new Image(Assets.Environment.LAMPS, 10, 0, 3, 8);
                 glow.hardlight(1, .73f, .40f);
+                glow.scale.set(HALO);
             } else {
                 body = new Image(Assets.Environment.LAMPS, 16, 0, 7, 10);
                 chain = new Image[0];
-                glow.hardlight(.55f, .85f, 1);
+                glow.hardlight(.80f, .58f, 1);
             }
         }
 
@@ -70,7 +73,7 @@ final class Lamps {
             if (!light.known(tileX, tileY)) return false;
             if (x + GLOW < camera.scroll.x || x - GLOW > camera.scroll.x + camera.width || y + GLOW < camera.scroll.y || y - GLOW > camera.scroll.y + camera.height) return false;
             if (region.above == RegionLight.LANTERN) {
-                float swing = light.swing(lamp) * .6f;
+                float swing = light.swing(lamp);
                 body.x = Math.round(x - 4.5f + swing);
                 body.y = Math.round(y - 9);
                 for (int i = 0; i < LINKS; i++) {
@@ -82,8 +85,8 @@ final class Lamps {
                 body.x = Math.round(x - 3.5f);
                 body.y = Math.round(y - 5 + (float) Math.sin(time * .9f + lamp.phase * 6.28f) * 2);
             }
-            glow.x = body.x + body.width / 2 - GLOW / 2f;
-            glow.y = body.y + (region.above == RegionLight.LANTERN ? 8 : 5) - GLOW / 2f;
+            glow.x = body.x + body.width / 2 - glow.width() / 2;
+            glow.y = body.y + (region.above == RegionLight.LANTERN ? 8 : 5) - glow.height() / 2;
             body.camera = glow.camera = camera;
             for (Image link : chain) link.camera = camera;
             return true;

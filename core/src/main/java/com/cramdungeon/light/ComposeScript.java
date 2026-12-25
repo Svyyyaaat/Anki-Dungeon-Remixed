@@ -11,7 +11,7 @@ public class ComposeScript extends NoosaScript {
             uSky = uniform("uSky"), uFill = uniform("uFill"), uTorchA = uniform("uTorchA"), uTorchB = uniform("uTorchB"),
             uAbove = uniform("uAbove"), uLamp = uniform("uLamp"), uLeast = uniform("uLeast"), uDeep = uniform("uDeep"),
             uFog = uniform("uFog"), uPast = uniform("uPast"), uFogSize = uniform("uFogSize"),
-            uSwing = uniform("uSwing"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing"),
+            uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing"),
             uGustA = uniform("uGustA"), uGustB = uniform("uGustB"), uBoss = uniform("uBoss"), uBossAt = uniform("uBossAt");
 
     /** Where a point of the picture is in the world, and which way the surface there faces. */
@@ -50,7 +50,6 @@ public class ComposeScript extends NoosaScript {
             "uniform vec3 uSky, uFill, uTorchA, uTorchB, uAbove, uLamp;\n" +
             "uniform vec4 uLeast;\n" +
             "uniform float uDeep;\n" + //what is left of the light where there is little of it, which makes the rest look bright
-            "uniform vec2 uSwing;\n" + //lamps that hang there move: when, and how far
             "uniform vec4 uHero;\n" + //x, up, z, how far the lamp shines
             "uniform vec3 uGustA, uGustB;\n" + //x, z of a torch that someone just ran past, and how much light that takes
             "uniform vec3 uBoss, uBossAt;\n" + //the light of a boss, where it is, and how far that has come
@@ -59,7 +58,6 @@ public class ComposeScript extends NoosaScript {
             "void main() {\n" +
             "  place();\n" +
             "  vec4 b = texture2D(uBaked, pixel / (uSize * 16.));\n" +
-            "  if (uSwing.y > 0.) b.b = texture2D(uBaked, (pixel - vec2(floor(sin(uSwing.x + texture2D(uKinds, (floor(pixel / 16.) + .5) / uSize).b * 6.2832) * uSwing.y + .5), 0.)) / (uSize * 16.)).b;\n" +
             "  b *= b;\n" +
             "  vec4 m = texture2D(uMask, vUV);\n" +
             "  float blocked = max(m.r, m.g);\n" +

@@ -514,7 +514,7 @@ final class FloorLight {
 
     /** Works out the light of one lamp. */
     private void bake(Lamp lamp) {
-        float reach = lamp.channel == ABOVE ? Math.max(lamp.halfWidth, lamp.halfDepth) + (hung() ? 2.7f : 1.75f) : region.reach;
+        float reach = lamp.channel == ABOVE ? far(lamp) : region.reach;
         int left = Math.max(0, (int) Math.floor(lamp.x - reach)), top = Math.max(0, (int) Math.floor(lamp.z - reach));
         int right = Math.min(width, (int) Math.ceil(lamp.x + reach)), bottom = Math.min(height, (int) Math.ceil(lamp.z + reach + 1));
         int w = (right - left) * SIZE, h = (bottom - top) * SIZE;
@@ -592,8 +592,19 @@ final class FloorLight {
         return 1 - smooth(.05f, .3f, Math.abs(x - (int) x - .5f));
     }
 
+    /** How far light from above goes to the sides. */
+    private float far(Lamp lamp) {
+        if (region.above == RegionLight.LANTERN) return lamp.halfWidth * 2 + 2.2f;
+        return Math.max(lamp.halfWidth, lamp.halfDepth) + (hung() ? 2.7f : 1.75f);
+    }
+
     /** The light of a lamp above the ground, that far from the place below it: a circle, with an edge that isn't sharp. */
     private float hung(Lamp lamp, float x, float z) {
+        if (region.above == RegionLight.LANTERN) {
+            //there is glass all around it, so it lights up the room and not only the place below
+            float far = far(lamp), square = x * x + z * z, fade = Math.max(0, 1 - square / (far * far));
+            return fade * fade / (1 + square * .10f);
+        }
         float away = (float) Math.sqrt(x * x + z * z), wide = lamp.halfWidth;
         if (region.above == RegionLight.WORMS) return .8f * (1 - smooth(0, wide + .7f, away));
         float light = 1 - smooth(wide - .75f, wide + .2f, away);
@@ -611,6 +622,7 @@ final class FloorLight {
         float dx = lamp.x - spot.x, dy = lamp.y - spot.y, dz = lamp.z - spot.z;
         float facing = facing(spot, dx, dy, dz, bumpX * .5f, bumpY * .5f);
         if (facing <= 0) return 0;
+        if (region.above == RegionLight.LANTERN) return hung(lamp, dx, dz) * facing * sight.from(column, row, spot);
         //where it would reach the ground
         float on = spot.kind == EDGE ? 1 : lamp.y / dy;
         float away = (float) Math.sqrt(dx * dx + dz * dz);
@@ -946,21 +958,6 @@ final class FloorLight {
             }
         }
         return kinds;
-    }
-
-    /** Which part of its swing the nearest lamp is in, for each tile. */
-    byte[] phases() {
-        byte[] phases = new byte[width * height];
-        for (int i = 0; i < phases.length; i++) {
-            float nearest = Float.MAX_VALUE;
-            for (Lamp lamp : above) {
-                float dx = lamp.x - i % width - .5f, dz = lamp.z - i / width - .5f, away = dx * dx + dz * dz;
-                if (away >= nearest) continue;
-                nearest = away;
-                phases[i] = (byte) Math.round(lamp.phase * 255);
-            }
-        }
-        return phases;
     }
 
     @Override

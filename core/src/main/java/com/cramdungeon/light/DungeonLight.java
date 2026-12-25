@@ -370,9 +370,9 @@ public final class DungeonLight {
         ((Buffer) pixels).position(0);
     }
 
-    /** What each tile is: walls in the first channel, what is deep in the second, and how the next lamp swings in the third. */
+    /** What each tile is: walls in the first channel, and what is deep in the second. */
     private void fillKinds() {
-        byte[] walls = floor.kinds(), phases = floor.phases();
+        byte[] walls = floor.kinds();
         ByteBuffer pixels = kinds.getPixels();
         misty = false;
         for (int i = 0; i < walls.length; i++) {
@@ -380,7 +380,6 @@ public final class DungeonLight {
             misty |= deep;
             pixels.put(i * 4, walls[i]);
             pixels.put(i * 4 + 1, (byte) (deep ? 255 : 0));
-            pixels.put(i * 4 + 2, phases[i]);
         }
     }
 
@@ -627,7 +626,6 @@ public final class DungeonLight {
         script.uGustB.value3f(torches.gusts[3], torches.gusts[4], torches.gusts[5]);
         color(script.uBoss, boss.color, boss.strength());
         script.uBossAt.value3f(boss.x, boss.z, boss.shines() ? boss.front() : 0);
-        script.uSwing.value2f((float) ((time * region.swingSpeed) % (Math.PI * 2)), region.swing);
         color(script.uLamp, region.lamp, 1);
         quad(script, -1, -1, 1, 1, view.width / (float) mask.width(), view.height / (float) mask.height());
     }
@@ -1076,7 +1074,7 @@ public final class DungeonLight {
         return channel == FloorLight.TORCH_A ? flickerA : channel == FloorLight.TORCH_B ? flickerB : above;
     }
 
-    /** How far the light of a lamp has swung on the ground, in pixels. */
+    /** How far a lamp on a chain has swung, in pixels. */
     float swing(FloorLight.Lamp lamp) {
         return region.swing == 0 ? 0 : region.swing * (float) Math.sin((time * region.swingSpeed) % (Math.PI * 2) + lamp.phase * Math.PI * 2);
     }
