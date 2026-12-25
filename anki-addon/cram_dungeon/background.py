@@ -11,6 +11,8 @@ from typing import Any
 from aqt import mw
 from aqt.qt import QEvent, QObject, Qt, QTimer, QWidget
 
+from . import sync
+
 # the game sets this for the Anki it opens
 ASKED_FOR = "CRAM_DUNGEON_BACKGROUND" in os.environ
 # only tell what Anki is doing; anything that asks something still shows up
@@ -79,6 +81,10 @@ def game_left() -> None:
     mw.taskman.run_on_main(lambda: _count(-1))
 
 
+def playing() -> bool:
+    return _games > 0
+
+
 def _count(change: int) -> None:
     global _games
     _games += change
@@ -90,7 +96,7 @@ def _close_if_alone() -> None:
     global _closing
     if not _hidden or _closing or _games:
         return
-    if mw.progress.busy() or mw.app.activeModalWidget():
+    if mw.progress.busy() or sync.running() or mw.app.activeModalWidget():
         # syncing, or waiting for an answer
         QTimer.singleShot(AFTER_GAME_MS, _close_if_alone)
         return

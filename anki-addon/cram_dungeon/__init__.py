@@ -13,7 +13,7 @@ from aqt import gui_hooks, mw
 from aqt.operations import on_op_finished
 from aqt.utils import tooltip
 
-from . import background, cards, server
+from . import background, cards, server, sync
 
 # goes up when the game needs a newer add-on
 VERSION = 1
@@ -39,7 +39,9 @@ def _handle(action: str, params: dict[str, Any]) -> Any:
         return _on_collection(cards.decks)
     if action == "next":
         deck, exclude = params["deck"], params.get("exclude") or []
-        return _on_collection(lambda col: cards.next_card(col, deck, exclude), leave_review=True)
+        given = _on_collection(lambda col: cards.next_card(col, deck, exclude), leave_review=True)
+        mw.taskman.run_on_main(sync.card_given)
+        return given
     if action == "card":
         return _on_collection(lambda col: cards.card(col, params["id"]))
     if action == "finish":
@@ -71,6 +73,7 @@ def _on_collection(task: Callable[[Any], Any], leave_review: bool = False) -> An
         if leave_review and mw.state == "review":
             # the game takes cards from the same queue: Anki's review screen would lose its place
             mw.moveToState("deckBrowser")
+        sync.waited_for()
         mw.taskman.run_in_background(lambda: task(mw.col), finished)
 
     mw.taskman.run_on_main(start)
@@ -96,7 +99,9 @@ def _closing() -> None:
 
 
 def _start() -> None:
-    port = (mw.addonManager.getConfig(__name__) or {}).get("port", 8766)
+    config = mw.addonManager.getConfig(__name__) or {}
+    port = config.get("port", 8766)
+    sync.start(config.get("sync_minutes", 10), background.playing)
     try:
         server.start(port, _handle, background.game_came, background.game_left)
     except OSError as e:

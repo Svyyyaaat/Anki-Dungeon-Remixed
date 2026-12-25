@@ -1,3 +1,4 @@
 {
-    "port": 8766
+    "port": 8766,
+    "sync_minutes": 10
 }

@@ -186,6 +186,9 @@ If Anki isn't open, the game opens it in the background, without a window, and A
 syncs, if it does that by itself) a few seconds after the game. Opening Anki yourself brings its
 window up, and then it stays open. *Settings > Flashcards > Autostart Anki* turns this off.
 
+If Anki syncs by itself, it also does so every 10 minutes while you play (`sync_minutes` in the
+add-on's config).
+
 Pictures and sounds come straight from Anki, without an export. If Anki is closed while
 a card is up, the game keeps the answer and hands it over once Anki is back.
 On Linux the game brings its own Japanese font for cards that don't name one, Noto Sans JP
