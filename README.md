@@ -177,7 +177,7 @@ an add-on:
 1. Get the test build: open the newest [*Desktop build*](../../actions/workflows/desktop.yml) and
    download the one for your system under *Artifacts* (GitHub wants you to be logged in for that).
 2. In Anki, *Tools > Add-ons > Install from file...*, pick `cram_dungeon.ankiaddon` from the
-   download and restart Anki.
+   download and restart Anki. Anki from Flathub works as well.
 3. Leave Anki open and start the game. Linux: unpack the `.tar.gz` and run
    `Cram Dungeon/bin/Cram Dungeon`. Windows: unpack everything and open
    `Cram Dungeon/Cram Dungeon.exe`.

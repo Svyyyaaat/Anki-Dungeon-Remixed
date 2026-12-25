@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.watabou.noosa.Game;
+import com.watabou.utils.DeviceCompat;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
@@ -419,6 +420,15 @@ public final class AnkiCheck {
                 Txt.get("install.get"),
                 Txt.get("setup.play_without"),
                 Txt.get("setup.later")) {
+            @Override
+            public synchronized void update() {
+                super.update();
+                if (DeviceCompat.isDesktop() && platform.status() == AnkiPlatform.Status.READY) {
+                    hide();
+                    chooseDeck();
+                }
+            }
+
             @Override
             protected void onSelect(int index) {
                 if (index == 0) {

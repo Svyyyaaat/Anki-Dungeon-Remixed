@@ -68,7 +68,9 @@ public class FlashcardsTab extends Component {
             @Override
             protected void onClick() {
                 AnkiPlatform platform = AnkiCheck.platform();
-                if (platform != null && platform.status() == AnkiPlatform.Status.NOT_INSTALLED) {
+                // on a computer Anki may well be there, only not connected: chooseDeck() tells how
+                if (platform != null && platform.status() == AnkiPlatform.Status.NOT_INSTALLED
+                        && !DeviceCompat.isDesktop()) {
                     platform.openAnkiDroid();
                 } else {
                     AnkiCheck.chooseDeck();
