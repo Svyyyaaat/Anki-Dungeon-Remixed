@@ -66,6 +66,9 @@ final class RegionLight implements Cloneable {
     /** How bright the darkest places are. */
     static final float LEAST = .70f;
 
+    /** How bright a place is that the hero only remembers, so that it looks like nothing that is in sight. */
+    static final float PAST = .62f;
+
     /** The color of the light there always is. Half of it is the color of the place. */
     float least(int color) {
         return .5f + .5f * sky[color] / (sky[0] * .3f + sky[1] * .55f + sky[2] * .15f);
@@ -109,11 +112,12 @@ final class RegionLight implements Cloneable {
 
         r = PRISON;
         r.life = CHAINS;
-        r.sky = rgb(.12f, .14f, .245f);
-        r.first = r.second = rgb(2.8f, 1.64f, 1.02f);
+        //shadows have almost no color of their own, all of it comes from the fire
+        r.sky = rgb(.11f, .13f, .145f);
+        r.first = r.second = rgb(2.7f, 1.72f, .78f);
         r.niches = true;
         r.above = LANTERN;
-        r.fall = rgb(1.18f, .98f, .78f);
+        r.fall = rgb(1.18f, 1, .62f);
         r.height = 1.9f;
         r.wide = 1.9f;
         r.top = .16f;
@@ -124,8 +128,8 @@ final class RegionLight implements Cloneable {
         r.water = rgb(1, 1.15f, 1.35f);
         r.deep = rgb(.018f, .03f, .055f);
         r.haze = rgb(.012f, .018f, .036f);
-        r.shade = rgb(.92f, .95f, 1.12f);
-        r.bright = rgb(1.06f, 1, .92f);
+        r.shade = rgb(.76f, .82f, .84f);
+        r.bright = rgb(1.08f, 1.01f, .80f);
         r.bounce = .55f;
         r.reach = 6.2f;
         r.every = 5;

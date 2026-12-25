@@ -687,7 +687,7 @@ public final class DungeonLight {
         color(ground.uDeep, region.deep, 1);
         color(ground.uHaze, region.haze, 1);
         color(ground.uAlgae, region.algae, 1);
-        ground.uPast.value3f(region.least(0), region.least(1), region.least(2));
+        ground.uPast.value3f(region.least(0) * RegionLight.PAST, region.least(1) * RegionLight.PAST, region.least(2) * RegionLight.PAST);
         ground.uReal.value1f(slow == 0 ? 1 : 0);
         ground.uWhat.value4f(misty ? 1 : 0, region.lava ? 1 : 0, region.cracks ? above : 0, 0);
         quad(ground, -1, -1, 1, 1, view.width, view.height);
@@ -699,7 +699,7 @@ public final class DungeonLight {
         raised.uOffset.value1f(view.height);
         color(raised.uShade, region.shade, 1);
         color(raised.uBright, region.bright, 1);
-        raised.uPast.value3f(region.least(0), region.least(1), region.least(2));
+        raised.uPast.value3f(region.least(0) * RegionLight.PAST, region.least(1) * RegionLight.PAST, region.least(2) * RegionLight.PAST);
         quad(raised, -1, -1, 1, 1, view.width, view.height);
     }
 
@@ -883,7 +883,7 @@ public final class DungeonLight {
         float now = cell < 0 || cell >= level.length() ? 1 : seen(cell % level.width(), cell / level.width());
         if (now < 1) {
             float was = soft[0] * .3f + soft[1] * .55f + soft[2] * .15f;
-            was = .85f + .95f * was / (1 + was * .4f);
+            was = (.85f + .95f * was / (1 + was * .4f)) * RegionLight.PAST;
             for (int c = 0; c < 3; c++) {
                 soft[c] = was * region.least(c) * (1 - now) + soft[c] * now;
                 colors[0][c] *= now;
