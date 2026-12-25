@@ -24,6 +24,7 @@ package com.shatteredpixel.shatteredpixeldungeon.sprites;
 import com.cramdungeon.BackLayer;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.HeroDisguise;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
@@ -47,8 +48,11 @@ public class HeroSprite extends CharSprite {
 	
 	private static final int RUN_FRAMERATE	= 20;
 
-	//Cram Dungeon: the camera glides after the hero, 1 / this many seconds behind
-	private static final float WALK_FOLLOW	= 8f;
+	//Cram Dungeon: the camera glides after the hero, 1 / this many seconds behind.
+	// It has to be quicker if it only follows close to the edge of the screen, or the hero would run out of sight
+	private static float walkFollow(){
+		return SPDSettings.cameraFollow() == 1 ? 20f : 8f;
+	}
 	
 	private static TextureFilm tiers;
 	
@@ -137,7 +141,7 @@ public class HeroSprite extends CharSprite {
 		if (ch != null && ch.flying) {
 			play( fly );
 		}
-		Camera.main.panFollow(this, WALK_FOLLOW);
+		Camera.main.panFollow(this, walkFollow());
 	}
 
 	@Override
@@ -152,7 +156,7 @@ public class HeroSprite extends CharSprite {
 	public void jump( int from, int to, float height, float duration,  Callback callback ) {
 		super.jump( from, to, height, duration, callback );
 		play( fly );
-		Camera.main.panFollow(this, WALK_FOLLOW);
+		Camera.main.panFollow(this, walkFollow());
 	}
 
 	public synchronized void read() {
