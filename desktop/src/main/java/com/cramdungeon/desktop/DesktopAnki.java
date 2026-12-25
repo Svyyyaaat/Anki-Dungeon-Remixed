@@ -36,6 +36,7 @@ public final class DesktopAnki implements AnkiPlatform {
     private static final String UNSAVED = "anki_desktop_unsaved";
     private static final long STATUS_TTL_MS = 3000;
     private static final int STATUS_REPLY_MS = 3000;
+    private static final long START_MS = 60_000;
 
     private static DesktopAnki instance;
 
@@ -48,6 +49,7 @@ public final class DesktopAnki implements AnkiPlatform {
     private volatile File media;
     private volatile long askedAt;
     private volatile boolean asking;
+    private volatile boolean starting;
 
     // set up with the first status that says Anki is there: starting a browser takes a moment
     private CardScreen screen;
@@ -62,7 +64,9 @@ public final class DesktopAnki implements AnkiPlatform {
 
     private DesktopAnki() {
         loadUnsaved();
-        refreshStatus();
+        if (!AnkiPrefs.enabled() || !AnkiPrefs.autostart() || !startAnki()) {
+            refreshStatus();
+        }
     }
 
     /** Call once the game's settings can be read. */
@@ -90,11 +94,17 @@ public final class DesktopAnki implements AnkiPlatform {
     }
 
     private static ExecutorService background(String name) {
-        return Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, name);
-            t.setDaemon(true);
-            return t;
-        });
+        return Executors.newSingleThreadExecutor(r -> daemon(name, r));
+    }
+
+    private static void thread(String name, Runnable r) {
+        daemon(name, r).start();
+    }
+
+    private static Thread daemon(String name, Runnable r) {
+        Thread t = new Thread(r, name);
+        t.setDaemon(true);
+        return t;
     }
 
     private static void post(Runnable r) {
@@ -119,26 +129,93 @@ public final class DesktopAnki implements AnkiPlatform {
     private void refreshStatus() {
         asking = true;
         statusIo.execute(() -> {
-            Status now = Status.NOT_INSTALLED;
-            try {
-                JSONObject s = AnkiClient.ask("status", null, STATUS_REPLY_MS).getJSONObject("result");
-                if (s.getBoolean("ready")) {
-                    now = Status.READY;
-                    media = new File(s.getString("media"));
-                }
-            } catch (IOException | JSONException e) {
-                // not open, or without the add-on
-            }
-            status = now;
-            if (now == Status.READY && !everReady) {
-                everReady = true;
-                if (Gdx.app != null) {
-                    post(this::screen);
-                }
-            }
+            askStatus();
             askedAt = System.currentTimeMillis();
             asking = false;
         });
+    }
+
+    /** False if there was no answer at all. */
+    private synchronized boolean askStatus() {
+        Status now = Status.NOT_INSTALLED;
+        boolean answered = false;
+        try {
+            JSONObject s = AnkiClient.ask("status", null, STATUS_REPLY_MS).getJSONObject("result");
+            answered = true;
+            if (s.getBoolean("ready")) {
+                now = Status.READY;
+                media = new File(s.getString("media"));
+            }
+        } catch (IOException | JSONException e) {
+            // not open, or without the add-on
+        }
+        if (now == Status.READY && status != Status.READY) {
+            thread("anki-stay", DesktopAnki::stay);
+        }
+        status = now;
+        if (now == Status.READY && !everReady) {
+            everReady = true;
+            if (Gdx.app != null) {
+                post(this::screen);
+            }
+        }
+        return answered;
+    }
+
+    /** Keeps a connection open for as long as the game runs: an Anki that the game opened closes after it. */
+    private static void stay() {
+        try {
+            AnkiClient.ask("stay", null, 0);
+        } catch (IOException e) {
+            // Anki was closed, or the add-on is too old to be opened in the background
+        }
+    }
+
+    @Override
+    public boolean starting() {
+        return starting;
+    }
+
+    @Override
+    public boolean startAnki() {
+        if (starting) {
+            return true;
+        }
+        List<String> command = AnkiStarter.command();
+        if (command == null) {
+            return false;
+        }
+        starting = true;
+        thread("anki-start", () -> {
+            try {
+                start(command);
+            } catch (IOException | InterruptedException e) {
+                log("starting Anki", e);
+            } finally {
+                starting = false;
+            }
+        });
+        return true;
+    }
+
+    private void start(List<String> command) throws IOException, InterruptedException {
+        Process anki = null;
+        long end = System.currentTimeMillis() + START_MS;
+        while (System.currentTimeMillis() < end) {
+            // an answer without being ready: it is still closing, or asks for a profile
+            if (!askStatus()) {
+                if (anki == null) {
+                    anki = AnkiStarter.start(command);
+                } else if (!anki.isAlive()) {
+                    // it failed, or found another Anki open, which then doesn't have the add-on running
+                    return;
+                }
+            }
+            if (status == Status.READY) {
+                return;
+            }
+            Thread.sleep(500);
+        }
     }
 
     @Override
@@ -148,8 +225,7 @@ public final class DesktopAnki implements AnkiPlatform {
 
     @Override
     public void openAnkiDroid() {
-        // once Anki was there, only the player can bring it back; a download page wouldn't help
-        if (!everReady) {
+        if (!startAnki() && !everReady) {
             openUrl("https://apps.ankiweb.net");
         }
     }

@@ -114,6 +114,8 @@ public final class CardCheck {
                         .put("question", "<ruby>太陽<rt>たいよう</rt></ruby> <b>太陽 bold</b> 直 汉 한" + COMPARE)
                         .put("answer", "<ruby>太陽<rt>たいよう</rt></ruby> sun<br><img src=\"sun%20日.png\">")
                         .put("questionAudio", new JSONArray()).put("answerAudio", new JSONArray());
+            case "stay":
+                return true;
             case "finish":
                 finished.complete(request.getJSONObject("params"));
                 return new JSONObject().put("saved", true);

@@ -13,7 +13,7 @@ from aqt import gui_hooks, mw
 from aqt.operations import on_op_finished
 from aqt.utils import tooltip
 
-from . import cards, server
+from . import background, cards, server
 
 # goes up when the game needs a newer add-on
 VERSION = 1
@@ -98,11 +98,12 @@ def _closing() -> None:
 def _start() -> None:
     port = (mw.addonManager.getConfig(__name__) or {}).get("port", 8766)
     try:
-        server.start(port, _handle)
+        server.start(port, _handle, background.game_came, background.game_left)
     except OSError as e:
         tooltip(f"Cram Dungeon can't use port {port}: {e}", period=8000)
 
 
+background.start()
 gui_hooks.profile_did_open.append(_opened)
 gui_hooks.profile_will_close.append(_closing)
 gui_hooks.main_window_did_init.append(_start)

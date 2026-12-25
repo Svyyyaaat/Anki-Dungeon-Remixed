@@ -16,8 +16,16 @@ MAX_BODY = 1 << 20
 HEADER = "X-Cram-Dungeon"
 
 
-def start(port: int, handle: Callable[[str, dict[str, Any]], Any]) -> ThreadingHTTPServer:
-    """`handle(action, params)` runs on a thread of the server's own; what it raises goes back as the error."""
+def start(
+    port: int,
+    handle: Callable[[str, dict[str, Any]], Any],
+    came: Callable[[], None],
+    left: Callable[[], None],
+) -> ThreadingHTTPServer:
+    """
+    `handle(action, params)` runs on a thread of the server's own; what it raises goes back as the error.
+    `came` and `left` tell when a game starts and ends.
+    """
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -31,11 +39,26 @@ def start(port: int, handle: Callable[[str, dict[str, Any]], Any]) -> ThreadingH
                 return
             try:
                 request = json.loads(self.rfile.read(length))
+                if request["action"] == "stay":
+                    self._stay()
+                    return
                 result = handle(request["action"], request.get("params") or {})
             except Exception as e:
                 self._reply(200, {"error": f"{type(e).__name__}: {e}"})
                 return
             self._reply(200, {"result": result})
+
+        def _stay(self) -> None:
+            # gets no reply: the connection ends when the game does, even if it crashes
+            self.close_connection = True
+            self.connection.settimeout(None)
+            came()
+            try:
+                self.rfile.read(1)
+            except OSError:
+                pass
+            finally:
+                left()
 
         def _from_the_game(self) -> bool:
             # the Host check stops web pages whose own address was pointed at this computer

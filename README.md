@@ -178,10 +178,13 @@ an add-on:
    download the one for your system under *Artifacts* (GitHub wants you to be logged in for that).
 2. In Anki, *Tools > Add-ons > Install from file...*, pick `cram_dungeon.ankiaddon` from the
    download and restart Anki. Anki from Flathub works as well.
-3. Leave Anki open and start the game. Linux: unpack the `.tar.gz` and run
-   `Cram Dungeon/bin/Cram Dungeon`. Windows: unpack everything and open
-   `Cram Dungeon/Cram Dungeon.exe`.
+3. Start the game. Linux: unpack the `.tar.gz` and run `Cram Dungeon/bin/Cram Dungeon`. Windows:
+   unpack everything and open `Cram Dungeon/Cram Dungeon.exe`.
 4. Pick your deck in *Settings > Flashcards*.
+
+If Anki isn't open, the game opens it in the background, without a window, and Anki closes (and
+syncs, if it does that by itself) a few seconds after the game. Opening Anki yourself brings its
+window up, and then it stays open. *Settings > Flashcards > Autostart Anki* turns this off.
 
 Pictures and sounds come straight from Anki, without an export. If Anki is closed while
 a card is up, the game keeps the answer and hands it over once Anki is back.

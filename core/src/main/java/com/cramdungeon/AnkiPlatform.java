@@ -28,6 +28,16 @@ public interface AnkiPlatform {
 
     void openAnkiDroid();
 
+    /** On a computer: opens Anki in the background. False if there is none to open. */
+    default boolean startAnki() {
+        return false;
+    }
+
+    /** Whether Anki is on its way after {@link #startAnki()}. */
+    default boolean starting() {
+        return false;
+    }
+
     /** One line on the imported card media (images, audio), for settings. */
     String mediaSummary();
 
