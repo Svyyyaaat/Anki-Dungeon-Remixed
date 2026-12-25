@@ -93,11 +93,6 @@ public class ComposeScript extends NoosaScript {
             "  float now = clamp(1. - texture2D(uFog, pixel * uFogSize).a * uPast, 0., 1.);\n" +
             "  float was = dot(light, vec3(.3, .55, .15));\n" +
             "  light = mix(vec3(step(.004, b.a)) * (.85 + .95 * was / (1. + was * .4)), light, now);\n" +
-            //soft steps, so it looks painted
-            "  float l = max(max(light.r, light.g), light.b) + .0001;\n" +
-            "  float s = sqrt(l) * 9.;\n" +
-            "  float q = (floor(s) + smoothstep(.35, .65, fract(s))) / 9.;\n" +
-            "  light *= mix(1., q * q / l, .75);\n" +
             "  gl_FragColor = vec4(sqrt(light * .25), now);\n" +
             "}\n";
     }
