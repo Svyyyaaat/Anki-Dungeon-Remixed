@@ -192,7 +192,7 @@ final class RegionLight implements Cloneable {
         r.bright = rgb(1.05f, 1, .93f);
 
         r = HALLS;
-        r.mood = even(1.23f, 0.73f, 1.00f);
+        r.mood = even(1.26f, 0.76f, 0.84f);
         r.life = HOPS;
         r.hinge = 0;
         r.sky = rgb(.235f, .145f, .20f);
