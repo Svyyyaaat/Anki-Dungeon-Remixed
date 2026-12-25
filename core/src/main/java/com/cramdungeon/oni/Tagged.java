@@ -2,17 +2,18 @@ package com.cramdungeon.oni;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
-import com.shatteredpixel.shatteredpixeldungeon.effects.EmoIcon;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
-import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIcon;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
+import com.watabou.noosa.particles.Emitter;
+import com.watabou.noosa.particles.PixelParticle;
+import com.watabou.utils.ColorMath;
+import com.watabou.utils.Random;
 
 /** The last enemy the ball hit. There is only one, {@link BallBuff} knows which. */
 public class Tagged extends Buff {
 
-    private Mark mark;
+    private Emitter sparks;
 
     @Override
     public boolean act() {
@@ -51,37 +52,51 @@ public class Tagged extends Buff {
 
     @Override
     public void fx(boolean on) {
-        if (mark != null) {
-            mark.killAndErase();
-            mark = null;
+        if (sparks != null) {
+            sparks.on = false;
+            sparks = null;
         }
         if (on) {
-            mark = new Mark(target.sprite);
+            sparks = target.sprite.emitter();
+            if (sparks != null) sparks.pour(new Rising(target.sprite), 0.1f);
         }
     }
 
-    /** A little ball over its head, on the other side than the sleeping and alert signs. */
-    private static class Mark extends EmoIcon {
+    /** Red ones that rise from it, like the shadows of a soul mark. They are drawn below its health. */
+    private static class Rising extends Emitter.Factory {
 
-        Mark(CharSprite owner) {
-            super(owner);
-            copy(new BuffIcon(BuffIndicator.TAGGED, false));
-            place();
+        private final CharSprite owner;
+
+        Rising(CharSprite owner) {
+            this.owner = owner;
         }
 
-        private void place() {
-            x = PixelScene.align(owner.x - width() / 2f);
-            y = PixelScene.align(owner.y - height() / 2f);
+        @Override
+        public void emit(Emitter emitter, int index, float x, float y) {
+            //they must not show where it is when she can't see it
+            if (owner.visible && owner.alive) {
+                ((Spark) emitter.recycle(Spark.class)).reset(x, y);
+            }
+        }
+    }
+
+    public static class Spark extends PixelParticle.Shrinking {
+
+        private static final int BRIGHT = 0xFF1838;
+        private static final int DARK = 0x70001C;
+
+        void reset(float x, float y) {
+            reset(x, y, BRIGHT, 6f, 1f);
+            speed.set(Random.Float(-8, +8), Random.Float(-28, -42));
         }
 
         @Override
         public void update() {
-            if (!owner.alive || owner.parent == null) {
-                killAndErase();
-                return;
-            }
-            visible = owner.visible;
-            place();
+            super.update();
+            float p = left / lifespan;
+            color(ColorMath.interpolate(DARK, BRIGHT, p));
+            //fades in and out again
+            am = p < 0.5f ? p * p * 4 : (1 - p) * 2;
         }
     }
 }
