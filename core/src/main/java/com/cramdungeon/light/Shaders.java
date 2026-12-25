@@ -17,8 +17,10 @@ final class Shaders {
     static final String CAPPED =
             "vec3 capped(vec3 c, float most) {\n" +
             "  float m = max(max(c.r, c.g), c.b) / most;\n" +
-            "  m *= m;\n" +
-            "  return c / sqrt(sqrt(1. + m * m));\n" +
+            //the fourth root of 1 + m^4, without numbers that are too big for simple phones
+            "  float big = max(m, 1.), small = min(m, 1.) / big;\n" +
+            "  small *= small;\n" +
+            "  return c / (big * sqrt(sqrt(1. + small * small)));\n" +
             "}\n";
 
     /** Bright light doesn't just turn white, and dark places are a little colder than bright ones. */
