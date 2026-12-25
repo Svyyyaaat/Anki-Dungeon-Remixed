@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.cramdungeon.light.Curtain;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -97,6 +98,8 @@ public class InterlevelScene extends PixelScene {
 	private float timeLeft;
 
 	public Image background;
+
+	private Curtain curtain;
 
 	private RenderedTextBlock loadingText;
 
@@ -407,6 +410,9 @@ public class InterlevelScene extends PixelScene {
 			}
 		}
 
+		curtain = Curtain.closing();
+		if (curtain != null) add(curtain);
+
 		phase = Phase.FADE_IN;
 		timeLeft = fadeTime;
 		
@@ -519,7 +525,10 @@ public class InterlevelScene extends PixelScene {
 				btnHideStory.icon().alpha(btnContinue.alpha());
 			}
 			
+			if (curtain != null) curtain.dim(1 - timeLeft / 0.25f);
+
 			if ((timeLeft -= Game.elapsed) <= 0) {
+				Curtain.arrive();
 				Game.switchScene( GameScene.class );
 				KeyEvent.clearListeners(); //removes potential listener for continue
 				thread = null;

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.cramdungeon.light.Curtain;
 import com.cramdungeon.oni.OniHooks;
 import com.cramdungeon.light.DungeonLight;
 import com.cramdungeon.light.LitGroup;
@@ -820,6 +821,13 @@ public class GameScene extends PixelScene {
 
 	}
 	
+	@Override
+	protected void fadeIn() {
+		Curtain curtain = Curtain.opening();
+		if (curtain == null || noFade) super.fadeIn();
+		else add( curtain );
+	}
+
 	public void destroy() {
 		
 		//tell the actor thread to finish, then wait for it to complete any actions it may be doing.
