@@ -49,7 +49,7 @@ def ribbon(curve, long, wide, on, colour):  # squares along a curve that look at
     return [(corners(j, i), int(colour[j, i])) for j, i in zip(*np.nonzero(on))]
 
 
-TORCHES = dict(rogue=(1.585, 0.06, 2.26), entrance=(2.055, 4.26, 2.22))  # see places.py and entrance.py
+TORCHES = dict(rogue=(1.585, 0.06, 2.26), entrance=(2.06, 4.50, 2.20))  # see places.py and entrance.py
 
 
 def torch(f, at):

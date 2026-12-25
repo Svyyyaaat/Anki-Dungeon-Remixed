@@ -13,7 +13,7 @@ from paths import OUT
 SWAY = (0.26, 0.05)  # how far the camera goes to the side and up in the game
 # how far the top goes to the side (in squares), and what it hangs on
 KINDS = [
-    (("n_h_vine", "h_vine"), 2.2, "top"),
+    (("n_h_vine",), 2.2, "top"),
     (("n_h_cr",), 0.9, "crown"),
     (("h_cr",), 1.0, "crown"),
     (("h_reed",), 2.6, "root"),
@@ -22,7 +22,7 @@ KINDS = [
     (("k_fern",), 1.4, "root"),
     (("k_sprout",), 0.9, "root"),
     (("k_flow",), 1.2, "root"),
-    (("h_fir", "h_gr", "e_gr"), 1.7, "root"),
+    (("h_fir", "h_gr"), 1.7, "root"),
     (("h_och",), 1.9, "root"),
     (("h_hx", "h_sh_"), 1.25, "root"),
     (("h_bush",), 1.2, "root"),
@@ -62,6 +62,8 @@ class Near:  # how near the still picture is: a grid of points that the game mov
     def __init__(self, place, z):
         self.gx, self.gy = (20, 32) if place.tall else (36, 20)
         W, H = place.W, place.H
+        if place.hero == "entrance":  # the stones against the sky have to stay straight, so it moves with the wall
+            z = np.where(z > 40, 15.2, z)
         d = (1 / np.clip(z, 2, 60) - 1 / place.info["zf"]).astype(np.float32)
         circle = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n * H // 2048,) * 2)
         if place.hero == "mage":  # books and candles alone don't bend the picture
@@ -553,7 +555,7 @@ class Parts:
         behind = len(self.quads)
         if self.hero == "mage":  # what is in front of the fire is drawn after it
             behind = self.around_fire()
-        sheet, at = pack(self.tiles, 1000 * 1000)
+        sheet, at = pack(self.tiles, 1000 * 1000) if self.tiles else (np.zeros((4, 4, 4), np.uint8), {})
         Image.fromarray(sheet).save(self.out + "_parts.png", optimize=True)
         number = lambda v, k: int(np.clip(round(v * k), -32768, 32767))
         o = struct.pack(">hh", len(self.quads), behind)

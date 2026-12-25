@@ -591,6 +591,9 @@ public class HeroSelectScene extends PixelScene {
 			if (cl != GamesInProgress.selectedClass){
 				if (!cl.isUnlocked()){
 					icon.brightness(0.1f);
+				} else if (GamesInProgress.selectedClass == null){
+					//Cram Dungeon: all of them are bright until one is selected
+					icon.brightness(1f);
 				} else {
 					icon.brightness(0.6f);
 				}
