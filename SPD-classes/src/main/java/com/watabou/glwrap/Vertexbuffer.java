@@ -30,6 +30,7 @@ import java.util.ArrayList;
 public class Vertexbuffer {
 
 	private int id;
+	private boolean deleted = false;
 	private FloatBuffer vertices;
 	private int updateStart, updateEnd;
 
@@ -73,6 +74,18 @@ public class Vertexbuffer {
 	}
 
 	public void updateGLData(){
+		//Cram Dungeon: some pictures outlive their scene, like the targets on the floor when the game is opened again.
+		// Their buffer was deleted along with it, so they need a new one with everything in it
+		if (deleted) {
+			synchronized (buffers) {
+				id = Gdx.gl.glGenBuffer();
+				buffers.add(this);
+				deleted = false;
+			}
+			updateStart = 0;
+			updateEnd = vertices.limit();
+		}
+
 		if (updateStart == -1) return;
 
 		((Buffer)vertices).position(updateStart);
@@ -100,6 +113,7 @@ public class Vertexbuffer {
 		synchronized (buffers) {
 			//Cram Dungeon: only once, as the number may belong to another one by now
 			if (buffers.remove(this)) Gdx.gl.glDeleteBuffer( id );
+			deleted = true;
 		}
 	}
 

@@ -106,7 +106,7 @@ public class TargetedCell extends Image implements Bundlable {
 	@Override
 	public void restoreFromBundle(Bundle bundle) {
 		pos = bundle.getInt(POS);
-		time = bundle.getInt(TIME);
+		time = bundle.getFloat(TIME);
 	}
 
 }

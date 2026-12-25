@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.effects;
 
+import com.cramdungeon.light.DungeonLight;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.watabou.glwrap.Blending;
 import com.watabou.noosa.Game;
@@ -29,6 +30,9 @@ import com.watabou.utils.PointF;
 
 public class ShieldHalo extends Halo {
 	
+	//Cram Dungeon: how much of it is left where there is light
+	private static final float LIT = 0.6f;
+
 	private CharSprite target;
 	
 	private float phase;
@@ -68,9 +72,18 @@ public class ShieldHalo extends Halo {
 	
 	@Override
 	public void draw() {
+		//Cram Dungeon: a shield is no lamp. And what is behind it is lit already, so that it would only turn white
+		if (DungeonLight.gathers()) return;
+		float full = am, more = aa;
+		if (DungeonLight.isOn()) {
+			am *= LIT;
+			aa *= LIT;
+		}
 		Blending.setLightMode();
 		super.draw();
 		Blending.setNormalMode();
+		am = full;
+		aa = more;
 	}
 	
 	public void putOut() {
