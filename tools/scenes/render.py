@@ -4,6 +4,7 @@
 #        fire: the Mage with his fire (it isn't in the other pictures, the game draws it)
 # PASS   small, large: which pixel of which thing is seen, in the size of the light and in the one of the finished picture
 #        cold: only the light from the sky, warm: only from fires and the sun. Both small
+#        moon: only the light on the ground where nobody stands (entrance.py). Small too
 # writes render/HERO_SHAPE_PART_PASS.npz (.json: where things are in the picture)
 import json, math, os, sys, time
 import job
@@ -32,6 +33,10 @@ elif HERO == "mage":
     import library
 
     library.build()
+elif HERO == "entrance":
+    import entrance
+
+    entrance.entrance()
 else:
     Z.ALL[HERO]()
     if job.WIDE and HERO != "oni":
@@ -57,24 +62,25 @@ cam.clip_end = 200 if HERO == "oni" else 300
 picture = {"oni": ("her", 16, 17, 0), "kitsune": ("hero_kitsune", 30, 24, -3 / 16)}.get(
     HERO, ("hero_" + HERO, 12, 15, 0)
 )
-hero = kit.sprite("hero", picture[0], X, Y, GROUND + picture[3], picture[1], picture[2], trans=0.35)
-hero.visible_camera = False
+if HERO != "entrance":  # nobody is there
+    hero = kit.sprite("hero", picture[0], X, Y, GROUND + picture[3], picture[1], picture[2], trans=0.35)
+    hero.visible_camera = False
 import items
 
 if HERO in items.BUILD:
     items.BUILD[HERO](X, Y, GROUND)
 
 # ---- light
-cold = PASS != "warm"
+cold = PASS not in ("warm", "moon")
 world = bpy.data.worlds.new("w")
 S.world = world
 world.use_nodes = True
 sky = world.node_tree.nodes["Background"]
 sky.inputs[0].default_value = (*AMB["col"], 1)
 sky.inputs[1].default_value = AMB["a"] if cold else AMB["b"]
-for light in LA if cold else LB:
+for light in LA if cold else entrance.MOON if PASS == "moon" else LB:
     light()
-shine = EA if cold else EB
+shine = EA if cold else {} if PASS == "moon" else EB
 for name, m in MAT.items():
     strength = m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
     if name in EA or name in EB:
@@ -90,7 +96,7 @@ c = S.cycles
 c.device = "CPU"
 c.samples = SAMPLES
 c.use_adaptive_sampling = False
-c.use_denoising = PASS in ("cold", "warm")
+c.use_denoising = PASS in ("cold", "warm", "moon")
 c.denoiser = "OPENIMAGEDENOISE"
 c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.sample_clamp_indirect = 5, 3, 2, 3
 c.caustics_reflective = c.caustics_refractive = False
@@ -139,7 +145,7 @@ for o in meshes:
         n, v = numbers(o)
         figures.append(dict(n, y=float(v[:, 1].min() * 0.7 + v[:, 1].max() * 0.3)))
 candle = lambda n: n.startswith("cw") or n[0] == "c" and n.split(".")[0][1:].lstrip("-").isdigit()
-flames = [o for o in meshes if HERO == "rogue" and o.name.startswith("flame") or HERO == "cleric" and candle(o.name)]
+flames = [o for o in meshes if HERO in ("rogue", "entrance") and o.name.startswith("flame") or HERO == "cleric" and candle(o.name)]
 moving = [o for _, o in boxes] + ([o for _, o in plants] if job.MOVING == "hidden" or HERO == "mage" else [])
 if job.MOVING == "hidden":
     hidden = moving + flames

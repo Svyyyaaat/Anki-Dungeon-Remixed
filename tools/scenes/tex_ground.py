@@ -405,6 +405,11 @@ def make():
         hi=0.95,
     )
     [mist("h_mist%d" % i, 150, 34, 60 + i, ["#a79cc8", "#c3b7dc", "#ded2ec", "#f4e9f4"]) for i in range(3)]
+    # nobody: the night over the way down
+    sky("e_sky", ["#131a33", "#10162c", "#0d1226", "#0a0e1e", "#080b18"], 12, 0.30, "#1c2442", lo=0.2, hi=0.9)
+    speck("e_smooth", ["#435069", "#4a5771", "#515f79", "#586781"], 21, cr=0, contrast=1.0)
+    for i in range(3):
+        grass("e_gr%d" % i, 20 + i * 4, 12 + i * 3, 195 + i, 16, ["#1f2b2e", "#2b3a3b", "#3a4b48", "#4c5f58"], snow=False)
     # cleric: church
     glass("h_glass")
     speck("h_sand", ["#7a6660", "#94806f", "#ad9882", "#c6b299"], 5, cr=5)

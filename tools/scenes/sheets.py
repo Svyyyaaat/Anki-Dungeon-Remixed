@@ -244,5 +244,6 @@ def air(name):
 
 
 def make(name):
-    sheet(name)
+    if name != "entrance":
+        sheet(name)
     air(name)

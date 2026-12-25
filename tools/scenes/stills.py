@@ -104,6 +104,19 @@ def flames(x, path):
             x[at] = np.minimum(x[at], 255) * (1 - cover[v : v + h, u : u + w]) + sheet[v : v + h, u : u + w]
 
 
+# where a shadow can fall in the entrance: left, right, top, bottom in heights of the picture. The same as in HeroScene.java
+SHADOWS = 0.5 * 16 / 9 - 0.20, 0.5 * 16 / 9 + 0.20, 0.58, 0.84
+
+
+def unlit(place):
+    """The ground without the moonlight, SHAPE_dark.jpg. The game shows it in the shape of a hero, and that is their shadow"""
+    l, r, t, b = SHADOWS
+    x, _ = place.finished("still", moon=False)
+    at = slice(round(t * place.H), round(b * place.H)), slice(round(place.column(l)), round(place.column(r)))
+    im = Image.fromarray((x[at] * 255 + 0.5).astype(np.uint8))
+    im.save(OUT + place.hero + "/" + place.shape + "_dark.jpg", quality=92, subsampling=0, optimize=True)
+
+
 def make(hero, shape):
     path = OUT + hero + "/" + shape
     x = picture(path + ".jpg")

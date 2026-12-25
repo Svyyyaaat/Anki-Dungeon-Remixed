@@ -16,7 +16,7 @@ def save(place, light, low, high, name, least=4):  # without its faint edge, so 
 
 def fires(place):
     s = place.s
-    if place.hero == "rogue":  # the game draws the torch's flame, so without the one of the place
+    if place.hero in ("rogue", "entrance"):  # the game draws the torch's flame, so without the one of the place
         for warm in (s["warm"], 0.0):
             place.colours("place", warm)
         place.finished("still")

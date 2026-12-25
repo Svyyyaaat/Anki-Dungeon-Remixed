@@ -1292,6 +1292,6 @@ def aim(kind, p, to, e, c, **k):
 
 mat("paper2", tint=(0.55, 0.46, 0.34))
 GZ = dict(
-    oni=0.055, warrior=0.18, mage=0.02, rogue=0.05, huntress=0.12, duelist=0.12, cleric=0.0
+    oni=0.055, warrior=0.18, mage=0.02, rogue=0.05, huntress=0.12, duelist=0.12, cleric=0.0, entrance=0.05
 )  # height of the ground under the hero
 ALL = dict(oni=oni, warrior=warrior, rogue=rogue, huntress=huntress, duelist=duelist, cleric=cleric)

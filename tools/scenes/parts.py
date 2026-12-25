@@ -13,7 +13,7 @@ from paths import OUT
 SWAY = (0.26, 0.05)  # how far the camera goes to the side and up in the game
 # how far the top goes to the side (in squares), and what it hangs on
 KINDS = [
-    (("n_h_vine",), 2.2, "top"),
+    (("n_h_vine", "h_vine"), 2.2, "top"),
     (("n_h_cr",), 0.9, "crown"),
     (("h_cr",), 1.0, "crown"),
     (("h_reed",), 2.6, "root"),
@@ -22,7 +22,7 @@ KINDS = [
     (("k_fern",), 1.4, "root"),
     (("k_sprout",), 0.9, "root"),
     (("k_flow",), 1.2, "root"),
-    (("h_fir", "h_gr"), 1.7, "root"),
+    (("h_fir", "h_gr", "e_gr"), 1.7, "root"),
     (("h_och",), 1.9, "root"),
     (("h_hx", "h_sh_"), 1.25, "root"),
     (("h_bush",), 1.2, "root"),
@@ -166,7 +166,7 @@ class Parts:
         self.sharp, z_all = p.finished("place", 0.0, fire)
         whole, _ = p.finished("place", None, fire)
         # the lamps glow like in the whole picture, if the game draws no flames
-        glow = fire or (None if self.hero in ("oni", "rogue", "cleric") else "place")
+        glow = fire or (None if self.hero in ("oni", "rogue", "cleric", "entrance") else "place")
         rest, self.z = p.finished("still", None, glow)
         if self.hero in ("mage", "oni", "cleric", "kitsune"):
             self.only = p.finished("moving", 0.0, fire)[0]
@@ -176,7 +176,7 @@ class Parts:
             same &= np.abs(p.fit(p.things("still")) - p.fit(p.things("place"))) < 0.5
         if self.hero == "kitsune":
             rest = hillside.behind(whole, rest, same, z_all, self.z, p.tall)
-        elif self.hero not in ("rogue", "cleric"):  # not even the soft rim of a moving thing may stay behind
+        elif self.hero not in ("rogue", "cleric", "entrance"):  # not even the soft rim of a moving thing may stay behind
             same = cv2.morphologyEx(same.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((2, 2), np.uint8))
             d = cv2.distanceTransform(same, cv2.DIST_L2, 5)
             same = np.clip((d / H - 0.005) / 0.006, 0, 1)[..., None].astype(np.float32)

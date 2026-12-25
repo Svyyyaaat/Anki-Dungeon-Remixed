@@ -20,6 +20,7 @@ DEFAULT = dict(
     saturation=1.12,
     bloom=0.055,
     gain=1.10,
+    moon=1.0,  # the light on the ground in the place without a hero
     flickers="beams",  # what gets brighter and darker in the game: the beams, or "warm": the fires, and which of the glows
     lit=(),
     # the hero: where the soft light comes from (y down), dark/middle/bright side, strong light from behind, light from the other side
@@ -256,6 +257,21 @@ HEROES = dict(
         air=[("leaf", c) for c in ((0.40, 0.52, 0.17), (0.54, 0.60, 0.24), (0.60, 0.44, 0.18))]
         + [("dust", (0.86, 0.96, 0.68))],
     ),
+)
+HEROES["entrance"] = dict(  # nobody is there. Darker and with less colour than all the others, as the buttons matter more
+    exposure=1.6,
+    warm=0.8,
+    moon=1.7,
+    colours=60,
+    blur=0.022,
+    furthest=20.0,
+    haze=((0.012, 0.018, 0.045), 0.25, 8.0, 20.0),
+    glow=[("torch", (0.06, 0.05), (0.13, 0.05, 0.012), 0.0), ("torch", (0.18, 0.15), (0.035, 0.013, 0.003), 0.0)],
+    vignette=0.55,
+    saturation=0.92,
+    flickers="warm",
+    lit=(0, 1),
+    air=[("dust", c) for c in ((0.65, 0.78, 1.0), (0.8, 0.88, 1.0), (0.65, 0.78, 1.0), (0.65, 0.78, 1.0))],
 )
 # banks of fog on the Kitsune's hill: how far back, how thick, how high above the moss, colour
 FOG = [
