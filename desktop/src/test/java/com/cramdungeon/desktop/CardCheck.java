@@ -44,7 +44,10 @@ public final class CardCheck {
             + "  canvas.width = canvas.height = 40; x.font = weight + ' 32px sans-serif'; x.fillText(c, 2, 34);"
             + "  return canvas.toDataURL(); }"
             + "if (draw('太', 'normal') !== draw('陽', 'normal') && draw('太', 'bold') !== draw('陽', 'bold')"
-            + "    && draw('汉', 'normal') !== draw('한', 'normal'))"
+            + "    && draw('汉', 'normal') !== draw('한', 'normal')"
+            // not on Windows: JavaFX finds no bold Japanese font there
+            + "    && (navigator.platform.indexOf('Win') === 0 || draw('太', 'normal') !== draw('太', 'bold')"
+            + "        && draw('a', 'normal') !== draw('a', 'bold')))"
             + "  document.write('<div style=\"width:60px;height:20px;background:#f0f\"></div>');"
             + "})()</script>";
 
@@ -108,7 +111,7 @@ public final class CardCheck {
                 return new JSONObject().put("ready", true).put("media", media.getPath());
             case "next":
                 return new JSONObject().put("id", CARD).put("isNew", true).put("css", ".card { font-size: 28px; }")
-                        .put("question", "<ruby>太陽<rt>たいよう</rt></ruby> <b>太陽</b> 直 汉 한" + COMPARE)
+                        .put("question", "<ruby>太陽<rt>たいよう</rt></ruby> <b>太陽 bold</b> 直 汉 한" + COMPARE)
                         .put("answer", "<ruby>太陽<rt>たいよう</rt></ruby> sun<br><img src=\"sun%20日.png\">")
                         .put("questionAudio", new JSONArray()).put("answerAudio", new JSONArray());
             case "finish":
@@ -144,7 +147,7 @@ public final class CardCheck {
 
         Shot question = waitForButtons("question");
         require(question.count(CYAN) == 0, "the answer is hidden at first");
-        require(question.count(MAGENTA) > 500, "there is a font for the characters on the card");
+        require(question.count(MAGENTA) > 500, "the characters on the card have a font, and bold ones too");
         click((question.left + question.right) / 2, question.middle());
         Thread.sleep(2000);
 
