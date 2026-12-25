@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.tiles;
 
 import com.badlogic.gdx.graphics.Pixmap;
+import com.cramdungeon.light.SoftFog;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.watabou.gltextures.TextureCache;
@@ -71,6 +72,9 @@ public class FogOfWar extends Image {
 	
 	private int width2;
 	private int height2;
+
+	//Cram Dungeon: lets the fog come and go slowly, null if it changes at once like it used to
+	private SoftFog soft;
 
 	private volatile ArrayList<Rect> toUpdate;
 	private volatile ArrayList<Rect> updating;
@@ -123,6 +127,25 @@ public class FogOfWar extends Image {
 
 		toUpdate = new ArrayList<>();
 		toUpdate.add(new Rect(0, 0, mapWidth, mapHeight));
+	}
+
+	//Cram Dungeon
+	public void soften() {
+		soft = new SoftFog( texture, PIX_PER_TILE );
+	}
+
+	//Cram Dungeon: how dark it is where the hero has been, 0 to 1
+	public float remembered() {
+		return (VISITED >>> 24) / 255f;
+	}
+
+	//Cram Dungeon: if the fog is soft, this has to be called for each frame before it's drawn
+	public void follow() {
+		if (soft == null) return;
+		if (!toUpdate.isEmpty()){
+			updateTexture(Dungeon.level.heroFOV, Dungeon.level.visited, Dungeon.level.mapped);
+		}
+		soft.follow();
 	}
 
 	public synchronized void updateFog(){
@@ -193,7 +216,7 @@ public class FogOfWar extends Image {
 			}
 		}
 
-		Pixmap fog = texture.bitmap;
+		Pixmap fog = soft != null ? soft.aim : texture.bitmap;
 		fog.setBlending(Pixmap.Blending.None);
 
 		int cell;
@@ -285,7 +308,11 @@ public class FogOfWar extends Image {
 			
 		}
 		
-		texture.bitmap(fog);
+		if (soft != null) {
+			for (Rect update : updating) soft.changed( update.left, update.top, update.right, update.bottom );
+		} else {
+			texture.bitmap(fog);
+		}
 
 	}
 	
@@ -335,7 +362,7 @@ public class FogOfWar extends Image {
 	@Override
 	public void draw() {
 
-		if (!toUpdate.isEmpty()){
+		if (soft == null && !toUpdate.isEmpty()){
 			updateTexture(Dungeon.level.heroFOV, Dungeon.level.visited, Dungeon.level.mapped);
 		}
 
@@ -345,6 +372,7 @@ public class FogOfWar extends Image {
 	@Override
 	public void destroy() {
 		super.destroy();
+		if (soft != null) soft.destroy();
 		if (texture != null){
 			TextureCache.remove(FogOfWar.class);
 		}

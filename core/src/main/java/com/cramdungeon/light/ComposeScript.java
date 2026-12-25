@@ -10,6 +10,7 @@ public class ComposeScript extends NoosaScript {
             uOrigin = uniform("uOrigin"), uSize = uniform("uSize"), uView = uniform("uView"), uHero = uniform("uHero"),
             uSky = uniform("uSky"), uFill = uniform("uFill"), uTorchA = uniform("uTorchA"), uTorchB = uniform("uTorchB"),
             uAbove = uniform("uAbove"), uLamp = uniform("uLamp"), uLeast = uniform("uLeast"),
+            uFog = uniform("uFog"), uPast = uniform("uPast"), uFogSize = uniform("uFogSize"),
             uSwing = uniform("uSwing"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing");
 
     /** Where a point of the picture is in the world, and which way the surface there faces. */
@@ -41,7 +42,9 @@ public class ComposeScript extends NoosaScript {
             "//\n" +
             Shaders.PRECISION +
             "varying vec2 vUV;\n" +
-            "uniform sampler2D uBaked, uSeen, uMask, uGlow;\n" +
+            "uniform sampler2D uBaked, uSeen, uMask, uGlow, uFog;\n" +
+            "uniform float uPast;\n" + //1 / how dark the fog is in places the hero only remembers
+            "uniform vec2 uFogSize;\n" +
             "uniform vec3 uGlowing;\n" + //how much light comes from what shines, and 1 / size of that picture
             "uniform vec3 uSky, uFill, uTorchA, uTorchB, uAbove, uLamp;\n" +
             "uniform vec4 uLeast;\n" +
@@ -66,7 +69,7 @@ public class ComposeScript extends NoosaScript {
             "  if (edge) lamp = 0.;\n" +
             "  light += uLamp * lamp * (1. - max(blocked, m.b) * .5) + uFill * step(.004, b.a);\n" +
             //nothing is darker than this, but what is bright doesn't get any brighter
-            "  float least = uLeast.a * (.6 + .4 * b.a) * step(.004, b.a) * mix(1.9, 1., texture2D(uSeen, pixel / 16. / uSize).r);\n" +
+            "  float least = uLeast.a * (.6 + .4 * b.a) * step(.004, b.a);\n" +
             "  float here = dot(light, vec3(.3, .55, .15));\n" +
             "  light += uLeast.rgb * (sqrt(sqrt(here * here * here * here + least * least * least * least)) - here);\n" +
             "  light *= 1. - m.a;\n" +
@@ -77,12 +80,16 @@ public class ComposeScript extends NoosaScript {
             "    shine *= shine * uGlowing.x;\n" +
             "    light += capped(shine, .8) * (1. - m.a);\n" +
             "  }\n" +
+            //what isn't in sight is as the hero remembers it: no fire burns there, all is in the same quiet light
+            "  float now = clamp(1. - texture2D(uFog, pixel * uFogSize).a * uPast, 0., 1.);\n" +
+            "  float was = dot(light, vec3(.3, .55, .15));\n" +
+            "  light = mix(vec3(step(.004, b.a)) * (.85 + .95 * was / (1. + was * .4)), light, now);\n" +
             //soft steps, so it looks painted
             "  float l = max(max(light.r, light.g), light.b) + .0001;\n" +
             "  float s = sqrt(l) * 9.;\n" +
             "  float q = (floor(s) + smoothstep(.35, .65, fract(s))) / 9.;\n" +
             "  light *= mix(1., q * q / l, .75);\n" +
-            "  gl_FragColor = vec4(sqrt(light * .25), 1.);\n" +
+            "  gl_FragColor = vec4(sqrt(light * .25), now);\n" +
             "}\n";
     }
 }

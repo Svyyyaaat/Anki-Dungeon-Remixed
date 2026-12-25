@@ -185,6 +185,8 @@ public class CellSelector extends ScrollArea {
 	
 	@Override
 	protected void onPointerDown( PointerEvent event ) {
+		//Cram Dungeon: a touch stops the map if it still drifts, and what is below the finger now is what a tap is for
+		camera.stopDrifting();
 		downScroll.set( Camera.main.scroll );
 		camera.edgeScroll.set(-1);
 		if (event != curEvent && another == null) {
@@ -210,6 +212,9 @@ public class CellSelector extends ScrollArea {
 	@Override
 	protected void onPointerUp( PointerEvent event ) {
 		camera.edgeScroll.set(1);
+		if (dragging && event == curEvent) {
+			camera.letGo();
+		}
 		if (pinching && (event == curEvent || event == another)) {
 			
 			pinching = false;
@@ -245,10 +250,12 @@ public class CellSelector extends ScrollArea {
 			if (!dragging && PointF.distance( event.current, event.start ) > dragThreshold) {
 				
 				dragging = true;
-				lastPos.set( event.current );
+				//Cram Dungeon: from where the finger came down, so what was there stays below it
+				lastPos.set( event.start );
 				
-			} else if (dragging) {
-				camera.shift( PointF.diff( lastPos, event.current ).invScale( camera.zoom ) );
+			}
+			if (dragging) {
+				camera.drag( PointF.diff( lastPos, event.current ).invScale( camera.zoom ) );
 				lastPos.set( event.current );
 			}
 		}

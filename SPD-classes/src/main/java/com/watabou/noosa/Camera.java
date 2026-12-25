@@ -220,6 +220,14 @@ public class Camera extends Gizmo {
 			scroll.offset( panX + (stepX - panX) * left, panY + (stepY - panY) * left );
 		} else {
 			panSpeed.set( 0, 0 );
+
+			//whatever is left of a drag, always the same part of it in the same time
+			if (!toDrag.isZero()) {
+				float part = 1f - (float)Math.exp( -(held ? DRAG : DRIFT) * Game.elapsed );
+				scroll.offset( toDrag.x * part, toDrag.y * part );
+				toDrag.scale( 1f - part );
+				if (!held && toDrag.length() * zoom < 0.5f) toDrag.set( 0, 0 );
+			}
 		}
 		
 		if ((shakeTime -= Game.elapsed) > 0) {
@@ -247,6 +255,29 @@ public class Camera extends Gizmo {
 		panIntensity = 0f;
 	}
 
+	//Cram Dungeon: someone drags what the camera shows. It stays with their finger, a moment behind. When they let go
+	// it drifts over the little that is left, to right where they dragged it: always the same part of that in the same time
+	private static final float DRAG = 30f, DRIFT = 4.6f;
+
+	private final PointF toDrag = new PointF();
+	private boolean held = false;
+
+	public synchronized void drag( PointF by ){
+		if (!held) toDrag.set( 0, 0 );
+		held = true;
+		toDrag.offset( by );
+		panIntensity = 0f;
+	}
+
+	public synchronized void letGo(){
+		held = false;
+	}
+
+	public synchronized void stopDrifting(){
+		toDrag.set( 0, 0 );
+		held = false;
+	}
+
 	public synchronized void setCenterOffset( float x, float y ){
 		scroll.x    += x - centerOffset.x;
 		scroll.y    += y - centerOffset.y;
@@ -259,6 +290,7 @@ public class Camera extends Gizmo {
 	
 	public synchronized void snapTo(float x, float y ) {
 		scroll.set( x - width / 2f, y - height / 2f ).offset(centerOffset);
+		stopDrifting();
 		panIntensity = 0f;
 		followTarget = null;
 	}
@@ -269,12 +301,14 @@ public class Camera extends Gizmo {
 	
 	public synchronized void panTo( PointF dst, float intensity ){
 		panTarget = dst.offset(centerOffset);
+		stopDrifting();
 		panIntensity = intensity;
 		followTarget = null;
 	}
 	
 	public synchronized void panFollow(Visual target, float intensity ){
 		followTarget = target;
+		stopDrifting();
 		panIntensity = intensity;
 	}
 

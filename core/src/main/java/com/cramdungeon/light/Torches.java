@@ -92,8 +92,9 @@ class Torches extends Group {
             }
             holder.draw();
             if (crystal) return;
-            flame.am = light.strength();
-            flame.draw();
+            //nobody remembers a fire that moves
+            flame.am = light.seen(tileX, tileY) * light.strength();
+            if (flame.am > 0) flame.draw();
         }
 
         void drawFlame() {

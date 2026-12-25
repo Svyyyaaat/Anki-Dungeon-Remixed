@@ -1,5 +1,7 @@
 package com.cramdungeon;
 
+import com.cramdungeon.light.Poise;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Image;
 
@@ -46,6 +48,15 @@ public final class BackLayer {
         layer.ba = sprite.ba;
         layer.aa = sprite.aa;
         layer.camera = camera;
+        //where that sprite is drawn, but it is only moved for a moment
+        float x = layer.x, y = layer.y;
+        if (sprite instanceof CharSprite) {
+            Poise poise = ((CharSprite) sprite).poise();
+            layer.x += poise.x;
+            layer.y += poise.y - poise.up;
+        }
         layer.draw();
+        layer.x = x;
+        layer.y = y;
     }
 }

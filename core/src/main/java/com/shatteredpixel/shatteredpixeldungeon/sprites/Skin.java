@@ -150,6 +150,7 @@ public class Skin extends CharSprite {
 		ba = host.ba;
 		aa = host.aa;
 		camera = host.camera();
+		poise = host.poise;
 		draw();
 	}
 
