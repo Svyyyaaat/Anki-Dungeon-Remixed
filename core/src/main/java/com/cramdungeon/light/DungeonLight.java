@@ -907,7 +907,7 @@ public final class DungeonLight {
         }
         LitSpriteScript script = (LitSpriteScript) NoosaScript.get();
         script.light(soft, ways[0], colors[0], ways[1], colors[1]);
-        script.own(.74f, .96f, 1);
+        script.own(.80f, 1, 1);
         if (glows) {
             script.glow((x * SIZE - view.x) / GLOW / glow.width(), (z * SIZE - 4 - view.y) / GLOW / glow.height(), GLOWING, 5f / glow.width());
         } else {

@@ -103,10 +103,10 @@ public class LitSpriteScript extends NoosaScript {
             //light from above runs along the upper edge
             "  rim += (uSoft * .9 + (uLamp1 + uLamp2) * .25) * edge * max(side.y + .35, 0.) * uOwn.z;\n" +
             //the colors that make someone easy to tell stay, the rest belongs to the place
-            "  float most = max(max(c.r, c.g), c.b), strong = (most - min(min(c.r, c.g), c.b)) / max(most, .01);\n" +
-            "  c.rgb = mix(vec3(dot(c.rgb, vec3(.3, .55, .15))), c.rgb, mix(uOwn.x, uOwn.y, smoothstep(.3, .8, strong)));\n" +
-            "  float body = .74 + .22 * clamp(side.y, -1., 1.);\n" +
-            "  vec3 o = c.rgb * mood(light, .22) * body + mood(rim, .1) * (c.rgb * 1.4 + .2 * uColorM.rgb);\n" +
+            "  float most = max(max(c.r, c.g), c.b), strong = smoothstep(.2, .65, (most - min(min(c.r, c.g), c.b)) / max(most, .01));\n" +
+            "  c.rgb = mix(vec3(dot(c.rgb, vec3(.3, .55, .15))), c.rgb, mix(uOwn.x, uOwn.y, strong));\n" +
+            "  float body = .68 + .25 * clamp(side.y, -1., 1.);\n" +
+            "  vec3 o = c.rgb * mood(light, .22) * body + mood(rim, .1) * (c.rgb * 1.6 + mix(.24, .08, strong) * uColorM.rgb);\n" +
             "  o /= 1. + max(max(o.r, o.g), o.b) * .42;\n" +
             "  gl_FragColor = vec4(tone(o), c.a) + uColorA;\n" +
             "}\n";
