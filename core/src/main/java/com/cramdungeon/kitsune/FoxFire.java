@@ -6,10 +6,11 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.Skin;
 import com.watabou.glwrap.Blending;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.Image;
 
 /**
  * A little blue flame over the Kitsune while she looks like a monster, to tell her from the real
- * ones. It's gone as soon as she looks like something else. In the dark it gives a little light.
+ * ones. It's gone as soon as she looks like something else. It shines a little, and that light is as blue as the flame.
  */
 final class FoxFire extends EmoIcon {
 
@@ -17,11 +18,13 @@ final class FoxFire extends EmoIcon {
     private static final int WIDTH = 5;
     private static final int HEIGHT = 7;
     private static final float FRAME_TIME = 0.12f;
-    /** It lights up more than such a small picture would, but only a little. */
-    private static final float SHINE = 1.45f;
+    private static final String SHINE = "sprites/fox/shine.png";
+    /** How much light the ground gets from it, and how well the shine around it can be seen. */
+    private static final float LIGHT = 0.64f, HALO = 0.7f;
 
     private final CharSprite her;
     private final Skin skin;
+    private final Image shine = new Image(SHINE);
     private float time;
 
     private FoxFire(CharSprite her, Skin skin) {
@@ -62,23 +65,32 @@ final class FoxFire extends EmoIcon {
 
     @Override
     public void draw() {
-        if (DungeonLight.gathers()) {
-            final float size = scale.x, left = x, top = y;
-            x -= width() * (SHINE - 1) / 2;
-            y -= height() * (SHINE - 1) / 2;
-            scale.set(size * SHINE);
-            am = her.am;
-            hardlight(.55f, .8f, 1);
-            Blending.setLightMode();
-            super.draw();
+        final boolean gathers = DungeonLight.gathers();
+        if (gathers || DungeonLight.isOn()) {
+            shine.camera = camera();
+            shine.scale.set(scale);
+            shine.x = x + (width() - shine.width()) / 2;
+            shine.y = y + (height() - shine.height()) / 2 + scale.y;
+            if (gathers) {
+                shine.hardlight(.06f, .42f, 1);
+                shine.am = her.am * LIGHT * (.94f + .06f * (float) Math.sin(time * 5));
+                Blending.setLightMode();
+            } else {
+                //not added to what's there: in a bright place it would only get whiter, and not blue
+                shine.hardlight(.30f, .68f, 1);
+                shine.am = her.am * HALO;
+            }
+            shine.draw();
             Blending.setNormalMode();
-            resetColor();
-            scale.set(size);
-            x = left;
-            y = top;
-            return;
         }
+        if (gathers) return;
         am = her.am;
         super.draw();
+    }
+
+    @Override
+    public void destroy() {
+        super.destroy();
+        if (shine != null) shine.destroy();
     }
 }
