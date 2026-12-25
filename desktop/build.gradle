@@ -37,7 +37,10 @@ tasks.register('release', Jar) {
     from sourceSets.main.output
     dependsOn configurations.runtimeClasspath
     from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } }
+}
 
+//also for the plain jar: the packages for players have the libraries next to it, not in it as well
+tasks.withType(Jar).configureEach {
     manifest {
         attributes 'Main-Class': appMainClass
         attributes 'Specification-Title': appName
@@ -47,9 +50,6 @@ tasks.register('release', Jar) {
         attributes 'Issues-Url': appIssuesUrl
     }
 }
-installDist.dependsOn release
-startScripts.dependsOn release
-jpackageImage.dependsOn release
 
 runtime {
     modules = ['java.base',

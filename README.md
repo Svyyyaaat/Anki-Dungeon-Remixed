@@ -171,13 +171,17 @@ The texts of the Oni and the Kitsune are English only so far.
 
 ## On a computer
 
-Work in progress: it runs on Linux, hasn't been tried on Windows or macOS yet, and there is
-no download. The cards come from the normal Anki program, through an add-on:
+Work in progress, for Linux and Windows (x64). The cards come from the normal Anki program, through
+an add-on:
 
-1. Build the add-on with `python3 anki-addon/build.py`.
-2. In Anki, *Tools > Add-ons > Install from file...*, pick
-   `anki-addon/build/cram_dungeon.ankiaddon` and restart Anki.
-3. Leave Anki open and start the game with `./gradlew :desktop:debug` (needs Java 17 or newer).
+1. Get the test build: open the newest [*Desktop build*](../../actions/workflows/desktop.yml) and
+   download the one for your system under *Artifacts* (GitHub wants you to be logged in for that).
+2. In Anki, *Tools > Add-ons > Install from file...*, pick `cram_dungeon.ankiaddon` from the
+   download and restart Anki.
+3. Leave Anki open and start the game. Linux: unpack the `.tar.gz` and run
+   `Cram Dungeon/bin/Cram Dungeon`. Windows: unpack everything and open
+   `Cram Dungeon/Cram Dungeon.exe`.
+4. Pick your deck in *Settings > Flashcards*.
 
 Pictures and sounds come straight from Anki, without an export. If Anki is closed while
 a card is up, the game keeps the answer and hands it over once Anki is back.
@@ -208,8 +212,11 @@ running it by hand publishes a pre-release. Those APKs are signed with the share
 test key in `android/ci-debug.keystore`, which is not meant for Play Store releases. Run the rule tests with
 `./gradlew :core:test`.
 
-For a computer, `./gradlew :desktop:jpackageImage` makes a folder with the game and its own Java in
-`desktop/build/jpackage/`, for the system it is built on. The add-on's tests need Anki's library:
+For a computer, `./gradlew :desktop:debug` starts the game (needs Java 17 or newer), and
+`./gradlew :desktop:jpackageImage` makes a folder with the game and its own Java in
+`desktop/build/jpackage/`, for the system it is built on. The *Desktop build* workflow does that for
+Linux and Windows on every push, and then answers a card in both (`desktop/check-package.sh`).
+`python3 anki-addon/build.py` packs the add-on. Its tests need Anki's library:
 `pip install anki pytest`, then `pytest anki-addon`.
 
 Code map:

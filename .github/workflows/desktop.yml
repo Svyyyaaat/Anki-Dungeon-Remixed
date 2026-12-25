@@ -1,0 +1,85 @@
+name: Desktop build
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: linux
+            runner: ubuntu-latest
+          - system: windows
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # the scripts don't run with Windows line ends
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Package the game with its own Java
+        run: ./gradlew --no-daemon :desktop:jpackageImage :desktop:testClasses
+
+      - name: Put the download together
+        id: game
+        run: |
+          version=$(sed -n "s/.*appVersionName = '\([^']*\)'.*/\1/p" build.gradle)
+          name="CramDungeon-${{ matrix.system }}-v${version}-${GITHUB_SHA::7}"
+          python3 anki-addon/build.py
+          mkdir out
+          cp anki-addon/build/cram_dungeon.ankiaddon out/
+          if [ "${{ matrix.system }}" = linux ]; then
+            # the zip GitHub makes of it would forget that the game is a program
+            tar -czf "out/$name.tar.gz" -C desktop/build/jpackage "Cram Dungeon"
+          else
+            cp -r "desktop/build/jpackage/Cram Dungeon" out/
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.game.outputs.name }}
+          path: out/
+
+      - name: Answer a card in it, on Fedora
+        if: matrix.system == 'linux'
+        timeout-minutes: 8
+        run: |
+          docker run --rm -v "$PWD/desktop:/desktop" fedora:latest bash -c '
+            dnf install -y -q xorg-x11-server-Xvfb mesa-dri-drivers gtk3 libXtst libXxf86vm google-noto-sans-cjk-fonts >/dev/null &&
+            cat /etc/fedora-release &&
+            timeout 150 xvfb-run -a -s "-screen 0 1280x800x24" /desktop/check-package.sh /desktop/build/shots'
+
+      - name: Answer a card in it, on Windows
+        if: matrix.system == 'windows'
+        timeout-minutes: 8
+        run: |
+          # there is no graphics card here, and Windows alone can't draw the game without one
+          /c/msys64/usr/bin/bash -lc "pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa" | tail -3
+          export PATH="$PATH:/c/msys64/ucrt64/bin" GALLIUM_DRIVER=llvmpipe
+          SOFTWARE_GL=/c/msys64/ucrt64/bin/opengl32.dll timeout 150 desktop/check-package.sh desktop/build/shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check-${{ matrix.system }}
+          path: desktop/build/shots/
+          if-no-files-found: ignore
