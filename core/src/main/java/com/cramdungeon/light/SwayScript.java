@@ -15,7 +15,7 @@ public class SwayScript extends CanvasScript {
     static final int NONE = 0, FEATURES = 1, RAISED = 2, WALLS = 3;
 
     private final Uniform uTime = uniform("uTime"), uKind = uniform("uKind"), uTiles = uniform("uTiles"),
-            uFeet = uniform("uFeet[0]"), uAny = uniform("uAny");
+            uFeet = uniform("uFeet[0]"), uAny = uniform("uAny"), uOwn = uniform("uOwn"), uHot = uniform("uHot");
     private static float time;
     private static Breeze breeze;
 
@@ -27,6 +27,7 @@ public class SwayScript extends CanvasScript {
     @Override
     protected void prepare() {
         uTime.value1f(time);
+        TileScript.own(uOwn, uHot);
         boolean any = breeze != null && breeze.any();
         uAny.value1f(any ? 1 : 0);
         if (any) Gdx.gl.glUniform4fv(uFeet.location(), Breeze.MOST, breeze.places, 0);
@@ -48,20 +49,23 @@ public class SwayScript extends CanvasScript {
             "uniform vec4 uColorA;\n" +
             "uniform float uTime, uKind, uTiles, uAny;\n" +
             "uniform vec4 uFeet[" + Breeze.MOST + "];\n" +
+            TileScript.OWN +
             "void main() {\n" +
             "  vec2 uv = vUV;\n" +
             "  vec2 tile = floor(uv * uTiles);\n" +
-            "  float plant = 0., above = 0., light = 1.;\n" +
-            "  if (uKind < 1.5) {\n" + //plants, high grass, trampled grass, short grass
+            "  float plant = 0., above = 0., light = 1., keep = uOwn;\n" +
+            "  if (uKind < 1.5) {\n" + //traps, plants, high grass, trampled grass, short grass; the first two can be told by their color
+            "    keep = tile.y < 7.5 ? .92 : max(uOwn, tile.x < 6. ? .62 : tile.y == 13. ? .8 : 0.);\n" +
             "    if (tile.y == 7.) plant = tile.x == 0. || tile.x == 4. || tile.x == 12. ? 0. : .7;\n" +
             "    else if (tile.y > 7. && tile.y < 13. && tile.x < 6.) plant = tile.x < 2. ? 1. : tile.x < 4. ? .5 : .0;\n" +
             "  } else if (uKind < 2.5) {\n" +
-            "    if (tile.x < 4.) plant = mod(tile.x, 2.) < .5 ? 1. : .5;\n" +
+            "    if (tile.x < 4.) { plant = mod(tile.x, 2.) < .5 ? 1. : .5; keep = max(uOwn, .62); }\n" +
             "  } else if (tile.y == 14. && (tile.x == 10. || tile.x == 11. || tile.x == 13. || tile.x == 14.)) {\n" +
-            "    plant = tile.x == 10. || tile.x == 13. ? 1. : .5; above = 1.;\n" +
+            "    plant = tile.x == 10. || tile.x == 13. ? 1. : .5; above = 1.; keep = max(uOwn, .62);\n" +
             "  } else {\n" + //the tops of the walls, also next to doors
             "    vec2 at = (uv * uTiles - tile) * 16.;\n" +
             "    if (tile.y > 8.5 && tile.y < 12.5 || tile.y == 13. && at.y > 5. || tile.y == 14. && tile.x < 2.5 && abs(at.x - 8.) > 5.) light = " + TOPS + ";\n" +
+            "    keep = max(uOwn, doors(uv));\n" +
             "  }\n" +
             "  if (plant > 0.) {\n" +
             "    vec2 on = floor(vMap / 16.);\n" +
@@ -86,7 +90,7 @@ public class SwayScript extends CanvasScript {
             "    light = mix(1., .62 + high * .62, min(1., plant * 1.4));\n" +
             "  }\n" +
             "  vec4 c = texture2D(uTex, uv);\n" +
-            "  gl_FragColor = vec4(c.rgb * light, c.a) * uColorM + uColorA;\n" +
+            "  gl_FragColor = vec4(own(c.rgb, keep) * light, c.a) * uColorM + uColorA;\n" +
             "}\n";
     }
 }

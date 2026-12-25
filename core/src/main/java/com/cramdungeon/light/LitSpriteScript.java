@@ -13,13 +13,20 @@ public class LitSpriteScript extends NoosaScript {
 
     private final Uniform uShade = uniform("uShade"), uBright = uniform("uBright"), uSoft = uniform("uSoft"),
             uPixel = uniform("uPixel"), uFrame = uniform("uFrame"), uWay1 = uniform("uWay1"), uWay2 = uniform("uWay2"),
-            uLamp1 = uniform("uLamp1"), uLamp2 = uniform("uLamp2"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing");
+            uLamp1 = uniform("uLamp1"), uLamp2 = uniform("uLamp2"), uGlow = uniform("uGlow"), uGlowing = uniform("uGlowing"),
+            uMood = uniform("uMood"), uOwn = uniform("uOwn");
 
-    void region(RegionLight region) {
+    void region(RegionLight region, float[] mood) {
         uTex.value1i(0);
         uGlow.value1i(1);
         uShade.value3f(region.shade[0], region.shade[1], region.shade[2]);
         uBright.value3f(region.bright[0], region.bright[1], region.bright[2]);
+        uMood.value3f(mood[0], mood[1], mood[2]);
+    }
+
+    /** How much color of its own it keeps where that is faint, and where it is strong, and how bright its upper edge is. */
+    void own(float faint, float strong, float edge) {
+        uOwn.value3f(faint, strong, edge);
     }
 
     /** Light from everywhere, and the two lamps: where they are (x, up, to the front) and their colors. */
@@ -64,8 +71,10 @@ public class LitSpriteScript extends NoosaScript {
             "uniform vec2 uPixel;\n" +
             "uniform sampler2D uGlow;\n" +
             "uniform vec4 uGlowing;\n" +
+            "uniform vec3 uOwn;\n" +
             "uniform vec3 uSoft, uWay1, uWay2, uLamp1, uLamp2;\n" +
             Shaders.TONE +
+            Shaders.MOOD +
             Shaders.CAPPED +
             //1 where the picture is empty
             "float gap(vec2 by) {\n" +
@@ -88,10 +97,16 @@ public class LitSpriteScript extends NoosaScript {
             "    light += capped((a * a * steps(.35 - side.x) + b * b * steps(.35 + side.x)) * uGlowing.z * .8, .25);\n" +
             "  }\n" +
             //enough color to belong here, but white hair stays white
-            "  light = mix(vec3(dot(light, vec3(.35, .5, .15))), light, .62);\n" +
+            "  light = mix(vec3(dot(light, vec3(.35, .5, .15))), light, .76);\n" +
             "  vec3 rim = (uLamp1 * smoothstep(.25, .6, dot(side, normalize(uWay1.xy + 1e-4)))\n" +
             "      + uLamp2 * smoothstep(.25, .6, dot(side, normalize(uWay2.xy + 1e-4)))) * edge;\n" +
-            "  vec3 o = c.rgb * light + rim * (c.rgb * .85 + .1 * uColorM.rgb);\n" +
+            //light from above runs along the upper edge
+            "  rim += (uSoft * .9 + (uLamp1 + uLamp2) * .25) * edge * max(side.y + .35, 0.) * uOwn.z;\n" +
+            //the colors that make someone easy to tell stay, the rest belongs to the place
+            "  float most = max(max(c.r, c.g), c.b), strong = (most - min(min(c.r, c.g), c.b)) / max(most, .01);\n" +
+            "  c.rgb = mix(vec3(dot(c.rgb, vec3(.3, .55, .15))), c.rgb, mix(uOwn.x, uOwn.y, smoothstep(.3, .8, strong)));\n" +
+            "  float body = .74 + .22 * clamp(side.y, -1., 1.);\n" +
+            "  vec3 o = c.rgb * mood(light, .22) * body + mood(rim, .1) * (c.rgb * 1.4 + .2 * uColorM.rgb);\n" +
             "  o /= 1. + max(max(o.r, o.g), o.b) * .42;\n" +
             "  gl_FragColor = vec4(tone(o), c.a) + uColorA;\n" +
             "}\n";

@@ -274,6 +274,7 @@ public class GameScene extends PixelScene {
 		if (light != null) terrain.add( light.shore( ripples ) );
 
 		terrain.add( tiles );
+		if (light != null) terrain.add( light.sway( DungeonLight.NONE ) );
 
 		customTiles = new Group();
 		terrain.add(customTiles);

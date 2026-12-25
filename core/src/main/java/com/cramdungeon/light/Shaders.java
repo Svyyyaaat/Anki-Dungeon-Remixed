@@ -31,6 +31,23 @@ final class Shaders {
             "  return mix(mix(vec3(l), c, .95) * uPast, c, now);\n" +
             "}\n";
 
+    /**
+     * One color for all shadows of a place, and how things look in light and in shadow: where it is dark, their
+     * pattern is faint and everything has the color of the shadows, and only light brings it out. What is very
+     * different from the ground around it or has a strong color, such as a trap, can be seen just as well in the dark.
+     */
+    static final String MOOD =
+            "uniform vec3 uMood;\n" + //as bright as white
+            "vec3 mood(vec3 c, float some) { return mix(c, dot(c, vec3(.3, .55, .15)) * uMood, some); }\n" +
+            "float lit(vec3 light) { return smoothstep(.45, 1.5, dot(light, vec3(.3, .55, .15))); }\n" +
+            //what a thing looks like, how bright it is around there, and the light, if someone sees it now
+            "vec3 paint(vec3 own, float around, vec3 light, float now) {\n" +
+            "  float lit = lit(light), l = dot(own, vec3(.3, .55, .15));\n" +
+            "  float most = max(max(own.r, own.g), own.b), strong = smoothstep(.3, .6, (most - min(min(own.r, own.g), own.b)) / max(most, .1));\n" +
+            "  float want = around + (l - around) * mix(.45, 1.08, max(lit * now, max(strong, smoothstep(.10, .26, abs(l - around)))));\n" +
+            "  return own * want / max(l, .02) * mood(light, mix(.55, .08, lit) * (1. - .7 * strong)) * (.94 + .15 * lit);\n" +
+            "}\n";
+
     /** Bright light doesn't just turn white, and dark places are a little colder than bright ones. */
     static final String TONE =
             "uniform vec3 uShade;\n" +
