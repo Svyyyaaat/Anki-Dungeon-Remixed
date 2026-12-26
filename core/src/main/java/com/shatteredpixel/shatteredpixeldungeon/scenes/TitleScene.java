@@ -379,8 +379,9 @@ public class TitleScene extends PixelScene {
 				textColor(ColorMath.interpolate( 0xFFFFFF, Window.SHPX_COLOR, 0.5f + (float)Math.sin(Game.timeTotal*5)/2f));
 
 				//not on top of another window
-				if (!offered && active && ShatteredPixelDungeon.scene() instanceof TitleScene
-						&& !((TitleScene) ShatteredPixelDungeon.scene()).hasWindow()){
+				if (active && ShatteredPixelDungeon.scene() instanceof TitleScene
+						&& !((TitleScene) ShatteredPixelDungeon.scene()).hasWindow()
+						&& !GameUpdate.resume() && !offered){
 					offered = true;
 					GameUpdate.offerOnce();
 				}

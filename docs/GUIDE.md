@@ -205,10 +205,10 @@ only answers programs on the same computer, and refuses web pages.
 
 ## Updates
 
-The title screen looks for a newer [release](../../../releases/latest) by itself (on mobile data only if
-that is allowed in *Settings*, where it can also be turned off) and asks once whether to download it.
-*Updates* on the title screen looks right away. On a phone, Android's installer opens after the
-download. On a computer the new version lands in the folder for downloads, to be unpacked by hand.
+The title screen looks for a newer [release](../../../releases/latest) by itself (*Settings*
+can limit that to WiFi or turn it off) and asks once whether to download it. *Updates* on the title
+screen looks right away. On a phone the browser downloads the new version, and opening the file
+installs it over the old one. On a computer it lands in the folder for downloads, to be unpacked by hand.
 Saved games stay in both cases. Test builds (pre-releases) are never offered.
 
 ## Limitations

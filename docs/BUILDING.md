@@ -29,7 +29,9 @@ Linux and Windows on every push, and then answers cards in both (`desktop/check-
    release's page to make it a proper one.
 
 The files of a release always have the same names, since the game and the README look for them.
-*Android update check* installs an old version on an emulator and lets it update itself.
+*Android update check* installs an old version on an emulator, lets it find the newest release and installs
+that over it. The game leaves downloading to the browser on phones: with the permission to install apps
+(`REQUEST_INSTALL_PACKAGES`), Play Protect may block it as harmful.
 
 ## Code map
 

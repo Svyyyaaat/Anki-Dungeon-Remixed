@@ -23,7 +23,6 @@ package com.shatteredpixel.shatteredpixeldungeon.android;
 
 import com.cramdungeon.AnkiCheck;
 import com.cramdungeon.android.AnkiDroidBridge;
-import com.cramdungeon.android.UpdateFile;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
@@ -170,8 +169,6 @@ public class AndroidLauncher extends AndroidApplication {
 				}
 			});
 		}
-
-		UpdateFile.clean(this);
 
 		// flashcards come from AnkiDroid; the bridge needs the live activity
 		anki = new AnkiDroidBridge(this);

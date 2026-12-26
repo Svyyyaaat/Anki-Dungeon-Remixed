@@ -81,13 +81,13 @@ public abstract class PlatformSupport {
 		//does nothing by default
 	}
 
-	//where a downloaded update of the game goes, or null if this platform has no use for one
+	//where the game puts updates that it downloaded, or null if the browser should do that
 	public File updateFolder(){
 		return null;
 	}
 
-	//starts installing a downloaded update, or shows the file. Returns false if that isn't possible
-	public boolean openUpdate( File file ){
+	//shows the player where a downloaded update is. Returns false if that isn't possible
+	public boolean showUpdate( File file ){
 		return false;
 	}
 

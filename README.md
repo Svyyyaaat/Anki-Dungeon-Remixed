@@ -23,8 +23,8 @@ Know the answer and you hit harder. Every answer counts as a real Anki review.
    tap **Settings**, switch on **Allow from this source** and go back.
 4. Open **Cram Dungeon** and start a game. Allow it to use AnkiDroid, choose your deck, done!
 
-> Google Play Protect may say it doesn't know the app. That's because it isn't from the Play Store:
-> tap **More details**, then **Install anyway**.
+> Google Play Protect may recommend scanning the app, because it isn't from the Play Store. Tap
+> **Scan app**, wait a moment, then install it.
 
 ## 💻 On a computer (Windows or Linux)
 

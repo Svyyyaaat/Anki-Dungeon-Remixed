@@ -351,7 +351,8 @@ public class SPDSettings extends GameSettings {
 	}
 
 	public static boolean WiFi(){
-		return getBoolean(KEY_WIFI, true);
+		//Cram Dungeon: it only asks for the number of the newest version, that's next to nothing
+		return getBoolean(KEY_WIFI, false);
 	}
 
 	public static void newsLastRead(long lastRead){

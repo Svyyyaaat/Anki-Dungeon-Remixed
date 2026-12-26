@@ -114,7 +114,7 @@ public class DesktopPlatformSupport extends PlatformSupport {
 	}
 
 	@Override
-	public boolean openUpdate( File file ) {
+	public boolean showUpdate( File file ) {
 		return Downloads.show(file);
 	}
 

@@ -1,12 +1,11 @@
 name: Android update check
 
-# Builds an old version and lets it update itself to the newest release (or pre-release) on an emulator
+# Builds an old version, lets it find the newest release (or pre-release) on an emulator, and installs that over it
 on:
   push:
     paths:
       - ".github/workflows/android-update.yml"
       - "android/check-update.py"
-      - "android/src/main/java/com/cramdungeon/android/UpdateFile.java"
       - "core/src/main/java/com/cramdungeon/Download.java"
       - "core/src/main/java/com/cramdungeon/GameUpdate.java"
       - "services/updates/githubUpdates/**"
@@ -57,6 +56,7 @@ jobs:
             -q 'map(select(any(.assets[]; .name == "CramDungeon-Android.apk")))[0] | "\(.tag_name) \(.prerelease)"')
           echo "newest release: $tag, pre-release: $test"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          curl -sSfL -o new.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/CramDungeon-Android.apk"
           sed -i "s/appVersionCode = .*/appVersionCode = 900/; s/appVersionName = .*/appVersionName = '4.0.0'/" build.gradle
           if [ "$test" = true ]; then
             # the game itself never looks at pre-releases
@@ -66,13 +66,13 @@ jobs:
           git diff --stat
           ./gradlew --no-daemon :android:assembleDebug
 
-      - name: Let it update itself
+      - name: Let it find the release
         timeout-minutes: 12
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           python3 -m venv venv && venv/bin/pip install -q pillow
           timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
-          venv/bin/python android/check-update.py android/build/outputs/apk/debug/android-debug.apk \
+          venv/bin/python android/check-update.py android/build/outputs/apk/debug/android-debug.apk new.apk \
             "${{ steps.old.outputs.version }}" shots
 
       - uses: actions/upload-artifact@v4

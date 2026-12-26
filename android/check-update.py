@@ -1,7 +1,9 @@
-"""Lets an old version of the game update itself on an Android emulator, all the way through Android's installer.
+"""Lets an old version of the game find the newest release on an Android emulator, and installs that over it.
 
-check-update.py <old game.apk> <version it should end up with> <folder for the pictures>
+check-update.py <old game.apk> <the release's game.apk> <its version> <folder for the pictures>
 Needs an emulator with root (an image without Google Play) and internet.
+The game has to offer the release and hand it to the browser. What the browser does then isn't pressed
+here; the same file is installed with adb instead.
 """
 import io
 import re
@@ -12,12 +14,10 @@ from pathlib import Path
 
 from PIL import Image
 
-APK, WANTED, SHOTS = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+APK, NEW_APK, WANTED, SHOTS = sys.argv[1], sys.argv[2], sys.argv[3], Path(sys.argv[4])
 SHOTS.mkdir(parents=True, exist_ok=True)
 PREFS = "shared_prefs/ShatteredPixelDungeon.xml"
 START = "com.shatteredpixel.shatteredpixeldungeon.android.AndroidLauncher"
-# what to press in Android's own windows: the first of these that is there
-ANDROID = ("Settings", "Allow from this source", "Update", "Install", "Open")
 shots = 0
 
 
@@ -56,18 +56,6 @@ def red_buttons(image):
     return found
 
 
-def screen():
-    """The texts Android itself shows, with their places. The game's own windows are only pictures."""
-    shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
-    texts = {}
-    for node in re.findall(r"<node [^>]*>", shell("cat /sdcard/ui.xml")):
-        text = re.search(r' text="([^"]*)"', node)[1]
-        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
-        if text:
-            texts[text.capitalize()] = ((x1 + x2) // 2, (y1 + y2) // 2, 'checked="true"' in node)
-    return texts
-
-
 def version(game):
     return re.search(r"versionName=([\d.]*\d)", shell(f"dumpsys package {game}"))[1]
 
@@ -88,52 +76,49 @@ def main():
     shell(f"am start -W -n {game}/{START}")
     print("starting with", old, flush=True)
 
-    allowed, pressed, stuck = False, [], 0
-    end = time.time() + 300
-    while time.time() < end and version(game) != WANTED and stuck < 15:
+    offered = False
+    for i in range(40):
         time.sleep(2)
-        if f"{game}/{START}" in shell("dumpsys window | grep mCurrentFocus"):
-            image = picture("game")
-            buttons = red_buttons(image)
-            # one button is the download's Cancel
-            if len(buttons) > 1:
-                pressed.append(f"game, 1 of {len(buttons)}")
-                shell(f"input tap {image.size[0] // 2} {buttons[0]}")
-            continue
-        picture("android")
-        texts = screen()
-        if "Allow from this source" in texts and allowed:
-            pressed.append("back")
+        focus = shell("dumpsys window | grep mCurrentFocus")
+        if f"{game}/{START}" not in focus:
+            if offered:
+                break
+            # a slow emulator says that something of its own isn't responding
+            print("in front:", focus)
             shell("input keyevent 4")
             continue
-        for text in ANDROID:
-            if text in texts:
-                allowed |= text == "Allow from this source"
-                pressed.append(text)
-                shell(f"input tap {texts[text][0]} {texts[text][1]}")
-                stuck = 0
-                break
-        else:
-            stuck += 1
-            print("nothing to press in", sorted(texts))
-    print("pressed:", ", ".join(pressed))
-    picture("installed")
+        image = picture("game")
+        buttons = red_buttons(image)
+        if len(buttons) == 3:
+            print("the game offers it" + ("" if i < 15 else ", after its button was pressed"), flush=True)
+            offered = True
+            shell(f"input tap {image.size[0] // 2} {buttons[0]}")
+        elif i >= 15 and i % 5 == 0 and not offered:
+            # Updates, at the bottom right
+            shell(f"input tap {int(image.size[0] * 0.74)} {int(image.size[1] * 0.777)}")
+    if not offered:
+        sys.exit("the game didn't offer the release")
+    time.sleep(3)
+    picture("browser")
+    opened = re.findall(r"dat=(https://\S+)", shell("dumpsys activity activities"))
+    print("the browser got", opened[:1], flush=True)
+    if not opened or "github.com" not in opened[0]:
+        sys.exit("the browser didn't get the file's address")
+
+    print(adb("install", "-r", NEW_APK))
     new = version(game)
-    print("ended with", new)
+    print("now it is", new)
     if new != WANTED:
-        sys.exit(f"it didn't update to {WANTED}")
+        sys.exit(f"it isn't {WANTED}")
 
     shell(f"am start -W -n {game}/{START}")
     time.sleep(8)
     picture("new-version")
     if ">yes<" not in shell(f"cat {data}/{PREFS}"):
         sys.exit("the settings are gone")
-    left = shell(f"ls {data}/cache/updates")
-    if left:
-        sys.exit(f"the download is still there: {left}")
     if not shell(f"pidof {game}"):
         sys.exit("the new version doesn't start")
-    print("the settings are still there, the download is gone, the new version runs")
+    print("the settings are still there, and the new version runs")
 
 
 main()
