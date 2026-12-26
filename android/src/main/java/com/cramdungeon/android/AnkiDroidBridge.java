@@ -457,16 +457,17 @@ public class AnkiDroidBridge implements AnkiPlatform {
     // --- syncing. AnkiDroid has a sync request for other apps, but it only works through its deck
     // screen: that opens, starts the sync and closes itself. Opened from the game's own activity it
     // sits on top of the game and closing it leads straight back, usually before anything is drawn.
+    // Cards and reviews get synced this way. AnkiDroid starts with pictures and sounds only after
+    // them, and Android has usually taken its closed screen down by then: they come along when
+    // AnkiDroid syncs by itself. The game has its own copies, so it doesn't miss them.
 
     private static final String SYNC_REQUEST = "com.ichi2.anki.DO_SYNC";
     // AnkiDroid turns requests down for this long after a sync
     private static final long SYNC_PAUSE_MS = 2 * 60_000;
 
-    private static final long BUSY_MS = 9_000;
     private static final long NOTHING_OPENED_MS = 4_000;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long lastSync; // io thread only
-    private boolean syncing; // ui thread only
     private Runnable whenBack; // ui thread only
 
     /** What the collection says about syncing. */
@@ -508,16 +509,10 @@ public class AnkiDroidBridge implements AnkiPlatform {
                 Intent intent = new Intent(SYNC_REQUEST);
                 intent.setClassName(ANKIDROID_PACKAGE, ANKIDROID_PACKAGE + ".IntentHandler");
                 intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
-                whenBack = () -> {
-                    syncing = true;
-                    stayBusy(SystemClock.uptimeMillis() + BUSY_MS);
-                    io.execute(() -> {
-                        SyncResult result = syncResult(before);
-                        post(() -> onDone.accept(result));
-                        // the pictures and sounds start a moment after the cards are done
-                        ui.postDelayed(() -> syncing = false, 1_000);
-                    });
-                };
+                whenBack = () -> io.execute(() -> {
+                    SyncResult result = syncResult(before);
+                    post(() -> onDone.accept(result));
+                });
                 try {
                     activity.startActivity(intent);
                     // a phone that doesn't let the game open other apps may say nothing at all
@@ -540,21 +535,11 @@ public class AnkiDroidBridge implements AnkiPlatform {
     public void inFront() {
         StillPicture.hideWhenDrawn(activity);
         if (whenBack != null) {
+            // otherwise older Androids show AnkiDroid's screen once more, on its way out
+            activity.overridePendingTransition(0, 0);
             Runnable then = whenBack;
             whenBack = null;
             then.run();
-        }
-    }
-
-    /**
-     * Android tears AnkiDroid's closed screen down as soon as the game's ui thread has nothing left
-     * to do (or after 10 seconds). AnkiDroid then drops a sync that hasn't had its turn yet, and
-     * forgets about the pictures and sounds that come after it. So there is always something to do.
-     */
-    private void stayBusy(long until) {
-        if (syncing && SystemClock.uptimeMillis() < until) {
-            SystemClock.sleep(3);
-            ui.post(() -> stayBusy(until));
         }
     }
 

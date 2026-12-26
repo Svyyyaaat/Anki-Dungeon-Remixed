@@ -23,6 +23,10 @@ import com.badlogic.gdx.backends.android.AndroidGraphics;
  */
 final class StillPicture {
 
+    // back from another screen the game leaves its first frame black (Game.justResumed). When the
+    // fourth begins, there has been a proper one for a moment
+    private static final int FRAMES = 4;
+
     private static ImageView shown;
 
     private StillPicture() {
@@ -60,7 +64,15 @@ final class StillPicture {
     /** Takes the picture away once the game has drawn itself again. */
     static void hideWhenDrawn(Activity activity) {
         if (shown != null) {
-            Gdx.app.postRunnable(() -> Gdx.app.postRunnable(() -> activity.runOnUiThread(StillPicture::remove)));
+            afterFrames(FRAMES, () -> activity.runOnUiThread(StillPicture::remove));
+        }
+    }
+
+    private static void afterFrames(int frames, Runnable then) {
+        if (frames == 0) {
+            then.run();
+        } else {
+            Gdx.app.postRunnable(() -> afterFrames(frames - 1, then));
         }
     }
 

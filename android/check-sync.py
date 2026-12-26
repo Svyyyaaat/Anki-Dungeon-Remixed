@@ -230,6 +230,8 @@ def press(name, spots, computer, synced=True, seconds=8):
     model = computer.col.models.by_name("Basic")["id"]
     shell(f"content insert --uri content://{ANKI}.flashcards/notes --bind mid:l:{model} "
           f"--bind flds:s:phone{number}$(printf '\\037')x")
+    if not phone_sql(f"sfld = 'phone{number}'"):
+        sys.exit(f"{name}: AnkiDroid didn't take the test's note")
     Proxy.seen.clear()
     adb("logcat", "-c")
     recorder = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/{name}.mp4"])
@@ -243,25 +245,27 @@ def press(name, spots, computer, synced=True, seconds=8):
     (SHOTS / f"{name}-events.txt").write_text("\n".join(line for line in events.split("\n") if "wm_" in line))
     log = adb("logcat", "-d", "-v", "epoch")
     (SHOTS / f"{name}-log.txt").write_text(log)
+    if synced and "act=com.ichi2.anki.DO_SYNC" not in log:
+        print(f"{name}: the game didn't ask AnkiDroid for anything", flush=True)
+        (SHOTS / f"{name}-input.txt").write_text(shell("dumpsys input; dumpsys window windows"))
     computer.sync()
     front = re.findall(r"(?:topResumedActivity|mResumedActivity).*?u0 ([^ /]+)", shell("dumpsys activity activities"))
     result = {
         "to phone": bool(phone_sql(f"sfld = 'pc{number}'")),
         "to computer": computer.has(f"phone{number}"),
-        "pictures and sounds": any("/msync/" in path for path in Proxy.seen),
         "game in front": bool(front) and front[0].startswith("com.cramdungeon"),
         "crash": "FATAL EXCEPTION" in log,
     }
     expected = {
         "to phone": synced,
         "to computer": synced,
-        "pictures and sounds": synced,
         "game in front": True,
         "crash": False,
     }
     wrong = {k: v for k, v in result.items() if v != expected[k]}
     print(f"{name:14} {'ok' if not wrong else 'WRONG ' + str(wrong):40}"
-          f" out of sight for {frames_without_game(name, spots)} ms, {len(Proxy.seen)} requests", flush=True)
+          f" out of sight for {frames_without_game(name, spots)} ms, {len(Proxy.seen)} requests"
+          f"{', pictures and sounds too' if any('/msync/' in path for path in Proxy.seen) else ''}", flush=True)
     failures.extend([name] if wrong else [])
 
 
