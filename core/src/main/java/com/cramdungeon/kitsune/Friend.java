@@ -1,5 +1,6 @@
 package com.cramdungeon.kitsune;
 
+import com.cramdungeon.Nearby;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -20,7 +21,6 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.SwarmSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.WraithSprite;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Bundle;
-import com.watabou.utils.PathFinder;
 import com.watabou.utils.Random;
 
 import java.util.ArrayList;
@@ -60,17 +60,11 @@ public abstract class Friend extends NPC {
         Dungeon.level.occupyCell(friend);
     }
 
-    /** One more fly for her swarm, right next to her. */
+    /** One more fly for her swarm, as close to her as there's room. */
     static void fly(Hero hero) {
         if (!Shifted.can(hero, Power.FLIES)) return;
-        final ArrayList<Integer> cells = new ArrayList<>();
-        for (int i : PathFinder.NEIGHBOURS8) {
-            final int cell = hero.pos + i;
-            if (!Dungeon.level.solid[cell] && (Dungeon.level.passable[cell] || Dungeon.level.avoid[cell])
-                    && Actor.findChar(cell) == null) {
-                cells.add(cell);
-            }
-        }
+        final ArrayList<Integer> cells = Nearby.free(hero.pos, cell -> !Dungeon.level.solid[cell]
+                && (Dungeon.level.passable[cell] || Dungeon.level.avoid[cell]));
         if (cells.isEmpty()) return;
         final Fly fly = new Fly();
         fly.pos = Random.element(cells);

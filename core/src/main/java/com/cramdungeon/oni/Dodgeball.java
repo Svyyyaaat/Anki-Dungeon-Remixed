@@ -124,7 +124,7 @@ public class Dodgeball extends ArmorAbility {
             }
             sound();
             //the same one again: it comes back from the floor next to it
-            Integer beside = next.pos == at ? Random.element(BallCurse.freeCells(at, false)) : null;
+            Integer beside = next.pos == at ? Random.element(BallCurse.room(at, false)) : null;
             missile().reset(beside != null ? beside : at, next.sprite, new CursedBall.Thrown(), () -> hit(next, true));
         }
 

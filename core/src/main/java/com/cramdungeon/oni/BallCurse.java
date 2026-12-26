@@ -1,5 +1,6 @@
 package com.cramdungeon.oni;
 
+import com.cramdungeon.Nearby;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -368,25 +369,19 @@ public enum BallCurse {
                 for (Mob mob : Dungeon.level.mobs) {
                     if (mob instanceof OniCopy) copies++;
                 }
-                if (copies >= OniCopy.MOST) {
-                    s.hurt(0.9f);
-                    return;
+                boolean more = false;
+                for (; copies < OniCopy.MOST; copies++) {
+                    ArrayList<Integer> cells = room(s.pos, false);
+                    if (cells.isEmpty()) cells = room(s.hero.pos, false);
+                    if (cells.isEmpty()) break;
+                    OniCopy.appear(s.hero, Random.element(cells), s.power);
+                    more = true;
                 }
-                ArrayList<Integer> cells = freeCells(s.pos, false);
-                Random.shuffle(cells);
-                ArrayList<Integer> close = freeCells(s.hero.pos, false);
-                Random.shuffle(close);
-                cells.addAll(close);
-                for (int cell : cells) {
-                    if (copies >= OniCopy.MOST) break;
-                    if (Actor.findChar(cell) != null) continue;
-                    OniCopy.appear(s.hero, cell, s.power);
-                    copies++;
-                }
+                if (!more) s.hurt(0.9f);
             } else if (s.there() && s.enemy instanceof Mob && !s.boss(s.enemy)
                     && !Char.hasProp(s.enemy, Char.Property.MINIBOSS) && !Char.hasProp(s.enemy, Char.Property.IMMOVABLE)
                     && !(s.enemy instanceof Mimic) && !(s.enemy instanceof Statue) && !(s.enemy instanceof NPC)) {
-                ArrayList<Integer> cells = freeCells(s.pos, Char.hasProp(s.enemy, Char.Property.LARGE));
+                ArrayList<Integer> cells = room(s.pos, Char.hasProp(s.enemy, Char.Property.LARGE));
                 Mob twin = cells.isEmpty() ? null : Multiplicity.duplicate((Mob) s.enemy);
                 if (twin == null) return;
                 twin.HP = Math.max(1, twin.HT / 2);
@@ -680,17 +675,10 @@ public enum BallCurse {
         return ch.isAlive() && Actor.findChar(ch.pos) == ch;
     }
 
-    /** Tiles next to {@code pos} where someone could stand. */
-    static ArrayList<Integer> freeCells(int pos, boolean large) {
-        ArrayList<Integer> cells = new ArrayList<>();
-        for (int i : PathFinder.NEIGHBOURS8) {
-            int cell = pos + i;
-            if (Dungeon.level.insideMap(cell) && Dungeon.level.passable[cell] && !Dungeon.level.pit[cell]
-                    && Actor.findChar(cell) == null && (!large || Dungeon.level.openSpace[cell])) {
-                cells.add(cell);
-            }
-        }
-        return cells;
+    /** The closest tiles to {@code pos} where someone new can stand. */
+    static ArrayList<Integer> room(int pos, boolean large) {
+        return Nearby.free(pos, cell -> Dungeon.level.passable[cell] && !Dungeon.level.pit[cell]
+                && (!large || Dungeon.level.openSpace[cell]));
     }
 
     /** Where the damage comes from, for the rankings if it kills her. */

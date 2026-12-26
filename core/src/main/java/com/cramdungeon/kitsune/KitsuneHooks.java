@@ -667,12 +667,15 @@ public final class KitsuneHooks {
                 if (form != null && form.has(Power.GHOSTLY)) form.end("hit");
             });
         }
+        //so does a hit from a trap, or one that her armor or a shield stopped
+        if ((lost > 0 || attacker != null) && attacker != hero && Shifted.can(hero, Power.FLIES)) {
+            later(() -> Friend.fly(hero));
+        }
         if (lost <= 0 || !isEnemy(attacker)) return;
 
         if (Shifted.can(hero, Power.THORNS) && Dungeon.level.adjacent(hero.pos, attacker.pos)) {
             harm(attacker, round(lost / 2f));
         }
-        if (Shifted.can(hero, Power.FLIES)) later(() -> Friend.fly(hero));
         final RealShape.Goddess goddess = hero.buff(RealShape.Goddess.class);
         if (goddess != null) goddess.touched(attacker);
     }

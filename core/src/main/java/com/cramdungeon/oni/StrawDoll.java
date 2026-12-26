@@ -34,7 +34,6 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.TextureFilm;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Bundle;
-import com.watabou.utils.PathFinder;
 import com.watabou.utils.Random;
 
 import java.util.ArrayList;
@@ -98,15 +97,7 @@ public class StrawDoll extends ArmorAbility {
 
     /** Next to the enemy, on the side away from her if possible. */
     private static Integer place(Char enemy, Hero hero) {
-        ArrayList<Integer> cells = BallCurse.freeCells(enemy.pos, false);
-        if (cells.isEmpty()) {
-            for (int i : PathFinder.NEIGHBOURS8) {
-                int cell = enemy.pos + i;
-                if (Dungeon.level.insideMap(cell) && Dungeon.level.passable[cell]) {
-                    cells.addAll(BallCurse.freeCells(cell, false));
-                }
-            }
-        }
+        ArrayList<Integer> cells = BallCurse.room(enemy.pos, false);
         Integer best = null;
         float far = -1;
         Random.shuffle(cells);

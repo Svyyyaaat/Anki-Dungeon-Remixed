@@ -237,7 +237,7 @@ final class Backfire {
     private static boolean company(Hero hero) {
         Mob mob = Dungeon.level.createMob();
         if (mob == null) return false;
-        ArrayList<Integer> cells = BallCurse.freeCells(hero.pos, Char.hasProp(mob, Char.Property.LARGE));
+        ArrayList<Integer> cells = BallCurse.room(hero.pos, Char.hasProp(mob, Char.Property.LARGE));
         if (cells.isEmpty()) return false;
         mob.HP = Math.max(1, mob.HT / 2);
         mob.maxLvl = -5;

@@ -1,6 +1,7 @@
 package com.cramdungeon.kitsune;
 
 import com.cramdungeon.AnkiCombat;
+import com.cramdungeon.Nearby;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -536,11 +537,9 @@ final class Tricks {
             no("nobody");
             return;
         }
-        final ArrayList<Integer> cells = new ArrayList<>();
-        for (int i : PathFinder.NEIGHBOURS8) {
-            final int cell = hero.pos + i;
-            if (Dungeon.level.passable[cell] && Actor.findChar(cell) == null) cells.add(cell);
-        }
+        final boolean flies = trick == Power.WRAITH || trick == Power.BEE;
+        final ArrayList<Integer> cells = Nearby.free(hero.pos, cell -> Dungeon.level.passable[cell]
+                || flies && Dungeon.level.avoid[cell] && !Dungeon.level.solid[cell]);
         if (cells.isEmpty()) {
             no("no_space");
             return;
