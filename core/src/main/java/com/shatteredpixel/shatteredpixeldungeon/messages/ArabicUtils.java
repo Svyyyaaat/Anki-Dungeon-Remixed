@@ -96,7 +96,8 @@ public class ArabicUtils {
 	}
 
 	private static boolean splitOn( char c ){
-		return Character.isWhitespace(c) || c == ')' || c == '(';
+		//'_' starts or ends highlighting, so it has to stay where it is while the word next to it is reversed
+		return Character.isWhitespace(c) || c == ')' || c == '(' || c == '_';
 	}
 
 	public static String convertTextBlockForDisplay( String input ){

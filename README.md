@@ -1,8 +1,8 @@
 Cram Dungeon
 ============
 
-A roguelike that makes you study. Fights, unknown potions and scrolls, loot,
-sneaking and searching all quiz you with cards from your own
+A roguelike that makes you study. Fights, unknown potions and scrolls, loot
+and searching all quiz you with cards from your own
 [AnkiDroid](https://github.com/ankidroid/Anki-Android) deck. How well and how
 fast you answer decides how things turn out, and every answer is a real Anki
 review.
@@ -61,9 +61,8 @@ asked, and the card shows a *New card* note.
 | Potion of Strength (or Mastery) | Never comes out of a stand-in. A miss identifies it and it slips from your hands, gone |
 | Reading an unknown scroll | Like potions: pass helpful, miss harmful (Rage, Challenge or Psionic Blast) |
 | Scroll of Upgrade (or Enchantment) | Never a stand-in. A miss identifies it and the draft carries it away |
-| Picking up unidentified gear | Pass reveals whether it is cursed. A fast pass identifies it fully |
+| Picking up unidentified gear | Pass reveals whether it is cursed. A fast pass identifies it fully. Each item asks only once: dropping it and picking it up again gives no second try |
 | Picking up gold | A pass adds up to +50% gold |
-| Near a sleeping monster | Each turn it could notice you fills a tension meter by the usual wake-up chance. When it fills you get a card: pass and it sleeps on, miss and it wakes |
 | Passive search while walking | Hidden doors and traps the usual roll would find are only revealed after a passed card (at most one card per 15 turns) |
 | Active search | Pass widens the radius by 2 (3 when fast). Miss is a plain search |
 
@@ -117,8 +116,8 @@ Every trigger can be turned off on its own in settings.
 With *Soft start* on (off by default), the first 10 checks after starting or
 loading a game play without cards, to get into the run first.
 
-All of Cram Dungeon's own text is translated into every language the game
-offers (`core/src/main/assets/messages/cram/`); the pictures & sounds import
+Cram Dungeon's own text is translated into the languages the game offers
+(`core/src/main/assets/messages/cram/`, and `custom/` for the Oni and the Kitsune); the pictures & sounds import
 screen follows the phone's language (`android/src/main/res/values-*/cram_strings.xml`).
 
 ## Oni
@@ -129,8 +128,8 @@ can always take them off again. And she has a ball that curses whoever it hits.
 - Throwing the ball takes no turn, but asks a card like any other attack. It lands
   next to whoever it hit. She can pick it up like any thrown weapon, otherwise it
   returns by itself after 50 turns.
-- One in five times the ball asks a card when she picks it up. Get it wrong and its
-  curse goes off on her.
+- Half the time the ball asks a card when she picks it up. Get it wrong and its
+  curse goes off on her. Without cards that happens one time in ten.
 - There are 19 curses, one for each that weapons and armor can have. They burn,
   scream, swap places, turn enemies into friends for a while... Some do something
   else after a wrong answer. The same curse does nothing to the same enemy for 20
@@ -167,7 +166,12 @@ her fox tail sticks out of every one of them.
   *That's her!* (a monster looks like her, and all others attack it) or *Real shape*
   (every right card burns whoever she sees).
 
-The texts of the Oni and the Kitsune are English only so far.
+## Playing the new classes without cards
+
+Whatever a right answer does for the Oni and the Kitsune, luck does when no cards are
+asked (flashcards or their combat cards turned off, or no deck to ask from): each time
+there's a 75% chance that it goes right. Their texts say so then, instead of talking
+about cards.
 
 ## Limitations
 
@@ -176,7 +180,7 @@ The texts of the Oni and the Kitsune are English only so far.
   media needs another export. Text, HTML, styling and furigana (`<ruby>`) work
   straight away.
 - Enemy abilities that don't roll to hit (gas vents, summons, debuff fists) don't ask cards.
-- New text is English only.
+- The flashcard screens have no Arabic translation yet, they are in English there.
 
 ## Building
 
@@ -193,7 +197,7 @@ test key in `android/ci-debug.keystore`, which is not meant for Play Store relea
 `./gradlew :core:test`.
 
 Code map:
-- `core/src/main/java/com/cramdungeon/`: check queue, combat momentum, stealth,
+- `core/src/main/java/com/cramdungeon/`: check queue, combat momentum,
   pickup and search rules, settings tab and deck picker.
 - `core/src/main/java/com/cramdungeon/oni/`: the Oni. The game's own code calls into
   it through `OniHooks`; her pictures are in `core/src/main/assets/custom/`, her texts

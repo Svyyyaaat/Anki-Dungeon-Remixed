@@ -23,6 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon.messages;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.utils.I18NBundle;
+import com.cramdungeon.Txt;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
@@ -153,6 +154,14 @@ public class Messages {
 	}
 
 	private static String getFromBundle(String key){
+		if (Txt.noCards(key)){
+			String withoutCards = lookUp(key + Txt.NO_CARDS);
+			if (withoutCards != null) return withoutCards;
+		}
+		return lookUp(key);
+	}
+
+	private static String lookUp(String key){
 		String result;
 		for (I18NBundle b : bundles){
 			result = b.get(key);

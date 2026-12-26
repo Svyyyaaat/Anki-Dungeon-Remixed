@@ -87,6 +87,22 @@ public final class AnkiCheck {
         return true;
     }
 
+    /**
+     * Whether fights go on without cards, for the texts that say what a card does. Unlike {@link #active}
+     * it doesn't offer to set anything up, and it also works before there's a hero.
+     */
+    public static boolean withoutCards() {
+        if (platform == null || !AnkiPrefs.enabled() || !AnkiPrefs.trigger(AnkiPrefs.TRIGGER_COMBAT)) {
+            return true;
+        }
+        if (Dungeon.hero == null) {
+            return false; // what's below is over once a game starts
+        }
+        // not set up yet: there will be cards, unless the player already chose to do that later
+        return exhausted || pausedThisSession || savePaused
+                || setupOffered && (platform.status() != AnkiPlatform.Status.READY || !AnkiPrefs.hasDeck());
+    }
+
     /** {@code onResult} runs on the render thread (or right away when no card is shown). */
     public static void request(CheckKind kind, Consumer<CheckResult> onResult) {
         if (!active(kind)) {
