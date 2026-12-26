@@ -266,11 +266,16 @@ HEROES["entrance"] = dict(  # nobody is there. Darker and with less colour than 
     blur=0.018,
     furthest=20.0,
     haze=((0.012, 0.018, 0.045), 0.25, 8.0, 20.0),
-    glow=[("torch", (0.07, 0.055), (0.20, 0.083, 0.021), 0.0), ("torch", (0.20, 0.16), (0.05, 0.018, 0.004), 0.0)],
+    glow=[
+        ("torch0", (0.07, 0.055), (0.20, 0.083, 0.021), 0.0),
+        ("torch1", (0.07, 0.055), (0.20, 0.083, 0.021), 0.0),
+        ("torch0", (0.20, 0.16), (0.034, 0.0125, 0.003), 0.0),
+        ("torch1", (0.20, 0.16), (0.034, 0.0125, 0.003), 0.0),
+    ],
     vignette=0.50,
     saturation=0.92,
     flickers="warm",
-    lit=(0, 1),
+    lit=(0, 1, 2, 3),
     air=[("dust", c) for c in ((0.65, 0.78, 1.0), (0.8, 0.88, 1.0), (0.65, 0.78, 1.0), (0.65, 0.78, 1.0))],
 )
 # banks of fog on the Kitsune's hill: how far back, how thick, how high above the moss, colour

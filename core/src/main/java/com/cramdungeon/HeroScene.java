@@ -105,7 +105,7 @@ public class HeroScene extends Group {
 
 	//shadows on the ground: how long, how far they lean to the side, how long one stays, and how
 	//long it takes to become the next one
-	private static final float SHADOW_LONG = 3.4f, SHADOW_LEAN = 0.06f, SHADOW_TIME = 4.5f, SHADOW_FADE = 1.2f;
+	private static final float SHADOW_LONG = 3.0f, SHADOW_LEAN = 0.26f, SHADOW_TIME = 4.5f, SHADOW_FADE = 1.2f;
 
 	private static boolean slow; //this phone can't keep up
 

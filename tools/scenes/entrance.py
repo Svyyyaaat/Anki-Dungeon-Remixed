@@ -12,8 +12,10 @@ CUBE = 0.5  # all stones are this high, so the 5 squares of a letter fit on one 
 DOOR, WIDE, HIGH = 5.0, 1.75, 3.5  # how far away the door is, half its width, its height
 DEEP, LOW = 1.0, 0.25  # a step on the way down: how deep, how much lower than the one before
 # the light on the ground: left, right, nearest, furthest, how far it leans to the side per step away, how long shadows are
-CARD = dict(x0=-1.22, x1=1.22, y0=-2.75, y1=4.30, lean=0.06, long=3.4)
-TORCH = 2.06, DOOR - 0.50, 2.20  # the bottom of its flame. Also in flames.py
+# It starts where the feet of a shadow are and the shadow lies at an angle, or it looks like somebody who floats. All of its
+# sides are between two stones
+CARD = dict(x0=-1.125, x1=1.875, y0=-1.5, y1=3.75, lean=0.26, long=3.0)
+TORCHES = [(x, DOOR - 0.50, 2.20) for x in (2.06, -2.06)]  # the bottom of their flames. Also in flames.py
 MOON = []  # the third light, only the card
 
 mat("smooth", "e_smooth", rough=0.85, spec=0.1)
@@ -104,12 +106,12 @@ def yard():  # square stones. Those in the light are all at the same height
     for j in range(18):
         for i in range(-19, 19):
             x, y = i * s, -8.25 + (j + 0.5) * s
-            calm = abs(x) < 1.9 and -3.4 < y < 5.0
+            calm = -1.6 < x < 2.3 and -3.4 < y < 5.0
             up = 0 if calm else float(q.choice([0, 0, 0, 0.0625, -0.0625]))
             mb.box((x, y, GROUND - 0.375 + up), (s - 0.035, s - 0.035, s), "dstone")
     mb.build()
     slab("earth", -15, 15, -9, DOOR + 0.5, GROUND - 0.12, "dstone")
-    slab("calm", -1.85, 1.85, -3.35, 5.0, GROUND - 0.035, "joint")  # shallow and dark, so the edges don't shine in the light
+    slab("calm", -1.45, 2.2, -3.35, 5.0, GROUND - 0.035, "joint")  # shallow and dark, so the edges don't shine in the light
 
 
 def way_down():  # the walls and the ceiling go down with every step
@@ -133,10 +135,16 @@ def cards():  # somebody lost them on the way down. Two backs, and two with a wo
     voxels.SC = 1.0
     back = lambda x, y, z: "7f879a" if x in (0, 6) or y in (0, 9) else "3a4668" if (x + y) % 2 else "4c587c"
     word = lambda x, y, z: "3c4152" if y in (3, 6) and 1 <= x <= (5 if y == 6 else 3) else "8d93a3"
-    for n, (x, y, c) in enumerate(((1.55, 0.95, back), (1.80, 2.05, word), (-2.30, 2.75, word))):
+    for n, (x, y, c) in enumerate(((-1.80, 0.55, back), (2.12, 3.10, word), (-2.30, 2.75, word))):
         t = Vox("card%d" % n, rough=0.9, spec=0.05)
         t.box(0, 6, 0, 9, 0, 0, c)
         t.place((x, y, GROUND + 0.004), 0)
+
+
+def torch(n, x, y, z):  # its flame and its light
+    ribbon("flame%d" % n, lambda t: np.array([x - 0.06 * math.sin(t * 4), y, z + 0.62 * t]), 0.36, 0.66, 7, 0.9, 1.25)
+    PTS["torch%d" % n] = (x, y, z + 0.25)
+    LB.append(lambda: point((x, y - 0.45, z + 0.25), 110.0, (1.0, 0.48, 0.15), 0.10))
 
 
 def entrance():
@@ -161,12 +169,13 @@ def entrance():
         mb.box((x, y, GROUND + s / 2), (s, s, s), stone(q))
     for x, y, s in ((-3.75, 2.75, 0.5), (4.25, 3.25, 0.5), (-7.0, 3.5, 0.5)):  # one on top of another
         mb.box((x, y, GROUND + 1.0 + s / 2), (s, s, s), stone(q))
-    x, y, z = TORCH
-    mb.box((x, y + 0.13, z - 0.42), (0.19, 0.25, 0.19), "char")
-    mb.box((x, y, z - 0.28), (0.13, 0.13, 0.56), "beam")
-    mb.box((x, y, z - 0.03), (0.25, 0.25, 0.13), "char")
+    for x, y, z in TORCHES:
+        mb.box((x, y + 0.13, z - 0.42), (0.19, 0.25, 0.19), "char")
+        mb.box((x, y, z - 0.28), (0.13, 0.13, 0.56), "beam")
+        mb.box((x, y, z - 0.03), (0.25, 0.25, 0.13), "char")
     mb.build()
-    ribbon("flame", lambda t: np.array([x - 0.06 * math.sin(t * 4), y, z + 0.62 * t]), 0.36, 0.66, 7, 0.9, 1.25)
+    for n, at in enumerate(TORCHES):
+        torch(n, *at)
     way_down()
     cards()
     writings()
@@ -176,7 +185,6 @@ def entrance():
         a, b, s = q.uniform(-17, 17), q.uniform(9, 19), 0.085 * q.choice([1, 1, 1.5])
         stars.face([(a, 40, b), (a + s, 40, b), (a + s, 40, b + s), (a, 40, b + s)], [(0.5, 0.5)] * 4, "star")
     stars.build()
-    PTS["torch"] = (x, y, z + 0.25)
     AMB.update(col=(0.22, 0.30, 0.62), a=0.16, b=0.0)
     EA.update(sky2=0.30, star=0.5, fire=0.8)
     EB["fire"] = 4.0
@@ -184,16 +192,15 @@ def entrance():
     LA.append(lambda: aim("AREA", (3.0, 12.0, 10.0), (0, DOOR, 4.6), 240.0, (0.50, 0.66, 1.0), size=1.5))
     # a little of the night gets in, less the further it goes down
     LA.append(lambda: aim("AREA", (0, DOOR - 2.2, 2.0), (0, DOOR + 6, 1.2), 60.0, (0.42, 0.60, 1.0), size=1.6))
-    LB.append(lambda: point((x, y - 0.45, z + 0.25), 120.0, (1.0, 0.48, 0.15), 0.10))
     MOON.append(moon)
 
 
 def moon():
     """Straight light, as low as shadows are long, that only reaches the card. The gate is behind the camera, so nobody can see it"""
-    c, y, far = CARD, -10.6, 60.0
+    c, y, far = CARD, -10.6, 400.0  # so wide that no light gets around it, not even to the sky
     rise = 1 / c["long"]
     l = bpy.data.lights.new("moon", "SUN")
-    l.energy, l.color, l.angle = 4.9, (0.62, 0.79, 1.0), math.radians(0.35)
+    l.energy, l.color, l.angle = 4.4, (0.62, 0.79, 1.0), math.radians(0.35)
     o = bpy.data.objects.new("moon", l)
     o.rotation_euler = Vector((c["lean"], 1, -rise)).to_track_quat("-Z", "Y").to_euler()
     COL.objects.link(o)

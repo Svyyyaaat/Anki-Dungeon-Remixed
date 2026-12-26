@@ -49,7 +49,7 @@ def ribbon(curve, long, wide, on, colour):  # squares along a curve that look at
     return [(corners(j, i), int(colour[j, i])) for j, i in zip(*np.nonzero(on))]
 
 
-TORCHES = dict(rogue=(1.585, 0.06, 2.26), entrance=(2.06, 4.50, 2.20))  # see places.py and entrance.py
+TORCHES = dict(rogue=[(1.585, 0.06, 2.26)], entrance=[(2.06, 4.50, 2.20), (-2.06, 4.50, 2.20)])  # see places.py and entrance.py
 
 
 def torch(f, at):
@@ -141,7 +141,9 @@ class Flames:
                         out.append((xy, a[:, 2].mean(), k, n))
         else:
             for n, q in enumerate(
-                [torch(f, TORCHES[self.hero])] if self.hero in TORCHES else [candle(n, *c, f) for n, c in enumerate(candles())]
+                [torch((f + 9 * n) % FRAMES, at) for n, at in enumerate(TORCHES[self.hero])]  # each in its own time
+                if self.hero in TORCHES
+                else [candle(n, *c, f) for n, c in enumerate(candles())]
             ):
                 for c, k in q:
                     u, v, d = p.project(c[:, 0], c[:, 1], c[:, 2])
