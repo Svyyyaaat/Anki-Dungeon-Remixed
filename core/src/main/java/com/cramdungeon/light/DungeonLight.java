@@ -98,9 +98,10 @@ public final class DungeonLight {
 
     /**
      * What is drawn for each frame, one point for each pixel of the map: shadows of the characters, all the
-     * light, the ground (and above it on the same picture the walls) as the game draws it, and the same in this light.
+     * light, the ground (and above it on the same picture the walls) as the game draws it, and each of them in this light.
      */
-    private final Target mask = new Target(false), light = new Target(false), layers = new Target(false), picture = new Target(false);
+    private final Target mask = new Target(false), light = new Target(false), layers = new Target(false),
+            picture = new Target(false), raisedPicture = new Target(false);
     /** Fire, spells and all else that shines, and the soft light around it, four times smaller. */
     private final Target shine = new Target(true), small = new Target(true), across = new Target(true);
     private Target glow = new Target(true), lastGlow = new Target(true);
@@ -250,7 +251,7 @@ public final class DungeonLight {
     public void destroy() {
         ready = false;
         if (current == this) current = null;
-        for (Target target : new Target[]{mask, light, layers, picture, shine, small, across, glow, lastGlow}) target.dispose();
+        for (Target target : new Target[]{mask, light, layers, picture, raisedPicture, shine, small, across, glow, lastGlow}) target.dispose();
         air.dispose();
         turning.dispose();
         lamps.destroy();
@@ -687,13 +688,12 @@ public final class DungeonLight {
 
     /** Puts the light on both. */
     private void develop(float steps) {
-        picture.start(view.width, view.height * 2);
+        picture.start(view.width, view.height);
         Blending.disable();
         layers.bind(0);
         light.bind(1);
         kindsTexture.bind(2);
         noise.bind(3);
-        Gdx.gl.glViewport(0, 0, view.width, view.height);
         DevelopScript ground = (DevelopScript) lit(DevelopScript.class);
         ground.uLayers.value1i(0);
         ground.uLight.value1i(1);
@@ -713,7 +713,7 @@ public final class DungeonLight {
         ground.uReal.value1f(slow == 0 ? 1 : 0);
         ground.uWhat.value4f(misty ? 1 : 0, region.lava ? 1 : 0, region.cracks ? above : 0, 0);
         quad(ground, -1, -1, 1, 1, view.width, view.height);
-        Gdx.gl.glViewport(0, view.height, view.width, view.height);
+        raisedPicture.start(view.width, view.height);
         RaisedScript raised = (RaisedScript) lit(RaisedScript.class);
         raised.uLayers.value1i(0);
         raised.uLight.value1i(1);
@@ -734,13 +734,16 @@ public final class DungeonLight {
     /** Shows the ground or what is raised, finished, in place of its tiles. */
     void show(boolean isRaised) {
         NoosaScript script = NoosaScript.get();
-        picture.bind(0);
+        //each has a picture of its own, and is at the same place in it: phones round that place, which is different at
+        // every height of a picture. The ground and what stands on it were a pixel of the screen apart then
+        Target shown = isRaised ? raisedPicture : picture;
+        shown.bind(0);
         Texture.clear();
         script.uModel.valueM4(IDENTITY);
         script.lighting(1, 1, 1, 1, 0, 0, 0, 0);
         script.camera(null);
-        float top = isRaised ? view.height : 0, w = picture.width(), h = picture.height();
-        Quad.fill(corners, view.x, view.x + view.width, view.y, view.y + view.height, 0, view.width / w, top / h, (top + view.height) / h);
+        Quad.fill(corners, view.x, view.x + view.width, view.y, view.y + view.height,
+                0, view.width / (float) shown.width(), 0, view.height / (float) shown.height());
         ((Buffer) quad).position(0);
         quad.put(corners);
         if (!isRaised) Blending.disable();
