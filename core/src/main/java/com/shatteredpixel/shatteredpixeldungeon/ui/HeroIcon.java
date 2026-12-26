@@ -136,7 +136,7 @@ public class HeroIcon extends Image {
 	public static final int REAL_SHAPE      = CUST+13;
 	//what she can do as a monster, and one for two of these at once
 	private static final int FIRST_TRICK    = CUST+16;
-	public static final int TRICKS          = CUST+32;
+	public static final int TRICKS          = CUST+40;
 
 	private static TextureFilm custFilm;
 

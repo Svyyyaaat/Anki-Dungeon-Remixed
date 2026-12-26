@@ -875,27 +875,33 @@ public class ItemSpriteSheet {
 	public static final int ARMOR_ONI           = CUST+2;
 	public static final int STRAW_DOLL          = CUST+3;
 	public static final int BURST_BALL          = CUST+4;
+	public static final int KANABO              = CUST+8;
 	static {
 		assignItemRect(CURSED_BALL,         10, 10);
 		assignItemRect(CURSED_BALL_AWAY,    10, 10);
 		assignItemRect(ARMOR_ONI,           14, 13);
 		assignItemRect(STRAW_DOLL,          11, 13);
 		assignItemRect(BURST_BALL,          13,  8);
+		assignItemRect(KANABO,              15, 15);
 	}
 
 	//Cram Dungeon: the Kitsune
 	public static final int KITSUNE_TAIL        = CUST+5;
 	public static final int ARMOR_KITSUNE       = CUST+6;
 	public static final int TUFT_OF_FUR         = CUST+7;
+	public static final int IRON_FAN            = CUST+9;
+	public static final int OFFERING_COIN       = CUST+10;
 	//the tail in the colors of every monster, in the order of com.cramdungeon.kitsune.Shape
 	public static final int KITSUNE_TAILS       = CUST+16;
 	//the same, but it's tired of being that
-	public static final int KITSUNE_TAILS_TIRED = CUST+64;
+	public static final int KITSUNE_TAILS_TIRED = CUST+80;
 	static {
 		assignItemRect(KITSUNE_TAIL,        14, 14);
 		assignItemRect(ARMOR_KITSUNE,       14, 13);
 		assignItemRect(TUFT_OF_FUR,         14, 10);
-		for (int i = 0; i < 40; i++) {
+		assignItemRect(IRON_FAN,            15, 14);
+		assignItemRect(OFFERING_COIN,       11, 11);
+		for (int i = 0; i < 49; i++) {
 			assignItemRect(KITSUNE_TAILS + i, 14, 14);
 			assignItemRect(KITSUNE_TAILS_TIRED + i, 16, 16);
 		}

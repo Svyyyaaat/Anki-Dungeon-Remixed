@@ -646,7 +646,8 @@ public abstract class Char extends Actor {
 			defStat = INFINITE_EVASION;
 		}
 
-		if (defStat < INFINITE_EVASION && KitsuneHooks.blocks(defender, magic)){
+		if (defStat < INFINITE_EVASION
+				&& (KitsuneHooks.blocks(defender, magic) || KitsuneHooks.goesThrough(defender))){
 			defStat = INFINITE_EVASION;
 		}
 

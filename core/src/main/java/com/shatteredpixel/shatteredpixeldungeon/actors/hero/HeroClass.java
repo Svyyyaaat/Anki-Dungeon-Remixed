@@ -24,6 +24,8 @@ package com.shatteredpixel.shatteredpixeldungeon.actors.hero;
 import com.cramdungeon.Kitsune;
 import com.cramdungeon.Oni;
 import com.cramdungeon.kitsune.BossFace;
+import com.cramdungeon.kitsune.IronFan;
+import com.cramdungeon.kitsune.OfferingCoin;
 import com.cramdungeon.kitsune.RealShape;
 import com.cramdungeon.kitsune.Tail;
 import com.cramdungeon.kitsune.ThatsHer;
@@ -31,6 +33,7 @@ import com.cramdungeon.oni.BallBuff;
 import com.cramdungeon.oni.CursedBall;
 import com.cramdungeon.oni.Dodgeball;
 import com.cramdungeon.oni.KagomeKagome;
+import com.cramdungeon.oni.Kanabo;
 import com.cramdungeon.oni.StrawDoll;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
@@ -292,7 +295,7 @@ public enum HeroClass {
 
 	private static void initOni( Hero hero ) {
 
-		(hero.belongings.weapon = new Dagger()).identify();
+		(hero.belongings.weapon = new Kanabo()).identify();
 
 		CursedBall ball = CursedBall.forNewHero();
 		ball.identify().collect();
@@ -306,16 +309,16 @@ public enum HeroClass {
 
 	private static void initKitsune( Hero hero ) {
 
-		(hero.belongings.weapon = new Dagger()).identify();
+		(hero.belongings.weapon = new IronFan()).identify();
 
 		Tail tail = Tail.forNewHero();
 		tail.identify().collect();
 
-		ThrowingStone stones = new ThrowingStone();
-		stones.identify().collect();
+		OfferingCoin coins = new OfferingCoin();
+		coins.identify().collect();
 
 		Dungeon.quickslot.setSlot(0, tail);
-		Dungeon.quickslot.setSlot(1, stones);
+		Dungeon.quickslot.setSlot(1, coins);
 
 		new PotionOfLevitation().identify();
 		new ScrollOfTransmutation().identify();
@@ -405,7 +408,7 @@ public enum HeroClass {
 		if (DeviceCompat.isDebug()) return true;
 
 		switch (this){
-			case WARRIOR: case ONI: case KITSUNE: default:
+			case WARRIOR: default:
 				return true;
 			case MAGE:
 				return Badges.isUnlocked(Badges.Badge.UNLOCK_MAGE);
@@ -417,6 +420,10 @@ public enum HeroClass {
 				return Badges.isUnlocked(Badges.Badge.UNLOCK_DUELIST);
 			case CLERIC:
 				return Badges.isUnlocked(Badges.Badge.UNLOCK_CLERIC);
+			case ONI:
+				return Badges.isUnlocked(Badges.Badge.UNLOCK_ONI);
+			case KITSUNE:
+				return Badges.isUnlocked(Badges.Badge.UNLOCK_KITSUNE);
 		}
 	}
 	

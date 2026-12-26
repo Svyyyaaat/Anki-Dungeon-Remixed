@@ -1883,7 +1883,8 @@ public class Hero extends Char {
 			path = null;
 
 			if (Actor.findChar( target ) == null) {
-				if (Dungeon.level.passable[target] || Dungeon.level.avoid[target]) {
+				if (Dungeon.level.passable[target] || Dungeon.level.avoid[target]
+						|| KitsuneHooks.fliesInto(this, target)) {
 					step = target;
 				}
 				if (walkingToVisibleTrapInFog
@@ -1902,7 +1903,8 @@ public class Hero extends Char {
 			else if (path.getLast() != target)
 				newPath = true;
 			else {
-				if (!Dungeon.level.passable[path.get(0)] || Actor.findChar(path.get(0)) != null) {
+				if (!Dungeon.level.passable[path.get(0)] && !KitsuneHooks.fliesInto(this, path.get(0))
+						|| Actor.findChar(path.get(0)) != null) {
 					newPath = true;
 				}
 			}
@@ -1915,7 +1917,7 @@ public class Hero extends Char {
 				boolean[] m = Dungeon.level.mapped;
 				boolean[] passable = new boolean[len];
 				for (int i = 0; i < len; i++) {
-					passable[i] = p[i] && (v[i] || m[i]);
+					passable[i] = (p[i] || KitsuneHooks.fliesInto(this, i)) && (v[i] || m[i]);
 				}
 
 				PathFinder.Path newpath = Dungeon.findPath(this, target, passable, fieldOfView, true);
@@ -2017,6 +2019,7 @@ public class Hero extends Char {
 		//TODO perhaps only trigger this if hero is already adjacent? reducing mistaps
 		} else if (Dungeon.level instanceof MiningLevel &&
 					belongings.getItem(Pickaxe.class) != null &&
+					!KitsuneHooks.fliesInto(this, cell) &&
 				(Dungeon.level.map[cell] == Terrain.WALL
 						|| Dungeon.level.map[cell] == Terrain.WALL_DECO
 						|| Dungeon.level.map[cell] == Terrain.MINE_CRYSTAL

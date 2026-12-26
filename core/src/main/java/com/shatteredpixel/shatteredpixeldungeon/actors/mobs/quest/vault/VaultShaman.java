@@ -79,6 +79,18 @@ public class VaultShaman extends Shaman {
 		}
 	}
 
+	//Cram Dungeon: which of the usual shamans has the same curse
+	public Class<? extends Shaman> cursesLike(){
+		switch (type){
+			case 0: case 1: default:
+				return RedShaman.class;
+			case 2: case 3:
+				return BlueShaman.class;
+			case 4:
+				return PurpleShaman.class;
+		}
+	}
+
 	@Override
 	public int damageRoll() {
 		//buff to melee damage, equal to a brute (no rage), as shamans are otherwise weak in melee

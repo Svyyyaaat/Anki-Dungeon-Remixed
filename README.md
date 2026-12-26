@@ -125,6 +125,10 @@ screen follows the phone's language (`android/src/main/res/values-*/cram_strings
 A class of her own, next to the original six. Cursed things don't scare her: she
 can always take them off again. And she has a ball that curses whoever it hits.
 
+- She is unlocked by equipping something cursed.
+- Her weapon is the *kanabo*, an iron club. It hits harder than any other starting weapon
+  (1–13), but misses more often. Quick right answers make up for most of that, and so do
+  enemies that her ball has stunned.
 - Throwing the ball takes no turn, but asks a card like any other attack. It lands
   next to whoever it hit. She can pick it up like any thrown weapon, otherwise it
   returns by itself after 50 turns.
@@ -149,13 +153,17 @@ can always take them off again. And she has a ball that curses whoever it hits.
 A small god whose village is long gone. She turns into the monsters she kills, and
 her fox tail sticks out of every one of them.
 
+- She is unlocked by defeating 5 different kinds of monsters in one game.
+- Her weapon is the *iron fan*. It's weaker than a sword (1–8) but faster, and many monsters
+  do something extra with every hit. She also throws *offering coins*, which don't get
+  stuck in enemies and take no time to pick up.
 - The tail is an item with 3 charges. It levels up the more it is used, like the Rogue's
   cloak, and holds up to 10 then. It remembers the last kind of monster she killed.
   Tapping it turns her into that monster at once, until she taps it again or runs out of
   charges. They only come back while she is herself.
 - As a monster she keeps her health, weapon and armor, but gets one thing that the
   monster can do: walk away from hits like a crab, steal like a thief, fly like a bat...
-  There are 40 of them. Some have a button for it, and what is aimed at an enemy asks a
+  There are 49 of them. Some have a button for it, and what is aimed at an enemy asks a
   card.
 - The same monster twice in a row costs twice as much. The tail gets tired of it, and
   falls asleep in its slot until she was something else.

@@ -16,11 +16,15 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Roots;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Splash;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.Chasm;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
@@ -55,6 +59,8 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     private int blockIn;
     /** The eye's beam is ready. */
     boolean charged;
+    /** She's invisible, if she can be. */
+    private boolean unseen = true;
 
     {
         type = buffType.POSITIVE;
@@ -99,6 +105,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         form.shapes.addAll(shapes);
         form.left = KitsuneHooks.turnsPerCharge(hero);
         if (!form.attachTo(hero)) return false;
+        if (form.has(Power.FINE_GEAR)) gearChanged(hero);
 
         puff(hero);
         final boolean moving = KitsuneHooks.changed(hero, form);
@@ -123,6 +130,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     @Override
     public boolean attachTo(Char target) {
         if (!super.attachTo(target)) return false;
+        if (isInvisible()) target.invisible++;
         if (has(Power.FLY)) {
             target.flying = true;
             Buff.detach(target, Roots.class);
@@ -139,9 +147,12 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     @Override
     public void detach() {
         final Char target = this.target;
+        appear();
         super.detach();
         ActionIndicator.clearAction(this);
         Item.updateQuickslot();
+        if (has(Power.FINE_GEAR)) gearChanged(target);
+        if (has(Power.CRYSTAL)) breakCrystal(target.pos);
         if (has(Power.FLY) && target.buff(Levitation.class) == null) {
             target.flying = false;
             if (target.isAlive() && ShatteredPixelDungeon.scene() instanceof GameScene) {
@@ -151,10 +162,47 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         }
     }
 
+    private boolean isInvisible() {
+        return unseen && has(Power.INVISIBLE);
+    }
+
+    private void disappear() {
+        unseen = true;
+        target.invisible++;
+        if (target.sprite != null) target.sprite.add(CharSprite.State.INVISIBLE);
+    }
+
+    /** Everyone can see her again. */
+    void appear() {
+        if (!isInvisible()) return;
+        unseen = false;
+        if (target.invisible > 0) target.invisible--;
+        if (target.invisible == 0 && target.sprite != null) target.sprite.remove(CharSprite.State.INVISIBLE);
+    }
+
+    /** The level of what she has equipped is different now. */
+    private static void gearChanged(Char ch) {
+        ((Hero) ch).updateHT(false);
+        Item.updateQuickslot();
+    }
+
+    /** Only a wisp fits into one. */
+    private static void breakCrystal(int cell) {
+        if (Dungeon.level.map[cell] != Terrain.MINE_CRYSTAL) return;
+        Level.set(cell, Terrain.EMPTY);
+        if (!(ShatteredPixelDungeon.scene() instanceof GameScene)) return;
+        GameScene.updateMap(cell);
+        Splash.at(cell, 0xFFFFFF, 5);
+        Sample.INSTANCE.play(Assets.Sounds.SHATTER);
+        Dungeon.observe();
+    }
+
     /** She lets herself fall: over right away, without landing where she is. */
     void drop() {
         final Char target = this.target;
+        appear();
         target.remove(this);
+        if (has(Power.FINE_GEAR)) gearChanged(target);
         target.flying = false;
         ActionIndicator.clearAction(this);
         if (target.sprite != null) fx(false);
@@ -164,6 +212,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     public void fx(boolean on) {
         if (!(target.sprite instanceof HeroSprite)) return;
         FoxFire.wear(target.sprite, on ? FoxSkin.of(shapes, ((Hero) target).tails) : null);
+        if (on && isInvisible()) target.sprite.add(CharSprite.State.INVISIBLE);
     }
 
     @Override
@@ -189,15 +238,13 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     public boolean act() {
         final Hero hero = (Hero) target;
         if (blockIn > 0) blockIn--;
+        if (has(Power.INVISIBLE) && !unseen && !KitsuneHooks.isSeen(hero)) disappear();
 
         left--;
         final Tail tail = Tail.of(hero);
         if (left <= 0) {
             if (tail == null || !tail.pay(hero, 1)) {
-                GLog.w(Messages.get(this, "over"));
-                hero.interrupt();
-                puff(hero);
-                detach();
+                end("over");
                 return true;
             }
             left += KitsuneHooks.turnsPerCharge(hero);
@@ -208,6 +255,15 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         if (freeTrick || charged || !tricks().isEmpty()) ActionIndicator.refresh();
         spend(TICK);
         return true;
+    }
+
+    /** It's over, and not because she wanted that. */
+    void end(String reason) {
+        final Hero hero = (Hero) target;
+        GLog.w(Messages.get(this, reason));
+        hero.interrupt();
+        puff(hero);
+        detach();
     }
 
     /** Whether she's back on her feet before that many turns are over. */
@@ -407,6 +463,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     private static final String SURPRISE = "surprise";
     private static final String BLOCK_IN = "block_in";
     private static final String CHARGED = "charged";
+    private static final String UNSEEN = "unseen";
 
     @Override
     public void storeInBundle(Bundle bundle) {
@@ -417,6 +474,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         bundle.put(SURPRISE, surprise);
         bundle.put(BLOCK_IN, blockIn);
         bundle.put(CHARGED, charged);
+        bundle.put(UNSEEN, unseen);
     }
 
     @Override
@@ -430,5 +488,6 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         surprise = bundle.getBoolean(SURPRISE);
         blockIn = bundle.getInt(BLOCK_IN);
         charged = bundle.getBoolean(CHARGED);
+        unseen = bundle.getBoolean(UNSEEN);
     }
 }

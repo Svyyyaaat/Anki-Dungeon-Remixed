@@ -40,6 +40,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.wands.CursedWand;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfBlastWave;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Shocking;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
@@ -280,6 +281,28 @@ public final class KitsuneHooks {
         }
     }
 
+    /** Multiplier for how likely a monster drops something. */
+    public static float loot(Hero hero) {
+        return Shifted.can(hero, Power.LUCKIEST) ? 2f
+                : Shifted.can(hero, Power.LUCKIER) ? 1.75f
+                : Shifted.can(hero, Power.LUCKY) ? 1.5f : 1f;
+    }
+
+    /** The extra items she finds are as good as with a ring of wealth of this level. */
+    public static int wealth(Char ch) {
+        return Shifted.can(ch, Power.LUCKIEST) ? 4
+                : Shifted.can(ch, Power.LUCKIER) ? 3
+                : Shifted.can(ch, Power.LUCKY) ? 2 : 0;
+    }
+
+    // --- equipment
+
+    /** How many levels better {@code item} is than it should be. */
+    public static int extraLevel(Item item) {
+        final Hero hero = Dungeon.hero;
+        return Shifted.can(hero, Power.FINE_GEAR) && item.isEquipped(hero) ? 1 : 0;
+    }
+
     // --- cards
 
     /** An exchange with the hero is about to be resolved. {@code result} is null if there was no card to ask. */
@@ -306,6 +329,29 @@ public final class KitsuneHooks {
 
     public static float stealth(Char ch) {
         return Shifted.can(ch, Power.SNEAKY) ? 3f : 0f;
+    }
+
+    /** Whether golden bees think that this is one of them. */
+    public static boolean sameHive(Char ch) {
+        return ch instanceof Friend.Bee || Shifted.can(ch, Power.HIVE);
+    }
+
+    /** She did something that ends invisibility. */
+    public static void dispel(Char ch) {
+        final Shifted form = Shifted.of(ch);
+        if (form != null) form.appear();
+    }
+
+    /** Whether a monster that's awake can see her from where it is now. */
+    static boolean isSeen(Hero hero) {
+        final boolean[] sees = new boolean[Dungeon.level.length()];
+        for (Mob mob : Dungeon.level.mobs) {
+            if (!isEnemy(mob) || mob.state == mob.SLEEPING || mob.state == mob.PASSIVE
+                    || Dungeon.level.distance(mob.pos, hero.pos) > mob.viewDistance) continue;
+            Dungeon.level.updateFieldOfView(mob, sees);
+            if (sees[hero.pos]) return true;
+        }
+        return false;
     }
 
     /** Whether sleeping monsters don't hear her at all. */
@@ -351,6 +397,11 @@ public final class KitsuneHooks {
         final boolean ends = levitation != null && levitation.detachesWithinDelay(turns);
         if (!flies(hero)) return ends;
         return (levitation == null || ends) && hero.buff(Shifted.class).landsWithin(turns);
+    }
+
+    /** Whether she can go into that cell even though it's solid. */
+    public static boolean fliesInto(Hero hero, int cell) {
+        return Dungeon.level.map[cell] == Terrain.MINE_CRYSTAL && Shifted.can(hero, Power.CRYSTAL);
     }
 
     /** She jumps down on purpose. */
@@ -435,6 +486,11 @@ public final class KitsuneHooks {
         final Shifted form = magic ? null : Shifted.of(defender);
         blocked = form != null && form.block();
         return blocked;
+    }
+
+    /** Whether an attack goes right through her. */
+    public static boolean goesThrough(Char defender) {
+        return Shifted.can(defender, Power.GHOSTLY) && Random.Float() < 0.6f;
     }
 
     /** What's shown when she wasn't hit, or null for the usual thing. */
@@ -600,11 +656,18 @@ public final class KitsuneHooks {
         return Math.max(1, (int) Math.round(most * (1 - Math.exp(-damage / (double) most))));
     }
 
-    /** A hero lost health. */
+    /** A hero was hit by something, and lost that much health. */
     public static void hurt(Hero hero, int lost, Object source) {
-        if (lost <= 0 || !is(hero) || !isHit(source)) return;
+        if (!is(hero) || !isHit(source)) return;
         final Char attacker = source instanceof Char ? (Char) source : AnkiCombat.attackerOf(hero);
-        if (!isEnemy(attacker)) return;
+        //even if her armor stopped all of it
+        if (attacker != null && attacker != hero && Shifted.can(hero, Power.GHOSTLY)) {
+            later(() -> {
+                final Shifted form = Shifted.of(hero);
+                if (form != null && form.has(Power.GHOSTLY)) form.end("hit");
+            });
+        }
+        if (lost <= 0 || !isEnemy(attacker)) return;
 
         if (Shifted.can(hero, Power.THORNS) && Dungeon.level.adjacent(hero.pos, attacker.pos)) {
             harm(attacker, round(lost / 2f));

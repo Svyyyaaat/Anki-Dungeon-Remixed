@@ -3,8 +3,10 @@ package com.cramdungeon.kitsune;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.cramdungeon.Kitsune;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalWisp;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CrystalWispSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.MirrorSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.Skin;
 import com.watabou.gltextures.SmartTexture;
@@ -60,7 +62,9 @@ final class FoxSkin {
     }
 
     private static Skin build(String name, Class<? extends Mob> mob, int colors, int tails) {
-        final CharSprite model = Reflection.newInstance(mob).sprite();
+        //wisps come in three colors, her tail doesn't
+        final CharSprite model = mob == CrystalWisp.class ? new CrystalWispSprite.Blue()
+                : Reflection.newInstance(mob).sprite();
         final RectF frame = model.frame();
         final int width = Math.round(frame.width() * model.texture.width);
         final int height = Math.round(frame.height() * model.texture.height);
