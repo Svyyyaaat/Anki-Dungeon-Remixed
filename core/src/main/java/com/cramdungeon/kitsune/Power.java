@@ -43,8 +43,10 @@ enum Power {
     GHOSTLY,
     /** Everything she has equipped is one level better. */
     FINE_GEAR,
-    /** Monsters drop more. */
+    /** Monsters drop more, and something extra like with a ring of wealth. */
     LUCKY,
+    /** The same, but even more. */
+    VERY_LUCKY,
     /** Other bees think she's one of them. */
     HIVE,
     /** Flies through the blacksmith's crystals. */

@@ -901,7 +901,7 @@ public class ItemSpriteSheet {
 		assignItemRect(TUFT_OF_FUR,         14, 10);
 		assignItemRect(IRON_FAN,            15, 14);
 		assignItemRect(OFFERING_COIN,       11, 11);
-		for (int i = 0; i < 46; i++) {
+		for (int i = 0; i < 47; i++) {
 			assignItemRect(KITSUNE_TAILS + i, 14, 14);
 			assignItemRect(KITSUNE_TAILS_TIRED + i, 16, 16);
 		}

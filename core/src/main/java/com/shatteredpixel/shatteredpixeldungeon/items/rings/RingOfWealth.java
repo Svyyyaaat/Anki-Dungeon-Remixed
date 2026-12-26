@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.rings;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -126,7 +127,9 @@ public class RingOfWealth extends Ring {
 
 	
 	public static ArrayList<Item> tryForBonusDrop(Char target, int tries ){
-		int bonus = getBuffedBonus(target, Wealth.class);
+		//Cram Dungeon: a Kitsune can be as lucky without a ring
+		int form = KitsuneHooks.wealth(target);
+		int bonus = getBuffedBonus(target, Wealth.class) + form;
 
 		if (bonus <= 0) return null;
 
@@ -160,6 +163,8 @@ public class RingOfWealth extends Ring {
 						equipBonus += Math.min(w.buffedLvl(), 2);
 					}
 				}
+				//that counts like another ring
+				equipBonus = Math.max(equipBonus, form) + Math.min(Math.min(equipBonus, form), 2);
 
 				Item i;
 				do {

@@ -283,7 +283,12 @@ public final class KitsuneHooks {
 
     /** Multiplier for how likely a monster drops something. */
     public static float loot(Hero hero) {
-        return Shifted.can(hero, Power.LUCKY) ? 1.5f : 1f;
+        return Shifted.can(hero, Power.VERY_LUCKY) ? 2f : Shifted.can(hero, Power.LUCKY) ? 1.5f : 1f;
+    }
+
+    /** The extra items she finds are as good as with a ring of wealth of this level. */
+    public static int wealth(Char ch) {
+        return Shifted.can(ch, Power.VERY_LUCKY) ? 4 : Shifted.can(ch, Power.LUCKY) ? 2 : 0;
     }
 
     // --- equipment

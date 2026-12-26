@@ -10,6 +10,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Bee;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Brute;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CausticSlime;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Crab;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalMimic;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalWisp;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM200;
@@ -111,7 +112,8 @@ public enum Shape {
     MIMIC(Mimic.class, Power.LUCKY),
     BEE(Bee.class, Power.FLY, Power.HIVE, Power.BEE),
     WISP(CrystalWisp.class, Power.FLY, Power.CRYSTAL, Power.LASER),
-    GNOLL_GUARD(GnollGuard.class, Power.FIRST_HIT, Power.REACH);
+    GNOLL_GUARD(GnollGuard.class, Power.FIRST_HIT, Power.REACH),
+    CRYSTAL_MIMIC(CrystalMimic.class, Power.VERY_LUCKY);
 
     private static final Map<Class<?>, Shape> BY_MOB = new HashMap<>();
 
