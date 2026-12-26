@@ -7,10 +7,9 @@ For Android, with the Android SDK installed:
 ./gradlew :android:assembleDebug
 ```
 
-The APK lands in `android/build/outputs/apk/debug/`. It is signed with the shared test key in
-`android/ci-debug.keystore`, which is not meant for the Play Store. The releases use the same key and the
-same package name, because Android only updates a game (and keeps its saves) if both stay the same. Run
-the rule tests with `./gradlew :core:test`.
+The APK lands in `android/build/outputs/apk/debug/`. It is signed with the public test key in
+`android/ci-debug.keystore`, so it doesn't install over a release, see [Signing](#signing). Run the rule
+tests with `./gradlew :core:test`.
 
 For a computer, `./gradlew :desktop:debug` starts the game (needs Java 17 or newer), and
 `./gradlew :desktop:jpackageImage` makes a folder with the game and its own Java in
@@ -32,6 +31,28 @@ The files of a release always have the same names, since the game and the README
 *Android update check* installs an old version on an emulator, lets it find the newest release and installs
 that over it. The game leaves downloading to the browser on phones: with the permission to install apps
 (`REQUEST_INSTALL_PACKAGES`), Play Protect may block it as harmful.
+
+## Signing
+
+Android only installs an update over a game (and keeps its saves) if both have the same key. The releases
+and the APKs of the *Android build* workflow are signed with a private key, which is in the repository
+secret `ANDROID_SIGNING_KEY`. Without that secret the workflow uses the public test key, and *Release*
+stops.
+
+Earlier builds had the public key. `android/sign.sh` makes the public key vouch for the private one, so the
+game still installs over those builds and keeps their saves. From then on, phones with Android 9 or newer
+only accept the private key. Older ones can't change keys and still go by the public one. *Android signing
+check* tries all of that on emulators, with a key made up for it.
+
+This makes such a key, for 30 years:
+
+```
+openssl req -x509 -newkey rsa:4096 -sha256 -nodes -days 10950 -subj "/CN=Cram Dungeon" -keyout cram-dungeon-key.txt -out cram-dungeon-key.txt
+```
+
+The whole text of the file is the secret. Keep the file somewhere safe and never commit it: GitHub doesn't
+show a secret again, and without the key nobody can update the game any more. Players would have to delete
+it with their saves and install it anew.
 
 ## Code map
 

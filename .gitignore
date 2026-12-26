@@ -21,3 +21,6 @@ local.properties
 
 # python
 __pycache__/
+
+# the private signing key
+cram-dungeon-key.txt

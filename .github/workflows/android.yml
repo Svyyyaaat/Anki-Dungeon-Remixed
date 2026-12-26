@@ -32,13 +32,20 @@ jobs:
       - name: Build APK
         run: ./gradlew --no-daemon :android:assembleDebug
 
-      - name: Name the APK
+      - name: Sign and name the APK
         id: apk
+        env:
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
         run: |
           version=$(grep -oP "appVersionName = '\K[^']+" build.gradle)
           tag="v${version}-cram.${GITHUB_RUN_NUMBER}"
           mkdir -p out
-          cp android/build/outputs/apk/debug/android-debug.apk "out/CramDungeon-${tag}.apk"
+          if [ -n "$ANDROID_SIGNING_KEY" ]; then
+            android/sign.sh android/build/outputs/apk/debug/android-debug.apk "out/CramDungeon-${tag}.apk"
+          else
+            echo "::warning::There's no secret ANDROID_SIGNING_KEY, so this has the public test key, see docs/BUILDING.md"
+            cp android/build/outputs/apk/debug/android-debug.apk "out/CramDungeon-${tag}.apk"
+          fi
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
@@ -60,5 +67,5 @@ jobs:
             Test build from ${{ github.sha }}. Not for general use yet.
 
             - Needs AnkiDroid with at least one deck; the game asks for access on the first card.
-            - Signed with a shared test key: it installs over earlier test builds, but not over a Play Store version.
+            - It installs over earlier builds and releases from here, but not over a Play Store version.
             - Based on Shattered Pixel Dungeon (GPLv3); source is this repository.

@@ -26,8 +26,8 @@ android {
         buildConfigField "String", "ISSUES_URL", '"' + appIssuesUrl + '"'
     }
 
-    // test builds are all signed with the committed shared key, so each one
-    // installs over the last; not for Play Store releases
+    // test builds are all signed with the committed shared key, so each one installs over the last;
+    // the builds people get are signed again with a private one, see sign.sh
     signingConfigs {
         sharedTest {
             storeFile file('ci-debug.keystore')

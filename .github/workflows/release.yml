@@ -20,6 +20,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Is there a key to sign it with?
+        env:
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: |
+          if [ -z "$ANDROID_SIGNING_KEY" ]; then
+            echo "::error::The secret ANDROID_SIGNING_KEY is missing, see Signing in docs/BUILDING.md"
+            exit 1
+          fi
+
       - name: Is this version new?
         id: version
         env:
@@ -35,6 +44,7 @@ jobs:
   android:
     needs: version
     uses: ./.github/workflows/android.yml
+    secrets: inherit
 
   desktop:
     needs: version
