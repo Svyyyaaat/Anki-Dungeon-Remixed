@@ -33,6 +33,10 @@ returns to the question with the clock carrying on where it stopped, and on the
 question side it undoes the last bury/suspend. Buries and suspends are only sent
 to AnkiDroid once the card is graded, since AnkiDroid can't undo them.
 
+The arrows next to the journal, in the top right corner, sync Anki without leaving the
+game (Android; on a computer it happens by itself). AnkiDroid allows that every 2 minutes, and on
+mobile data only with **Allow sync on metered connections** turned on in its settings.
+
 ### Images and audio
 
 AnkiDroid doesn't let other apps read its media, so the game keeps its own copy.

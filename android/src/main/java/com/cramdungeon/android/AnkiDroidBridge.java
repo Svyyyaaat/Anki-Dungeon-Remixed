@@ -463,9 +463,10 @@ public class AnkiDroidBridge implements AnkiPlatform {
     private static final long SYNC_PAUSE_MS = 2 * 60_000;
 
     private static final long BUSY_MS = 9_000;
+    private static final long NOTHING_OPENED_MS = 4_000;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private volatile boolean syncing;
     private long lastSync; // io thread only
+    private boolean syncing; // ui thread only
     private Runnable whenBack; // ui thread only
 
     /** What the collection says about syncing. */
@@ -512,12 +513,19 @@ public class AnkiDroidBridge implements AnkiPlatform {
                     stayBusy(SystemClock.uptimeMillis() + BUSY_MS);
                     io.execute(() -> {
                         SyncResult result = syncResult(before);
-                        syncing = false;
                         post(() -> onDone.accept(result));
+                        // the pictures and sounds start a moment after the cards are done
+                        ui.postDelayed(() -> syncing = false, 1_000);
                     });
                 };
                 try {
                     activity.startActivity(intent);
+                    // a phone that doesn't let the game open other apps may say nothing at all
+                    ui.postDelayed(() -> {
+                        if (activity.hasWindowFocus()) {
+                            inFront();
+                        }
+                    }, NOTHING_OPENED_MS);
                 } catch (RuntimeException e) {
                     Log.w(TAG, "AnkiDroid took no sync request", e);
                     whenBack = null;
@@ -528,12 +536,13 @@ public class AnkiDroidBridge implements AnkiPlatform {
         });
     }
 
-    /** The game is in front again. */
-    public void onResume() {
+    /** The game is in front (again). */
+    public void inFront() {
         StillPicture.hideWhenDrawn(activity);
         if (whenBack != null) {
-            whenBack.run();
+            Runnable then = whenBack;
             whenBack = null;
+            then.run();
         }
     }
 
@@ -567,8 +576,11 @@ public class AnkiDroidBridge implements AnkiPlatform {
                 .isActiveNetworkMetered()) {
             return SyncResult.MOBILE_DATA;
         }
+        if (!done) {
+            return SyncResult.FAILED;
+        }
         lastSync = System.currentTimeMillis();
-        return done ? SyncResult.DONE : SyncResult.FAILED;
+        return SyncResult.DONE;
     }
 
     @SuppressWarnings("deprecation") // the replacement needs Android 6
