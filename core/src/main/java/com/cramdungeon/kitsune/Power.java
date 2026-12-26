@@ -45,8 +45,12 @@ enum Power {
     FINE_GEAR,
     /** Monsters drop more, and something extra like with a ring of wealth. */
     LUCKY,
-    /** The same, but even more. */
-    VERY_LUCKY,
+    /** The same, but more. */
+    LUCKIER,
+    /** Even more. */
+    LUCKIEST,
+    /** Nobody notices her until she attacks. */
+    HIDDEN,
     /** Other bees think she's one of them. */
     HIVE,
     /** Flies through the blacksmith's crystals. */

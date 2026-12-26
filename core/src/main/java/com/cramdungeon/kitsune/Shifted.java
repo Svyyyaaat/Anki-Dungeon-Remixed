@@ -58,6 +58,8 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     private int blockIn;
     /** The eye's beam is ready. */
     boolean charged;
+    /** Nobody has noticed her yet, if she can hide at all. */
+    private boolean unnoticed = true;
 
     {
         type = buffType.POSITIVE;
@@ -127,6 +129,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     @Override
     public boolean attachTo(Char target) {
         if (!super.attachTo(target)) return false;
+        if (isHidden()) target.invisible++;
         if (has(Power.FLY)) {
             target.flying = true;
             Buff.detach(target, Roots.class);
@@ -143,6 +146,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     @Override
     public void detach() {
         final Char target = this.target;
+        stopHiding();
         super.detach();
         ActionIndicator.clearAction(this);
         Item.updateQuickslot();
@@ -155,6 +159,15 @@ public class Shifted extends Buff implements ActionIndicator.Action {
                 Dungeon.level.occupyCell(target);
             }
         }
+    }
+
+    boolean isHidden() {
+        return unnoticed && has(Power.HIDDEN);
+    }
+
+    void stopHiding() {
+        if (isHidden() && target.invisible > 0) target.invisible--;
+        unnoticed = false;
     }
 
     /** The level of what she has equipped is different now. */
@@ -177,6 +190,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     /** She lets herself fall: over right away, without landing where she is. */
     void drop() {
         final Char target = this.target;
+        stopHiding();
         target.remove(this);
         if (has(Power.FINE_GEAR)) gearChanged(target);
         target.flying = false;
@@ -424,6 +438,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         if (has(Power.BLOCK)) {
             text.append("\n\n").append(blockIn > 0 ? Messages.get(this, "block_in", blockIn) : Messages.get(this, "can_block"));
         }
+        if (has(Power.HIDDEN)) text.append("\n\n").append(Messages.get(this, unnoticed ? "hidden" : "seen"));
         if (charged) text.append("\n\n").append(Messages.get(this, "charged"));
         text.append("\n\n").append(Messages.get(this, "left", Math.max(1, Math.round(left))));
         return text.toString();
@@ -437,6 +452,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
     private static final String SURPRISE = "surprise";
     private static final String BLOCK_IN = "block_in";
     private static final String CHARGED = "charged";
+    private static final String UNNOTICED = "unnoticed";
 
     @Override
     public void storeInBundle(Bundle bundle) {
@@ -447,6 +463,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         bundle.put(SURPRISE, surprise);
         bundle.put(BLOCK_IN, blockIn);
         bundle.put(CHARGED, charged);
+        bundle.put(UNNOTICED, unnoticed);
     }
 
     @Override
@@ -460,5 +477,6 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         surprise = bundle.getBoolean(SURPRISE);
         blockIn = bundle.getInt(BLOCK_IN);
         charged = bundle.getBoolean(CHARGED);
+        unnoticed = bundle.getBoolean(UNNOTICED);
     }
 }

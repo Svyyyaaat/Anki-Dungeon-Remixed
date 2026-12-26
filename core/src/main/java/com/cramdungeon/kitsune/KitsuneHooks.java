@@ -47,6 +47,7 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.MissileSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.TenguSprite;
+import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.BArray;
@@ -283,12 +284,16 @@ public final class KitsuneHooks {
 
     /** Multiplier for how likely a monster drops something. */
     public static float loot(Hero hero) {
-        return Shifted.can(hero, Power.VERY_LUCKY) ? 2f : Shifted.can(hero, Power.LUCKY) ? 1.5f : 1f;
+        return Shifted.can(hero, Power.LUCKIEST) ? 2f
+                : Shifted.can(hero, Power.LUCKIER) ? 1.75f
+                : Shifted.can(hero, Power.LUCKY) ? 1.5f : 1f;
     }
 
     /** The extra items she finds are as good as with a ring of wealth of this level. */
     public static int wealth(Char ch) {
-        return Shifted.can(ch, Power.VERY_LUCKY) ? 4 : Shifted.can(ch, Power.LUCKY) ? 2 : 0;
+        return Shifted.can(ch, Power.LUCKIEST) ? 4
+                : Shifted.can(ch, Power.LUCKIER) ? 3
+                : Shifted.can(ch, Power.LUCKY) ? 2 : 0;
     }
 
     // --- equipment
@@ -330,6 +335,21 @@ public final class KitsuneHooks {
     /** Whether golden bees think that this is one of them. */
     public static boolean sameHive(Char ch) {
         return ch instanceof Friend.Bee || Shifted.can(ch, Power.HIVE);
+    }
+
+    /** How much of {@code ch.invisible} is only a form that nobody notices. She isn't see-through then. */
+    public static int hidden(Char ch) {
+        final Shifted form = Shifted.of(ch);
+        return form != null && form.isHidden() ? 1 : 0;
+    }
+
+    /** She did something that would end invisibility. */
+    public static void noticed(Char ch) {
+        final Shifted form = Shifted.of(ch);
+        if (form == null || !form.isHidden()) return;
+        form.stopHiding();
+        GLog.w(Messages.get(form, "noticed"));
+        BuffIndicator.refreshHero();
     }
 
     /** Whether sleeping monsters don't hear her at all. */

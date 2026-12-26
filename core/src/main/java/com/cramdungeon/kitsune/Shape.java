@@ -15,12 +15,14 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalWisp;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM200;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM201;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.EbonyMimic;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Elemental;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Ghoul;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Gnoll;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollGuard;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GoldenMimic;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Golem;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Guard;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.HermitCrab;
@@ -113,7 +115,9 @@ public enum Shape {
     BEE(Bee.class, Power.FLY, Power.HIVE, Power.BEE),
     WISP(CrystalWisp.class, Power.FLY, Power.CRYSTAL, Power.LASER),
     GNOLL_GUARD(GnollGuard.class, Power.FIRST_HIT, Power.REACH),
-    CRYSTAL_MIMIC(CrystalMimic.class, Power.VERY_LUCKY);
+    CRYSTAL_MIMIC(CrystalMimic.class, Power.LUCKIEST),
+    GOLDEN_MIMIC(GoldenMimic.class, Power.LUCKIER),
+    EBONY_MIMIC(EbonyMimic.class, Power.LUCKY, Power.HIDDEN, Power.SNEAKY);
 
     private static final Map<Class<?>, Shape> BY_MOB = new HashMap<>();
 

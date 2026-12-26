@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
@@ -76,7 +77,7 @@ public class TimeStasis extends FlavourBuff {
 		if (on) target.sprite.add( CharSprite.State.PARALYSED );
 		else {
 			if (target.paralysed == 0) target.sprite.remove( CharSprite.State.PARALYSED );
-			if (target.invisible == 0) target.sprite.remove( CharSprite.State.INVISIBLE );
+			if (target.invisible <= KitsuneHooks.hidden(target)) target.sprite.remove( CharSprite.State.INVISIBLE );
 		}
 	}
 
