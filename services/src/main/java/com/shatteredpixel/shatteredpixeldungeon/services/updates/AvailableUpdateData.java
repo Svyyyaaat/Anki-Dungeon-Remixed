@@ -28,6 +28,14 @@ public class AvailableUpdateData {
 
 	public String desc;
 
+	//the page of the update
 	public String URL;
+
+	//what to download for this device, null if there is nothing for it
+	public String fileName;
+	public String fileURL;
+	public long fileSize;
+	//in hex, null if unknown
+	public String fileSHA256;
 
 }

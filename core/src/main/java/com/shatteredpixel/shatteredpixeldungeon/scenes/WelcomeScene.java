@@ -205,7 +205,7 @@ public class WelcomeScene extends PixelScene {
 				message += "\n\n" + Messages.get(this, "update_msg");
 			} else {
 				//TODO: change the messages here in accordance with the type of patch.
-				message = Messages.get(this, "patch_intro");
+				message = Messages.get(this, "patch_intro").replace("Shattered Pixel Dungeon", "Cram Dungeon");
 				message += "\n";
 				message += "\n" + Messages.get(this, "patch_bugfixes");
 				message += "\n" + Messages.get(this, "patch_translations");

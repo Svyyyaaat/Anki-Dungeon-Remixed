@@ -43,12 +43,14 @@ import com.badlogic.gdx.backends.android.AndroidEventListener;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.PixmapPacker;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
+import com.cramdungeon.android.UpdateFile;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.watabou.noosa.Game;
 import com.watabou.utils.PlatformSupport;
 import com.watabou.utils.RectF;
 
+import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
@@ -354,6 +356,18 @@ public class AndroidPlatformSupport extends PlatformSupport {
 		} catch (Exception e) {
 			return null;
 		}
+	}
+
+	//Cram Dungeon: updates of the game
+
+	@Override
+	public File updateFolder() {
+		return UpdateFile.folder(AndroidLauncher.instance);
+	}
+
+	@Override
+	public boolean openUpdate( File file ) {
+		return UpdateFile.install(AndroidLauncher.instance, file);
 	}
 
 	/* FONT SUPPORT */

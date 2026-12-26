@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.cramdungeon.GameUpdate;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
@@ -32,7 +33,6 @@ import com.shatteredpixel.shatteredpixeldungeon.effects.BannerSprites;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Fireball;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Languages;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
-import com.shatteredpixel.shatteredpixeldungeon.services.updates.AvailableUpdateData;
 import com.shatteredpixel.shatteredpixeldungeon.services.updates.Updates;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
@@ -41,7 +41,6 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
-import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndSettings;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndVictoryCongrats;
 import com.watabou.glwrap.Blending;
@@ -49,6 +48,7 @@ import com.watabou.input.PointerEvent;
 import com.watabou.noosa.BitmapText;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.PointerArea;
 import com.watabou.noosa.audio.Music;
@@ -72,6 +72,8 @@ public class TitleScene extends PixelScene {
 	private StyledButton btnChanges;
 	private StyledButton btnSettings;
 	private StyledButton btnAbout;
+	//Cram Dungeon: instead of the news. Null where the game can't look for updates
+	private StyledButton btnUpdate;
 
 	private BitmapText version;
 	private IconButton btnFade;
@@ -187,9 +189,21 @@ public class TitleScene extends PixelScene {
 		btnJournal.icon(Icons.get(Icons.JOURNAL));
 		add(btnJournal);
 
-		btnChanges = new ChangesButton(GREY_TR, Messages.get(this, "changes"));
+		btnChanges = new StyledButton(GREY_TR, Messages.get(this, "changes")){
+			@Override
+			protected void onClick() {
+				ChangesScene.changesSelected = 0;
+				ShatteredPixelDungeon.switchNoFade( ChangesScene.class );
+			}
+		};
 		btnChanges.icon(Icons.get(Icons.CHANGES));
 		add(btnChanges);
+
+		if (GameUpdate.supported()){
+			btnUpdate = new UpdateButton(GREY_TR, Messages.get(GameUpdate.class, "button"));
+			btnUpdate.icon(Icons.get(Icons.NEWS));
+			add(btnUpdate);
+		}
 
 		btnSettings = new SettingsButton(GREY_TR, Messages.get(this, "settings"));
 		add(btnSettings);
@@ -214,10 +228,10 @@ public class TitleScene extends PixelScene {
 		if (landscape()) {
 			btnPlay.setRect(btnAreaLeft, insets.top + topRegion+GAP, buttonAreaWidth, BTN_HEIGHT);
 			align(btnPlay);
-			//Cram Dungeon: no news feed, so the top row has two buttons
 			float third = (float) (Math.floor(buttonAreaWidth/3f)-1);
-			btnRankings.setRect(btnPlay.left(), btnPlay.bottom()+ GAP, (buttonAreaWidth/2f)-1, BTN_HEIGHT);
+			btnRankings.setRect(btnPlay.left(), btnPlay.bottom()+ GAP, btnUpdate != null ? third : (buttonAreaWidth/2f)-1, BTN_HEIGHT);
 			btnJournal.setRect(btnRankings.right()+2, btnRankings.top(), btnRankings.width(), BTN_HEIGHT);
+			if (btnUpdate != null) btnUpdate.setRect(btnJournal.right()+2, btnRankings.top(), third, BTN_HEIGHT);
 			btnSettings.setRect(btnRankings.left(), btnRankings.bottom() + GAP, third, BTN_HEIGHT);
 			btnChanges.setRect(btnSettings.right()+2, btnSettings.top(), third, BTN_HEIGHT);
 			btnAbout.setRect(btnChanges.right()+2, btnSettings.top(), third, BTN_HEIGHT);
@@ -226,13 +240,13 @@ public class TitleScene extends PixelScene {
 			align(btnPlay);
 			btnRankings.setRect(btnPlay.left(), btnPlay.bottom()+ GAP, (btnPlay.width()/2)-1, BTN_HEIGHT);
 			btnJournal.setRect(btnRankings.right()+2, btnRankings.top(), btnRankings.width(), BTN_HEIGHT);
-			//Cram Dungeon: no news feed, so About gets the last row to itself
 			btnSettings.setRect(btnRankings.left(), btnRankings.bottom()+ GAP, btnRankings.width(), BTN_HEIGHT);
 			btnChanges.setRect(btnSettings.right()+2, btnSettings.top(), btnSettings.width(), BTN_HEIGHT);
-			btnAbout.setRect(btnSettings.left(), btnSettings.bottom()+GAP, btnPlay.width(), BTN_HEIGHT);
+			btnAbout.setRect(btnSettings.left(), btnSettings.bottom()+GAP, btnUpdate != null ? btnSettings.width() : btnPlay.width(), BTN_HEIGHT);
+			if (btnUpdate != null) btnUpdate.setRect(btnAbout.right()+2, btnAbout.top(), btnAbout.width(), BTN_HEIGHT);
 		}
 
-		version = new BitmapText( "v" + Game.version, pixelFont);
+		version = new BitmapText( "v" + GameUpdate.version(), pixelFont);
 		version.measure();
 		version.hardlight( 0x888888 );
 		version.x = insets.left + w - version.width() - (DeviceCompat.isDesktop() ? 4 : 8);
@@ -317,6 +331,10 @@ public class TitleScene extends PixelScene {
 		btnChanges.alpha(alpha);
 		btnSettings.alpha(alpha);
 		btnAbout.alpha(alpha);
+		if (btnUpdate != null){
+			btnUpdate.enable(alpha != 0);
+			btnUpdate.alpha(alpha);
+		}
 
 		version.alpha(alpha);
 		btnFade.icon().alpha(alpha);
@@ -337,14 +355,16 @@ public class TitleScene extends PixelScene {
 		return fb;
 	}
 
-	private static class ChangesButton extends StyledButton {
+	//Cram Dungeon: looks for a newer version when it's pressed, and shows it when there is one
+	private static class UpdateButton extends StyledButton {
 
-		public ChangesButton( Chrome.Type type, String label ){
+		public UpdateButton( Chrome.Type type, String label ){
 			super(type, label);
 			if (SPDSettings.updates()) Updates.checkForUpdate();
 		}
 
-		boolean updateShown = false;
+		private boolean updateShown = false;
+		private boolean offered = false;
 
 		@Override
 		public void update() {
@@ -357,38 +377,28 @@ public class TitleScene extends PixelScene {
 
 			if (updateShown){
 				textColor(ColorMath.interpolate( 0xFFFFFF, Window.SHPX_COLOR, 0.5f + (float)Math.sin(Game.timeTotal*5)/2f));
+
+				//not on top of another window
+				if (!offered && active && ShatteredPixelDungeon.scene() instanceof TitleScene
+						&& !((TitleScene) ShatteredPixelDungeon.scene()).hasWindow()){
+					offered = true;
+					GameUpdate.offerOnce();
+				}
 			}
 		}
 
 		@Override
 		protected void onClick() {
-			if (Updates.updateAvailable()){
-				AvailableUpdateData update = Updates.updateData();
-
-				ShatteredPixelDungeon.scene().addToFront( new WndOptions(
-						Icons.get(Icons.CHANGES),
-						update.versionName == null ? Messages.get(this,"title") : Messages.get(this,"versioned_title", update.versionName),
-						update.desc == null ? Messages.get(this,"desc") : update.desc,
-						Messages.get(this,"update"),
-						Messages.get(this,"changes")
-				) {
-					@Override
-					protected void onSelect(int index) {
-						if (index == 0) {
-							Updates.launchUpdate(Updates.updateData());
-						} else if (index == 1){
-							ChangesScene.changesSelected = 0;
-							ShatteredPixelDungeon.switchNoFade( ChangesScene.class );
-						}
-					}
-				});
-
-			} else {
-				ChangesScene.changesSelected = 0;
-				ShatteredPixelDungeon.switchNoFade( ChangesScene.class );
-			}
+			GameUpdate.check();
 		}
 
+	}
+
+	private boolean hasWindow(){
+		for (Gizmo g : members){
+			if (g instanceof Window) return true;
+		}
+		return false;
 	}
 
 	private static class SettingsButton extends StyledButton {

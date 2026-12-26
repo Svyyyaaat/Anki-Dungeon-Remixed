@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
 import com.cramdungeon.AnkiSync;
+import com.cramdungeon.GameUpdate;
 import com.cramdungeon.SyncButton;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -97,7 +98,7 @@ public class MenuPane extends Component {
 		versionOverflowBG = new NinePatch(bg.texture, 1, 22, 6, 8, 3, 0, 2, 0);
 		add(versionOverflowBG);
 
-		version = new BitmapText( "v" + Game.version , PixelScene.pixelFont);
+		version = new BitmapText( "v" + GameUpdate.version(), PixelScene.pixelFont);
 		version.hardlight( 0xCACFC2 );
 		add(version);
 
@@ -185,7 +186,6 @@ public class MenuPane extends Component {
 		version.measure();
 
 		float rightMargin = DeviceCompat.isDesktop() ? 1 : 8;
-		if (DeviceCompat.isDebug()) rightMargin = 1; //don't care about hiding 'indev'
 		float overFlow = version.width()-(bg.width()-4-rightMargin);
 		if (overFlow >= 1){
 			version.x = x + 2 - overFlow;

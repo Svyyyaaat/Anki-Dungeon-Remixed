@@ -27,12 +27,14 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.PixmapPacker;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
+import com.cramdungeon.desktop.Downloads;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.watabou.input.ControllerHandler;
 import com.watabou.noosa.Game;
 import com.watabou.utils.PlatformSupport;
 import com.watabou.utils.Point;
 
+import java.io.File;
 import java.util.HashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -102,6 +104,18 @@ public class DesktopPlatformSupport extends PlatformSupport {
 	public boolean supportsVibration() {
 		//only supports vibration via controller
 		return ControllerHandler.vibrationSupported();
+	}
+
+	//Cram Dungeon: updates go to where browsers put them, the player unpacks them from there
+
+	@Override
+	public File updateFolder() {
+		return Downloads.folder();
+	}
+
+	@Override
+	public boolean openUpdate( File file ) {
+		return Downloads.show(file);
 	}
 
 	/* FONT SUPPORT */

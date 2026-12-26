@@ -32,6 +32,7 @@ import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.watabou.input.ControllerHandler;
 import com.watabou.noosa.Game;
 
+import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
@@ -78,6 +79,16 @@ public abstract class PlatformSupport {
 
 	public void setHonorSilentSwitch( boolean value ){
 		//does nothing by default
+	}
+
+	//where a downloaded update of the game goes, or null if this platform has no use for one
+	public File updateFolder(){
+		return null;
+	}
+
+	//starts installing a downloaded update, or shows the file. Returns false if that isn't possible
+	public boolean openUpdate( File file ){
+		return false;
 	}
 
 	public boolean openURI( String uri ){

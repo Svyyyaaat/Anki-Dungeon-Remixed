@@ -17,8 +17,10 @@ allprojects {
         appIssuesUrl = 'https://github.com/Svyyyaaat/Anki-Dungeon-Remixed/issues'
 
         //Full releases gets +2 on version code, needed for an F-Droid quirk
-        appVersionCode = 937
-        appVersionName = '4.0.4'
+        //Shattered's version and then our own number. The game compares it with the name of the latest
+        //release to find updates, so both have to go up for each release (see .github/workflows/release.yml)
+        appVersionCode = 938
+        appVersionName = '4.0.4.1'
 
         appJavaCompatibility = JavaVersion.VERSION_11
 

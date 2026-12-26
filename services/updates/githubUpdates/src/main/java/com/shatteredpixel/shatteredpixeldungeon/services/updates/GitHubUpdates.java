@@ -21,25 +21,32 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.services.updates;
 
-
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Net;
 import com.watabou.noosa.Game;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.DeviceCompat;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.Locale;
 
 import javax.net.ssl.SSLProtocolException;
 
 public class GitHubUpdates extends UpdateService {
 
-	private static Pattern descPattern = Pattern.compile("(.*?)(\r\n|\n|\r)(\r\n|\n|\r)---", Pattern.DOTALL + Pattern.MULTILINE);
-	private static Pattern versionCodePattern = Pattern.compile("internal version number: ([0-9]*)", Pattern.CASE_INSENSITIVE);
+	//the newest proper release, never a test build
+	private static final String LATEST = "https://api.github.com/repos/Svyyyaaat/Anki-Dungeon-Remixed/releases/latest";
+	private static final int TIMEOUT = 15_000;
 
-	private static Pattern minAndroidPattern = Pattern.compile("Android .*\\(API ([0-9]*)\\)\\+ Devices", Pattern.CASE_INSENSITIVE);
-	private static Pattern minIOSPattern = Pattern.compile("iOS ([0-9]*)\\+ Devices", Pattern.CASE_INSENSITIVE);
+	//the files of a release always have the same names, see .github/workflows/release.yml
+	private static String fileName(){
+		if (DeviceCompat.isAndroid()) return "CramDungeon-Android.apk";
+		if (DeviceCompat.isDesktop()) {
+			String system = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+			if (system.contains("windows")) return "CramDungeon-Windows.zip";
+			if (system.contains("linux"))   return "CramDungeon-Linux.tar.gz";
+		}
+		return null;
+	}
 
 	@Override
 	public boolean supportsUpdatePrompts() {
@@ -48,7 +55,7 @@ public class GitHubUpdates extends UpdateService {
 
 	@Override
 	public boolean supportsBetaChannel() {
-		return true;
+		return false;
 	}
 
 	@Override
@@ -60,64 +67,29 @@ public class GitHubUpdates extends UpdateService {
 		}
 
 		Net.HttpRequest httpGet = new Net.HttpRequest(Net.HttpMethods.GET);
-		httpGet.setUrl("https://api.github.com/repos/Svyyyaaat/Anki-Dungeon-Remixed/releases");
-		httpGet.setHeader("Accept", "application/vnd.github.v3+json");
+		httpGet.setUrl(LATEST);
+		httpGet.setTimeOut(TIMEOUT);
+		httpGet.setHeader("Accept", "application/vnd.github+json");
 
 		Gdx.net.sendHttpRequest(httpGet, new Net.HttpResponseListener() {
 			@Override
 			public void handleHttpResponse(Net.HttpResponse httpResponse) {
 				try {
-					Bundle latestRelease = null;
-					int latestVersionCode = Game.versionCode;
-
-					for (Bundle b : Bundle.read( httpResponse.getResultAsStream() ).getBundleArray()){
-						Matcher m = versionCodePattern.matcher(b.getString("body"));
-
-						if (m.find()){
-							int releaseVersion = Integer.parseInt(m.group(1));
-
-
-							//skip release that aren't the latest update (or an update at all)
-							if (releaseVersion <= latestVersionCode) {
-								continue;
-
-							// or that are betas when we haven't opted in
-							} else if (!includeBetas && b.getBoolean("prerelease")){
-								continue;
-
-							// or that aren't compatible
-							} else if (DeviceCompat.isAndroid()){
-								Matcher minAndroid = minAndroidPattern.matcher(b.getString("body"));
-								if (minAndroid.find() && DeviceCompat.getPlatformVersion() < Integer.parseInt(minAndroid.group(1))){
-									continue;
-								}
-							} else if (DeviceCompat.isiOS()){
-								Matcher minIOS = minIOSPattern.matcher(b.getString("body"));
-								if (minIOS.find() && DeviceCompat.getPlatformVersion() < Integer.parseInt(minIOS.group(1))){
-									continue;
-								}
-							}
-
-							latestRelease = b;
-							latestVersionCode = releaseVersion;
-						}
-
+					int status = httpResponse.getStatus().getStatusCode();
+					if (status == 404){
+						//nothing was released yet
+						callback.onNoUpdateFound();
+						return;
+					} else if (status != 200){
+						callback.onConnectionFailed();
+						return;
 					}
 
-					if (latestRelease == null){
-						callback.onNoUpdateFound();
+					Bundle release = Bundle.read( httpResponse.getResultAsStream() );
+					if (Versions.isNewer(release.getString("tag_name"), Game.version)){
+						callback.onUpdateAvailable(update(release));
 					} else {
-
-						AvailableUpdateData update = new AvailableUpdateData();
-
-						update.versionName = latestRelease.getString("name");
-						update.versionCode = latestVersionCode;
-						Matcher m = descPattern.matcher(latestRelease.getString("body"));
-						m.find();
-						update.desc = m.group(1);
-						update.URL = latestRelease.getString("html_url");
-
-						callback.onUpdateAvailable(update);
+						callback.onNoUpdateFound();
 					}
 				} catch (Exception e) {
 					Game.reportException( e );
@@ -144,6 +116,25 @@ public class GitHubUpdates extends UpdateService {
 			}
 		});
 
+	}
+
+	private static AvailableUpdateData update( Bundle release ){
+		AvailableUpdateData update = new AvailableUpdateData();
+		update.versionName = Versions.numbers(release.getString("tag_name"));
+		update.desc = release.getString("body");
+		update.URL = release.getString("html_url");
+
+		String name = fileName();
+		for (Bundle asset : release.getBundleArray("assets")){
+			if (asset.getString("name").equals(name)){
+				update.fileName = name;
+				update.fileURL = asset.getString("browser_download_url");
+				update.fileSize = asset.getLong("size");
+				String digest = asset.getString("digest");
+				if (digest.startsWith("sha256:")) update.fileSHA256 = digest.substring("sha256:".length());
+			}
+		}
+		return update;
 	}
 
 	@Override

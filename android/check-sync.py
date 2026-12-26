@@ -329,6 +329,8 @@ def main():
               "cmd overlay enable com.android.internal.systemui.navbar.gestural;"
               "settings put secure immersive_mode_confirmations confirmed")
         print(adb("install", "-g", "-r", ANKI_APK), adb("install", "-g", "-r", GAME_APK))
+        # otherwise the game first says that it was updated
+        version_code = re.search(r"appVersionCode = (\d+)", Path(__file__).parents[1].joinpath("build.gradle").read_text())[1]
         game = shell("pm list packages com.cramdungeon").replace("package:", "")
         computer.col.close()
         phone = WORK / "phone.anki2"
@@ -338,7 +340,7 @@ def main():
         put(phone, f"/data/data/{ANKI}/files/AnkiDroid/collection.anki2", ANKI)
         put(f"<map><boolean name='intro' value='false'/><boolean name='anki_enabled' value='true'/>"
             f"<long name='anki_deck_id' value='{computer.empty_deck}'/><string name='anki_deck_name'>Empty</string>"
-            f"<int name='version' value='937'/></map>",
+            f"<int name='version' value='{version_code}'/></map>",
             f"/data/data/{game}/shared_prefs/ShatteredPixelDungeon.xml", game)
         shell(f"am start -W -n {game}/com.shatteredpixel.shatteredpixeldungeon.android.AndroidLauncher")
         time.sleep(6)

@@ -46,7 +46,7 @@ public class Updates {
 	}
 
 	public static void checkForUpdate(){
-		if (!supportsUpdatePrompts()) return;
+		if (!supportsUpdatePrompts() || updateAvailable()) return;
 		if (lastCheck != null && (new Date().getTime() - lastCheck.getTime()) < CHECK_DELAY) return;
 
 		//We do this so that automatically enabled beta checking (for users who DLed a beta) persists afterward
@@ -69,6 +69,29 @@ public class Updates {
 			@Override
 			public void onConnectionFailed() {
 				lastCheck = null;
+			}
+		});
+	}
+
+	//Cram Dungeon: the player asked for it, so it always checks, on any connection
+	public static void checkNow( UpdateService.UpdateResultCallback callback ){
+		service.checkForUpdate(true, SPDSettings.betas(), new UpdateService.UpdateResultCallback() {
+			@Override
+			public void onUpdateAvailable(AvailableUpdateData update) {
+				lastCheck = new Date();
+				updateData = update;
+				callback.onUpdateAvailable(update);
+			}
+
+			@Override
+			public void onNoUpdateFound() {
+				lastCheck = new Date();
+				callback.onNoUpdateFound();
+			}
+
+			@Override
+			public void onConnectionFailed() {
+				callback.onConnectionFailed();
 			}
 		});
 	}
