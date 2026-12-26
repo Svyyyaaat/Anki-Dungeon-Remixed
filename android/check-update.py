@@ -86,9 +86,12 @@ def main():
         if f"{game}/{START}" not in focus:
             if offered:
                 break
-            # a slow emulator says that something of its own isn't responding
             print("in front:", focus)
-            shell("input keyevent 4")
+            if "Not Responding: com.android.systemui" in focus:
+                # happens on a slow emulator, and the window only goes away with it. It starts again by itself
+                shell("kill -9 $(pidof com.android.systemui)")
+            else:
+                shell("input keyevent 4")
             continue
         image = picture("game")
         buttons = red_buttons(image)
