@@ -364,6 +364,11 @@ public class InterlevelScene extends PixelScene {
 		if (story) curtain.dim(1);
 		add(curtain);
 		bringToFront(loadingText); //still there when the background has gone dark
+		if (curtain.closed()) {
+			//this screen was already there and is made anew: Android does that whenever the game comes back
+			textTime = TEXT_DELAY + TEXT_FADE;
+			loadingText.alpha(1);
+		}
 
 		phase = Phase.FADE_IN;
 		waitingTime = 0f;
