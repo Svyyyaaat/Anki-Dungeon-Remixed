@@ -45,6 +45,9 @@ import java.util.Locale;
  * it are drawn once more. Torches and candles are small pictures that take turns;</li>
  * <li>everything in the air (snow, embers, leaves, dust) is drawn at once.</li>
  * </ul>
+ * While no hero is selected it shows the way down into the dungeon. Nobody is there, but the
+ * moonlight on the ground has the shadow of a hero in it, now and then of another one.
+ *
  * The hero is drawn on top, in whole screen pixels, so they stay sharp. If a phone still
  * can't keep up, the camera, the light, the wind and the fire stop moving, and only a still is left.
  *
@@ -96,6 +99,14 @@ public class HeroScene extends Group {
 	private static final float SHAPE_TIME = 0.85f, SMOKE_SPEED = 18, MONSTER_SPEED = 4;
 	private static final int SMOKE = 7, THICKEST = 2;
 
+	//where the moonlight falls while nobody is selected: left, right, top and bottom in the picture.
+	//There is a second picture of it without that light, which is what the shadows are made of
+	private static final float DARK_LEFT = FEET_X - 0.20f, DARK_RIGHT = FEET_X + 0.20f, DARK_TOP = 0.58f, DARK_BOTTOM = 0.84f;
+
+	//shadows on the ground: how long, how far they lean to the side, how long one stays, and how
+	//long it takes to become the next one
+	private static final float SHADOW_LONG = 3.0f, SHADOW_LEAN = 0.26f, SHADOW_TIME = 4.5f, SHADOW_FADE = 1.2f;
+
 	private static boolean slow; //this phone can't keep up
 
 	/** Things in the air. */
@@ -119,7 +130,9 @@ public class HeroScene extends Group {
 		DUELIST	(HeroClass.DUELIST,		21, 22, 14, 16, 2, false, false, true,  Air.PETAL, Air.DUST),
 		CLERIC	(HeroClass.CLERIC,		15, 25, 7, 17, 2, false, false, true,  Air.DUST,  Air.DUST),
 		ONI		(HeroClass.ONI,			44, 30, 28, 24, 3, true,  true,  false, Air.SNOW,  Air.SNOW),
-		KITSUNE	(HeroClass.KITSUNE,		44, 34, 24, 28, 2, false, false, true,  Air.LEAF,  Air.DUST);
+		KITSUNE	(HeroClass.KITSUNE,		44, 34, 24, 28, 2, false, false, true,  Air.LEAF,  Air.DUST),
+		//nobody is selected yet
+		ENTRANCE(null,					0, 0, 0, 0, 1, true,  true,  false, Air.DUST,  Air.DUST);
 
 		private final HeroClass cls;
 		private final int width, height, feetX, feetY, views;
@@ -150,6 +163,11 @@ public class HeroScene extends Group {
 			return "splashes/" + name().toLowerCase(Locale.ENGLISH) + "/";
 		}
 
+		//the wide still
+		String still() {
+			return cls == null ? dir() + "plain.jpg" : cls.splashArt();
+		}
+
 		//if there are streams of fire
 		boolean streams() {
 			return this == MAGE;
@@ -157,7 +175,7 @@ public class HeroScene extends Group {
 
 		//if there are torches or candles
 		boolean flames() {
-			return this == MAGE || this == ROGUE || this == CLERIC;
+			return this == MAGE || this == ROGUE || this == CLERIC || this == ENTRANCE;
 		}
 
 		//if what is in the air gets round when it's out of focus. Where the hero's thing lies
@@ -194,7 +212,7 @@ public class HeroScene extends Group {
 
 	private final Image plain;
 
-	private HeroClass shown;
+	private Place shown;
 	private Stage current;
 	//the current one is at the end, after those it doesn't fully cover yet
 	private final ArrayList<Stage> stages = new ArrayList<>();
@@ -211,11 +229,11 @@ public class HeroScene extends Group {
 
 	@Override
 	public synchronized void update() {
-		if (GamesInProgress.selectedClass != shown) {
-			shown = GamesInProgress.selectedClass;
+		Place place = Place.of(GamesInProgress.selectedClass);
+		if (place != shown) {
+			shown = place;
 			if (loader != null) loader.cancel();
 			current = null;
-			Place place = Place.of(shown);
 			if (place != null) {
 				try {
 					add(current = new Stage(place));
@@ -248,7 +266,7 @@ public class HeroScene extends Group {
 	//the still without a hero, if the pictures can't be loaded
 	private void showPlain() {
 		try {
-			plain.texture(shown.splashArt());
+			plain.texture(shown.still());
 			plain.visible = true;
 		} catch (Throwable e) {
 			Game.reportException(e);
@@ -288,7 +306,8 @@ public class HeroScene extends Group {
 			files = new String[]{name + ".jpg", name + "_depth.png",
 					place.dir() + "air.png",
 					place.glow ? name + "_glow.png" : null, place.beams ? name + "_beam.png" : null,
-					name + "_parts.png", place.flames() ? name + "_flames.png" : null};
+					name + "_parts.png", place.flames() ? name + "_flames.png" : null,
+					place.cls == null ? name + "_dark.jpg" : null};
 			setDaemon(true);
 			setPriority(MIN_PRIORITY);
 		}
@@ -537,7 +556,7 @@ public class HeroScene extends Group {
 	private class Stage extends Group {
 
 		private final Place place;
-		private final Pixmap people;
+		private final Pixmap people; //null if nobody is there, and so are the hero's pictures
 		private final Image still;
 		private final Image hero, heroLit;
 		private final Group scenery = new Group(), behind = new Group(), front = new Group(); //of the hero
@@ -550,6 +569,8 @@ public class HeroScene extends Group {
 		private Flames flames;
 		private Moving farParts, nearParts; //behind and in front of the fire
 		private Flakes farFlakes, nearFlakes;
+		private Shadows shadows; //of those who aren't there
+		private Eyes eyes;
 		private final boolean tall;
 		private boolean failed;
 
@@ -576,14 +597,19 @@ public class HeroScene extends Group {
 		Stage(Place place) {
 			this.place = place;
 			tall = Camera.main.width / (float) Camera.main.height < TALL_PART * 16/9f * 0.97f;
-			still = new Image(tall ? (Object) (place.dir() + "tall_plain.jpg") : place.cls.splashArt());
+			still = new Image(tall ? (Object) (place.dir() + "tall_plain.jpg") : place.still());
 			still.texture.filter(Texture.LINEAR, Texture.LINEAR);
-			people = new Pixmap(Gdx.files.internal(place.dir() + "hero.png"));
-			SmartTexture tx = texture(people, Texture.NEAREST);
-
 			add(scenery);
 			add(still);
 			add(behind);
+			if (place.cls == null) {
+				people = null;
+				hero = heroLit = null;
+				add(front);
+				return;
+			}
+			people = new Pixmap(Gdx.files.internal(place.dir() + "hero.png"));
+			SmartTexture tx = texture(people, Texture.NEAREST);
 			add(hero = new Image(tx, 0, 0, place.width, place.height));
 			add(heroLit = new Image(tx, 0, place.height, place.width, place.height));
 			if (place.shapes() > 0) {
@@ -615,6 +641,10 @@ public class HeroScene extends Group {
 				if (place.flames()) addFlames(grid);
 				scenery.add(nearParts = new Moving(parts[1], things));
 				if (place.beams) scenery.add(beams = new Beams(maps[4]));
+				if (maps[7] != null) {
+					behind.add(shadows = new Shadows(texture(maps[7], Texture.LINEAR), grid));
+					behind.add(eyes = new Eyes(grid));
+				}
 				behind.add(farFlakes = new Flakes(flakes, 34, FOCUS, 15.5f, 0));
 				front.add(nearFlakes = new Flakes(flakes, 18, 4, FOCUS, 3));
 				picture = grid;
@@ -705,7 +735,23 @@ public class HeroScene extends Group {
 			}
 			light += (lightGoal - light) * Math.min(1, t * (place.fire ? 5 : 0.7f));
 
-			//they stand still and look to the right, and only now and then to the other side
+			if (hero != null) turn(t);
+
+			if (picture != null) {
+				farFlakes.move(t);
+				nearFlakes.move(t);
+				if (fire != null) fire.move(moving * t);
+				if (flames != null) flames.move(moving * t);
+				if (shadows != null) {
+					shadows.move(t);
+					eyes.move(t);
+				}
+				windTime = (windTime + moving * t) % WindScript.LOOP;
+			}
+		}
+
+		/** They stand still and look to the right, and only now and then to the other side. */
+		private void turn(float t) {
 			if (smoke != null) changeShape(t);
 			if (smoke == null || isCalm()) viewDelay -= t;
 			if (viewDelay <= 0) {
@@ -730,14 +776,6 @@ public class HeroScene extends Group {
 			if (breathDelay <= 0) {
 				breathDelay = 6.5f;
 				breath = 0;
-			}
-
-			if (picture != null) {
-				farFlakes.move(t);
-				nearFlakes.move(t);
-				if (fire != null) fire.move(moving * t);
-				if (flames != null) flames.move(moving * t);
-				windTime = (windTime + moving * t) % WindScript.LOOP;
 			}
 		}
 
@@ -796,7 +834,7 @@ public class HeroScene extends Group {
 			float zoom = Camera.main.zoom;
 			float p = Math.max(1, Math.round(PIXEL * ph * zoom)) / zoom;
 
-			put(hero, heroLit, p, px + FEET_X * ph - place.feetX * p, py + place.feet() * ph - place.feetY * p);
+			if (hero != null) put(hero, heroLit, p, px + FEET_X * ph - place.feetX * p, py + place.feet() * ph - place.feetY * p);
 			if (smoke != null) {
 				smoke.scale.set(p);
 				smoke.x = hero.x;
@@ -820,6 +858,12 @@ public class HeroScene extends Group {
 			nearParts.place(swayX, swayY);
 			farFlakes.place(swayX);
 			nearFlakes.place(swayX);
+			if (hero == null) {
+				shadows.place(swayX, swayY);
+				eyes.place(swayX, swayY);
+				for (int i = 0; i < 3; i++) nearFlakes.square(i, 0, 0, 0, -1);
+				return;
+			}
 			boolean turning = view > 0 && view < place.views - 1;
 			for (int i = 0; i < 3; i++) {
 				//breath, in whole pixels from the mouth to where they look
@@ -1235,6 +1279,159 @@ public class HeroScene extends Group {
 			public void draw() {
 				super.draw();
 				grid.paint(this, sides.length / 4);
+			}
+		}
+
+		/**
+		 * The shadows of heroes who aren't there. A shadow is the ground without the moonlight, seen
+		 * through a hole that looks like them: one square on the ground for each of their pixels.
+		 * They start where the feet of the hero will be, so whoever is selected stands in their own.
+		 */
+		private class Shadows extends Quads {
+
+			private static final int MOST = 640; //squares of one of them
+
+			private final SmartTexture ground;
+			private final Grid grid;
+			private final ArrayList<int[]> all = new ArrayList<>(); //x and height of each pixel, from the feet
+
+			private int now = -1, before = -1; //-1: only the empty light
+			private float time = SHADOW_TIME - 1;
+			private int usedNow, usedBefore;
+
+			Shadows(SmartTexture ground, Grid grid) {
+				super(2 * MOST);
+				this.ground = ground;
+				this.grid = grid;
+				//only of those who can be selected
+				for (Place p : Place.values()) if (p.cls != null && p.cls.isUnlocked()) all.add(pixels(p));
+				Random.shuffle(all);
+			}
+
+			private int[] pixels(Place p) {
+				Pixmap people = new Pixmap(Gdx.files.internal(p.dir() + "hero.png"));
+				int[] result = new int[2 * MOST];
+				int n = 0;
+				for (int y = 0; y < p.feetY; y++) {
+					for (int x = 0; x < p.width && n < result.length; x++) {
+						if (solid(people, p, x, y)) {
+							result[n++] = x - p.feetX;
+							result[n++] = p.feetY - 1 - y;
+						}
+					}
+				}
+				people.dispose();
+				return Arrays.copyOf(result, n);
+			}
+
+			//not the dark line around them, or there would be no space between their legs
+			private boolean solid(Pixmap people, Place p, int x, int y) {
+				if (!filled(people, p, x, y)) return false;
+				int c = people.getPixel(x, p.height + y);
+				if (Math.max(c >>> 24, Math.max(c >> 16 & 0xFF, c >> 8 & 0xFF)) >= 60) return true;
+				return filled(people, p, x - 1, y) && filled(people, p, x + 1, y)
+						&& filled(people, p, x, y - 1) && filled(people, p, x, y + 1);
+			}
+
+			//the second row has only the hero, without the shadow they have in their own place
+			private boolean filled(Pixmap people, Place p, int x, int y) {
+				return x >= 0 && y >= 0 && x < p.width && y < p.height
+						&& (people.getPixel(x, p.height + y) & 0xFF) > 250;
+			}
+
+			void move(float t) {
+				time += t;
+				if (time < SHADOW_TIME || all.isEmpty()) return;
+				time = 0;
+				before = now;
+				now = (now + 1) % all.size();
+			}
+
+			void place(float swayX, float swayY) {
+				usedNow = put(now, 0, swayX, swayY);
+				usedBefore = put(before, usedNow, swayX, swayY);
+				if (usedNow + usedBefore > 0) changed();
+			}
+
+			private int put(int which, int first, float swayX, float swayY) {
+				if (which < 0) return 0;
+				int[] pixels = all.get(which);
+				float part = tall ? TALL_PART : 1, square = PIXEL * FOCUS * VIEW;
+				int i = 16 * first;
+				for (int n = 0; n < pixels.length; n += 2) {
+					for (int corner = 0; corner < 4; corner++) {
+						float side = pixels[n] + (corner == 1 || corner == 2 ? 1 : 0);
+						float back = (pixels[n + 1] + (corner >= 2 ? 0 : 1)) * SHADOW_LONG;
+						//on the ground, seen from the camera
+						float away = back * square;
+						float z = FOCUS + away * PITCH_COS;
+						float x = FEET_X + (side + back * SHADOW_LEAN) * square / (z * VIEW);
+						float y = 0.5f + ((place.feet() - 0.5f) * FOCUS * VIEW - away * PITCH_SIN) / (z * VIEW);
+						float near = grid.nearAt((x - FEET_X) / (16/9f * part) + 0.5f, y);
+						v[i++] = px + (x - swayX / VIEW * near) * ph;
+						v[i++] = py + (y + swayY / VIEW * near) * ph;
+						v[i++] = (x - DARK_LEFT) / (DARK_RIGHT - DARK_LEFT);
+						v[i++] = (y - DARK_TOP) / (DARK_BOTTOM - DARK_TOP);
+					}
+				}
+				return pixels.length / 2;
+			}
+
+			@Override
+			public void draw() {
+				super.draw();
+				float k = Math.min(1, time / SHADOW_FADE);
+				k = k * k * (3 - 2 * k);
+				float strength = stageAlpha() * air;
+				//the old one first, and the new one over it, so that it never gets brighter where both are
+				if (usedBefore > 0 && k < 1) draw(ground, usedNow, usedBefore, 1, strength * (1 - k));
+				if (usedNow > 0) draw(ground, 0, usedNow, 1, strength * k);
+			}
+		}
+
+		/** Every now and then somebody looks up from far below, blinks once and is gone again. */
+		private class Eyes extends Quads {
+
+			private static final float OPEN = 2.6f, BLINK = 1.5f; //how long, and when they are closed for a moment
+
+			private final Grid grid;
+			private float x, y;
+			private float time = -Random.Float(5, 8);
+
+			Eyes(Grid grid) {
+				super(2);
+				this.grid = grid;
+			}
+
+			void move(float t) {
+				if (time < 0 && time + t >= 0) {
+					x = FEET_X + Random.Float(-0.045f, 0.045f);
+					y = Random.Float(0.505f, 0.545f);
+				}
+				time += t;
+				if (time > OPEN) time = -Random.Float(9, 16);
+			}
+
+			void place(float swayX, float swayY) {
+				float size = PIXEL * 0.42f, near = grid.nearAt((x - FEET_X) / (16/9f * (tall ? TALL_PART : 1)) + 0.5f, y);
+				for (int n = 0, i = 0; n < 2; n++) {
+					for (int corner = 0; corner < 4; corner++) {
+						float side = 3 * n + (corner == 1 || corner == 2 ? 1 : 0) - 2;
+						v[i++] = align(px + (x + side * size - swayX / VIEW * near) * ph);
+						v[i++] = align(py + (y + (corner >= 2 ? size : 0) + swayY / VIEW * near) * ph);
+						v[i++] = 0.5f;
+						v[i++] = 0.5f;
+					}
+				}
+				changed();
+			}
+
+			@Override
+			public void draw() {
+				super.draw();
+				if (time < 0 || time > BLINK && time < BLINK + 0.13f) return;
+				float strength = Math.min(1, Math.min(4 * time, 4 * (OPEN - time)));
+				draw(TextureCache.createSolid(0xFFC98A3A), 2, 0.55f * strength * stageAlpha() * air);
 			}
 		}
 

@@ -62,6 +62,8 @@ class Near:  # how near the still picture is: a grid of points that the game mov
     def __init__(self, place, z):
         self.gx, self.gy = (20, 32) if place.tall else (36, 20)
         W, H = place.W, place.H
+        if place.hero == "entrance":  # the stones against the sky have to stay straight, so it moves with the wall
+            z = np.where(z > 40, 15.2, z)
         d = (1 / np.clip(z, 2, 60) - 1 / place.info["zf"]).astype(np.float32)
         circle = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n * H // 2048,) * 2)
         if place.hero == "mage":  # books and candles alone don't bend the picture
@@ -166,7 +168,7 @@ class Parts:
         self.sharp, z_all = p.finished("place", 0.0, fire)
         whole, _ = p.finished("place", None, fire)
         # the lamps glow like in the whole picture, if the game draws no flames
-        glow = fire or (None if self.hero in ("oni", "rogue", "cleric") else "place")
+        glow = fire or (None if self.hero in ("oni", "rogue", "cleric", "entrance") else "place")
         rest, self.z = p.finished("still", None, glow)
         if self.hero in ("mage", "oni", "cleric", "kitsune"):
             self.only = p.finished("moving", 0.0, fire)[0]
@@ -176,7 +178,7 @@ class Parts:
             same &= np.abs(p.fit(p.things("still")) - p.fit(p.things("place"))) < 0.5
         if self.hero == "kitsune":
             rest = hillside.behind(whole, rest, same, z_all, self.z, p.tall)
-        elif self.hero not in ("rogue", "cleric"):  # not even the soft rim of a moving thing may stay behind
+        elif self.hero not in ("rogue", "cleric", "entrance"):  # not even the soft rim of a moving thing may stay behind
             same = cv2.morphologyEx(same.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((2, 2), np.uint8))
             d = cv2.distanceTransform(same, cv2.DIST_L2, 5)
             same = np.clip((d / H - 0.005) / 0.006, 0, 1)[..., None].astype(np.float32)
@@ -553,7 +555,7 @@ class Parts:
         behind = len(self.quads)
         if self.hero == "mage":  # what is in front of the fire is drawn after it
             behind = self.around_fire()
-        sheet, at = pack(self.tiles, 1000 * 1000)
+        sheet, at = pack(self.tiles, 1000 * 1000) if self.tiles else (np.zeros((4, 4, 4), np.uint8), {})
         Image.fromarray(sheet).save(self.out + "_parts.png", optimize=True)
         number = lambda v, k: int(np.clip(round(v * k), -32768, 32767))
         o = struct.pack(">hh", len(self.quads), behind)

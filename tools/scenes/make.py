@@ -1,4 +1,4 @@
-# make.py HERO [tall|wide] [--quick] [--no-render] [--copy]: a hero's place from nothing to the files of the game, in work/out/HERO/
+# make.py HERO [tall|wide] [--quick] [--no-render] [--copy]: a hero's place (or entrance, the one without a hero) from nothing to the files of the game, in work/out/HERO/
 #   --quick      small and rough renders, to try something out
 #   --no-render  the renders are there already, only the light, the colours and what moves
 #   --copy       puts the files into the game
@@ -22,7 +22,7 @@ PARTS = dict(
     cleric=["place", "still", "moving"],
     kitsune=["place", "still", "moving"],
 )
-FLAMES = ("mage", "rogue", "cleric")
+FLAMES = ("mage", "rogue", "cleric", "entrance")
 
 
 def run(*what):
@@ -35,7 +35,7 @@ def render(hero, shape, quick):  # two at once
         low, high, samples = sizes(hero, shape, part)
         if quick:
             low, high, samples = low // 4, high // 2, 4
-        for kind in ("large", "small", "cold", "warm"):
+        for kind in ("large", "small", "cold", "warm") + (("moon",) if hero == "entrance" else ()):
             jobs.append((hero, shape, part, kind, high if kind == "large" else low))
             jobs[-1] += (1 if kind in ("small", "large") else samples, threads)
 
@@ -64,6 +64,8 @@ def finish(hero, shape):  # everything after the renders, for one picture
             fire.make(place)
         elif not os.path.exists(OUT + "mage/fire.bin"):  # it comes from the wide picture
             shutil.copy(GAME + "splashes/mage/fire.bin", OUT + "mage/fire.bin")
+    if hero == "entrance":
+        stills.unlit(place)
     stills.make(hero, shape)
 
 

@@ -22,7 +22,7 @@ STREAMS = (
     np.array([rgb(c) for c in "#962808 #d63c0c #f06e14 #f2bc1c #f0ee34 #f4f37d #f5f4e8 #fafaf8".split()], np.float32)
     / 255
 )
-BRIGHT = dict(rogue=5.0, cleric=7.0)  # how much brighter than the place they are
+BRIGHT = dict(rogue=5.0, cleric=7.0, entrance=5.0)  # how much brighter than the place they are
 
 
 def noise(seed, long, wide):  # smooth, repeats along
@@ -49,10 +49,13 @@ def ribbon(curve, long, wide, on, colour):  # squares along a curve that look at
     return [(corners(j, i), int(colour[j, i])) for j, i in zip(*np.nonzero(on))]
 
 
-def torch(f):
+TORCHES = dict(rogue=[(1.585, 0.06, 2.26)], entrance=[(2.06, 4.50, 2.20), (-2.06, 4.50, 2.20)])  # see places.py and entrance.py
+
+
+def torch(f, at):
     turn, out = 2 * np.pi * f / FRAMES, []
     long, wide, lean = 11, 5, 0.07
-    for x, y, heat, seed in ((1.585 - SQUARE, 0.12, 0.62, 31), (1.585, 0.06, 0.86, 7)):
+    for x, y, heat, seed in ((at[0] - SQUARE, at[1] + 0.06, 0.62, 31), (at[0], at[1], 0.86, 7)):
         i, j = np.arange(long)[None].repeat(wide, 0), np.arange(wide)[:, None].repeat(long, 1)
         a = i - 24 * f / FRAMES
         n = noise(seed, 6, 4)(a / 4.0, j / 1.9) + 0.5 * noise(seed + 1, 12, 6)(a / 2.0, j / 1.0 + 0.3)
@@ -68,7 +71,7 @@ def torch(f):
         bow = (
             lambda t: x - 0.06 * np.sin(4 * t) * (1 + 0.5 * np.sin(turn)) + lean * t**1.4 * np.sin(2 * turn - 3 * t + 7)
         )
-        out += ribbon(lambda t: np.array([bow(t), y, 2.26 + long * SQUARE * t]), long, wide, on, k)
+        out += ribbon(lambda t: np.array([bow(t), y, at[2] + long * SQUARE * t]), long, wide, on, k)
     return out
 
 
@@ -138,7 +141,9 @@ class Flames:
                         out.append((xy, a[:, 2].mean(), k, n))
         else:
             for n, q in enumerate(
-                [torch(f)] if self.hero == "rogue" else [candle(n, *c, f) for n, c in enumerate(candles())]
+                [torch((f + 9 * n) % FRAMES, at) for n, at in enumerate(TORCHES[self.hero])]  # each in its own time
+                if self.hero in TORCHES
+                else [candle(n, *c, f) for n, c in enumerate(candles())]
             ):
                 for c, k in q:
                     u, v, d = p.project(c[:, 0], c[:, 1], c[:, 2])

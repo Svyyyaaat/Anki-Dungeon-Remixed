@@ -109,7 +109,7 @@ class Place:
         self.left = 0.5 - self.part / 2
         self.info = json.load(open(self.file("place", "cold", ".json")))
         self.camera = 3.28 + dict(
-            warrior=0.18, mage=0.02, rogue=0.05, huntress=0.12, duelist=0.12, oni=0.12, kitsune=0.05
+            warrior=0.18, mage=0.02, rogue=0.05, huntress=0.12, duelist=0.12, oni=0.12, kitsune=0.05, entrance=0.05
         ).get(hero, 0.0)
         v, u = np.mgrid[0 : self.H, 0 : self.W].astype(np.float32)
         u, v = (u + 0.5) / self.W - 0.5, (v + 0.5) / self.H
@@ -162,7 +162,7 @@ class Place:
             p = np.clip(np.searchsorted(known, ids), 0, len(known) - 1)
             ok = known[p] == ids
             light = []
-            for kind in ("cold", "warm"):
+            for kind in ("cold", "warm") + (("moon",) if self.hero == "entrance" else ()):
                 x = np.minimum(np.nan_to_num(np.load(self.file(part, kind))["rgb"]), 60)
                 c = np.stack([np.bincount(at, x[..., i].ravel()) / n for i in range(3)], 1)
                 # squares too thin for the small render: from their place in the picture
@@ -183,20 +183,21 @@ class Place:
             self._squares[part] = ids, light, line, where.astype(np.int32), count, z
         return self._squares[part]
 
-    def colours(self, part, warm, own=False):  # the picture before any blur or glow, and how far away everything is
+    def colours(self, part, warm, own=False, moon=True):  # the picture before any blur or glow, and how far away everything is
         # his tome's gold and brown would be lost in the colours of the church
         own = own or (self.hero, part) == ("cleric", "moving")
         if part != "place" and not own:
             self.colours("place", warm)  # it chooses the colours
-        if (part, warm, own) not in self._colours:
+        if (part, warm, own, moon) not in self._colours:
             _, light, line, where, count, z = self.squares(part)
-            y = srgb(film((light[0] + light[1] * warm) * line * self.s["exposure"]))
+            sky = light[0] + (light[2] * self.s["moon"] if moon and len(light) > 2 else 0)
+            y = srgb(film((sky + light[1] * warm) * line * self.s["exposure"]))
             y = self.few(y, count.astype(float) ** 0.6, warm, own)[where].reshape(*z.shape, 3).astype(np.float32)
             if y.shape[:2] != (self.H, self.W):
                 y = srgb(shrink(lin(y), self.W, self.H)).astype(np.float32)
                 z = cv2.resize(z, (self.W, self.H), interpolation=cv2.INTER_NEAREST)
-            self._colours[part, warm, own] = y, z
-        y, z = self._colours[part, warm, own]
+            self._colours[part, warm, own, moon] = y, z
+        y, z = self._colours[part, warm, own, moon]
         return y.copy(), z.copy()
 
     # ---- light in the air
@@ -277,14 +278,14 @@ class Place:
             return tone(x + (bloom(q, self.s["bloom"]) - q), self.s)
         return tone(bloom(x, self.s["bloom"]), self.s)
 
-    def finished(self, part, K=None, fire=None):
+    def finished(self, part, K=None, fire=None, moon=True):
         """The place as the game shows it when its light is at the lowest, without what the game draws over it"""
         s, how = self.s, dict(K=K)
         if (self.hero, part) == ("cleric", "moving"):  # the tome is nearer than the air that shines
             colour, _, start, length = s["haze"]
             weak = [(at, size, tuple(0.3 * q for q in c), behind) for at, size, c, behind in s["glow"]]
             how["air"] = dict(haze=(colour, 0.06, start, length), glow=weak)
-        get = self.colours
+        get = lambda *a: self.colours(*a, moon=moon)
         y, z = get(part, s["warm"])
         if (self.hero, part) == (
             "kitsune",
