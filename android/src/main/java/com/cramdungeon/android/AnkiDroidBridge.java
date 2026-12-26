@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
@@ -65,6 +67,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     private static final Uri BASE = Uri.parse("content://" + AUTHORITY);
     private static final Uri NOTES = Uri.withAppendedPath(BASE, "notes");
+    private static final Uri NOTES_SQL = Uri.withAppendedPath(BASE, "notes_v2");
     private static final Uri MODELS = Uri.withAppendedPath(BASE, "models");
     private static final Uri DECKS = Uri.withAppendedPath(BASE, "decks");
     private static final Uri SCHEDULE = Uri.withAppendedPath(BASE, "schedule");
@@ -447,6 +450,123 @@ public class AnkiDroidBridge implements AnkiPlatform {
                 ctx.startActivity(intent);
             }
         });
+    }
+
+    // --- syncing. AnkiDroid has a sync request for other apps, but it only works through its deck
+    // screen: that opens, starts the sync and closes itself. Opened from the game's own activity it
+    // sits on top of the game and closing it leads straight back, usually before anything is drawn.
+
+    private static final String SYNC_REQUEST = "com.ichi2.anki.DO_SYNC";
+    // AnkiDroid turns requests down for this long after a sync
+    private static final long SYNC_PAUSE_MS = 2 * 60_000;
+
+    private long lastSync; // io thread only
+    private Runnable whenBack; // ui thread only
+
+    /** What the collection says about syncing. */
+    private static class SyncState {
+        long syncedAt; // the server's clock; stays the same when a sync finds nothing new
+        boolean unsent;
+    }
+
+    @Override
+    public boolean canSync() {
+        return status() == Status.READY;
+    }
+
+    @Override
+    public void sync(Consumer<SyncResult> onDone) {
+        io.execute(() -> {
+            SyncState before;
+            try {
+                if (!unsaved.isEmpty()) {
+                    saveUnsaved();
+                }
+                before = syncState();
+            } catch (RuntimeException e) {
+                Log.w(TAG, "asking AnkiDroid about its last sync failed", e);
+                post(() -> onDone.accept(SyncResult.FAILED));
+                return;
+            }
+            NetworkInfo network = network();
+            if (network == null || !network.isConnected()) {
+                post(() -> onDone.accept(SyncResult.OFFLINE));
+                return;
+            }
+            long since = System.currentTimeMillis() - Math.max(lastSync, before.syncedAt);
+            if (since >= 0 && since < SYNC_PAUSE_MS) {
+                post(() -> onDone.accept(SyncResult.TOO_SOON));
+                return;
+            }
+            onUiThread(() -> {
+                Intent intent = new Intent(SYNC_REQUEST);
+                intent.setClassName(ANKIDROID_PACKAGE, ANKIDROID_PACKAGE + ".IntentHandler");
+                intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                whenBack = () -> io.execute(() -> {
+                    SyncResult result = syncResult(before);
+                    post(() -> onDone.accept(result));
+                });
+                try {
+                    activity.startActivity(intent);
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "AnkiDroid took no sync request", e);
+                    whenBack = null;
+                    post(() -> onDone.accept(SyncResult.FAILED));
+                }
+            });
+        });
+    }
+
+    /** The game is in front again. */
+    public void onResume() {
+        if (whenBack != null) {
+            whenBack.run();
+            whenBack = null;
+        }
+    }
+
+    private SyncResult syncResult(SyncState before) {
+        SyncState now;
+        try {
+            // AnkiDroid does one thing after another: this waits until the sync is over
+            now = syncState();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "asking AnkiDroid about the sync failed", e);
+            return SyncResult.FAILED;
+        }
+        // cards may have been studied or changed elsewhere
+        queue.clear();
+        answered.clear();
+        noteTypes.clear();
+        boolean done = now.syncedAt != before.syncedAt || !now.unsent;
+        if (!done && ((ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE))
+                .isActiveNetworkMetered()) {
+            return SyncResult.MOBILE_DATA;
+        }
+        lastSync = System.currentTimeMillis();
+        return done ? SyncResult.DONE : SyncResult.FAILED;
+    }
+
+    @SuppressWarnings("deprecation") // the replacement needs Android 6
+    private NetworkInfo network() {
+        return ((ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE))
+                .getActiveNetworkInfo();
+    }
+
+    /** Read-only: notes_v2 takes SQL, and the rest of the collection is within its reach. */
+    private SyncState syncState() {
+        try (Cursor c = resolver().query(NOTES_SQL, new String[]{"_id"},
+                "0 union all select ls from col union all select mod > ls from col", null, null)) {
+            if (c == null || c.getCount() != 2) {
+                throw new IllegalStateException("no sync state");
+            }
+            SyncState state = new SyncState();
+            c.moveToFirst();
+            state.syncedAt = c.getLong(0);
+            c.moveToNext();
+            state.unsent = c.getInt(0) != 0;
+            return state;
+        }
     }
 
     @Override

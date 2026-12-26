@@ -1,0 +1,72 @@
+name: Android sync check
+
+# Presses the sync button on an emulator with the real AnkiDroid; only when something around it changed
+on:
+  push:
+    paths:
+      - ".github/workflows/android-sync.yml"
+      - "android/check-sync.py"
+      - "android/src/main/java/com/cramdungeon/android/AnkiDroidBridge.java"
+      - "core/src/main/java/com/cramdungeon/AnkiSync.java"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: "system-images;android-30;google_apis;x86_64"
+          - image: "system-images;android-34;google_apis;x86_64"
+          - image: "system-images;android-36;google_apis;x86_64"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANKIDROID: com.ichi2.anki_225033004.apk
+      ANKIDROID_SHA256: c7056f611c66fc91a8e290e18268a0d708e813704f51c66e4af1534d468f6790
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Start Android
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $tools/sdkmanager emulator platform-tools "${{ matrix.image }}" > sdk.log 2>&1 || (tail -20 sdk.log; exit 1)
+          echo no | $tools/avdmanager create avd -n phone -k "${{ matrix.image }}" -d pixel_5
+          sed -i '/^hw.lcd.\(width\|height\|density\)\|^hw.ramSize/d' ~/.android/avd/phone.avd/config.ini
+          printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=320\nhw.ramSize=3072\n' >> ~/.android/avd/phone.avd/config.ini
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -cores 2 > emulator.log 2>&1 &
+
+      - name: Build the game
+        run: ./gradlew --no-daemon :android:assembleDebug
+
+      - name: Sync from inside the game
+        timeout-minutes: 15
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          curl -sSfLO "https://f-droid.org/repo/$ANKIDROID" || curl -sSfLO "https://f-droid.org/archive/$ANKIDROID"
+          echo "$ANKIDROID_SHA256  $ANKIDROID" | sha256sum -c
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          python3 -m venv anki && anki/bin/pip install -q anki pillow
+          timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          anki/bin/python android/check-sync.py android/build/outputs/apk/debug/android-debug.apk "$ANKIDROID" shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sync-${{ strategy.job-index }}
+          path: |
+            shots/
+            emulator.log
+          if-no-files-found: ignore

@@ -206,6 +206,7 @@ public class AndroidLauncher extends AndroidApplication {
 			finishAndRemoveTask();
 		}
 		super.onResume();
+		if (anki != null) anki.onResume();
 	}
 
 	@Override

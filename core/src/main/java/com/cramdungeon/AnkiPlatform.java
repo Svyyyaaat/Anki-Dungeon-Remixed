@@ -28,6 +28,26 @@ public interface AnkiPlatform {
 
     void openAnkiDroid();
 
+    enum SyncResult {
+        /** Synced, or there was nothing new. */
+        DONE,
+        OFFLINE,
+        /** AnkiDroid only takes one request every two minutes. */
+        TOO_SOON,
+        /** Didn't sync: AnkiDroid leaves mobile data alone unless its settings allow it. */
+        MOBILE_DATA,
+        FAILED
+    }
+
+    /** Whether the player can sync Anki from the game. On a computer it syncs by itself. */
+    default boolean canSync() {
+        return false;
+    }
+
+    default void sync(Consumer<SyncResult> onDone) {
+        onDone.accept(SyncResult.FAILED);
+    }
+
     /** On a computer: opens Anki in the background. False if there is none to open. */
     default boolean startAnki() {
         return false;
