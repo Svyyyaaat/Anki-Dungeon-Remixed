@@ -34,7 +34,7 @@ import javax.net.ssl.SSLProtocolException;
 public class GitHubUpdates extends UpdateService {
 
 	//the newest proper release, never a test build
-	private static final String LATEST = "https://api.github.com/repos/Svyyyaaat/Anki-Dungeon-Remixed/releases/latest";
+	private static final String LATEST = "https://api.github.com/repos/Svyyyaaat/CramDungeon/releases/latest";
 	private static final int TIMEOUT = 15_000;
 
 	//the files of a release always have the same names, see .github/workflows/release.yml

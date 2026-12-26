@@ -5,10 +5,10 @@
 **A dungeon game that quizzes you with your own [Anki](https://apps.ankiweb.net) flashcards.**<br>
 Know the answer and you hit harder. Every answer counts as a real Anki review.
 
-<a href="https://github.com/Svyyyaaat/Anki-Dungeon-Remixed/releases/latest/download/CramDungeon-Android.apk"><img src="docs/images/download-android.png" width="320" alt="Download for Android"></a>
+<a href="https://github.com/Svyyyaaat/CramDungeon/releases/latest/download/CramDungeon-Android.apk"><img src="docs/images/download-android.png" width="320" alt="Download for Android"></a>
 
-<a href="https://github.com/Svyyyaaat/Anki-Dungeon-Remixed/releases/latest/download/CramDungeon-Windows.zip"><img src="docs/images/download-windows.png" width="240" alt="Download for Windows"></a>
-<a href="https://github.com/Svyyyaaat/Anki-Dungeon-Remixed/releases/latest/download/CramDungeon-Linux.tar.gz"><img src="docs/images/download-linux.png" width="240" alt="Download for Linux"></a>
+<a href="https://github.com/Svyyyaaat/CramDungeon/releases/latest/download/CramDungeon-Windows.zip"><img src="docs/images/download-windows.png" width="240" alt="Download for Windows"></a>
+<a href="https://github.com/Svyyyaaat/CramDungeon/releases/latest/download/CramDungeon-Linux.tar.gz"><img src="docs/images/download-linux.png" width="240" alt="Download for Linux"></a>
 
 <img src="docs/images/game.png" width="800" alt="A fox girl fights a rat in the dungeon, and a flashcard asks what 猫 means">
 
@@ -44,7 +44,7 @@ Know the answer and you hit harder. Every answer counts as a real Anki review.
 - **iPhone and Mac:** sorry, there's no version for them.
 - **No flashcards today?** You can turn the cards off in the settings and just play.
 - **Everything else:** [how the game works](docs/GUIDE.md) · [building it yourself](docs/BUILDING.md) ·
-  [all versions](https://github.com/Svyyyaaat/Anki-Dungeon-Remixed/releases)
+  [all versions](https://github.com/Svyyyaaat/CramDungeon/releases)
 
 <sub>Cram Dungeon is a fork of [Shattered Pixel Dungeon](https://github.com/00-Evan/shattered-pixel-dungeon)
 by Evan Debenham, which is based on Pixel Dungeon by Watabou. If you enjoy the game underneath, consider

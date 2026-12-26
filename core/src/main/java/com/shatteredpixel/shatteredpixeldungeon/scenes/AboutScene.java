@@ -72,7 +72,7 @@ public class AboutScene extends PixelScene {
 				"Developed by: _Svyyyaaat_\nShattered Pixel Dungeon, with flashcards from your AnkiDroid decks\n\n"
 						+ "Kanji writing deck: KANJIDIC2 and JMdict (EDRDG, CC BY-SA), KanjiVG (Ulrich Apel, CC BY-SA 3.0)",
 				"github.com/Svyyyaaat",
-				"https://github.com/Svyyyaaat/Anki-Dungeon-Remixed");
+				"https://github.com/Svyyyaaat/CramDungeon");
 		cram.setRect((w - colWidth)/2f, insets.top + 6, colWidth, 0);
 		content.add(cram);
 

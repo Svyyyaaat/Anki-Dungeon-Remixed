@@ -4,7 +4,7 @@
 - **Windows:** `CramDungeon-Windows.zip` (needs [Anki](https://apps.ankiweb.net))
 - **Linux:** `CramDungeon-Linux.tar.gz` (needs [Anki](https://apps.ankiweb.net))
 
-[How to install it, step by step](https://github.com/Svyyyaaat/Anki-Dungeon-Remixed#readme).
+[How to install it, step by step](https://github.com/Svyyyaaat/CramDungeon#readme).
 It installs over earlier test builds and keeps your saved games.
 
 ### What's new
