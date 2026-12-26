@@ -12,7 +12,7 @@ public class DevelopScript extends NoosaScript {
     final Uniform uLayers = uniform("uLayers"), uLight = uniform("uLight"), uKinds = uniform("uKinds"), uNoise = uniform("uNoise"),
             uView = uniform("uView"), uPixel = uniform("uPixel"), uSize = uniform("uSize"), uTime = uniform("uTime"),
             uShade = uniform("uShade"), uBright = uniform("uBright"), uWater = uniform("uWater"), uDeep = uniform("uDeep"),
-            uHaze = uniform("uHaze"), uAlgae = uniform("uAlgae"), uPast = uniform("uPast"), uReal = uniform("uReal"), uWhat = uniform("uWhat");
+            uHaze = uniform("uHaze"), uAlgae = uniform("uAlgae"), uPast = uniform("uPast"), uReal = uniform("uReal"), uWhat = uniform("uWhat"), uGold = uniform("uGold");
 
     /** Light at a point of the picture. */
     static final String LIGHT =
@@ -46,6 +46,18 @@ public class DevelopScript extends NoosaScript {
             "  return c * (1. + facing * now * smoothstep(.3, 1.1, bright)) + (own * .8 + .06) * near * .21 * now * (1. - .85 * smoothstep(.9, 1.7, bright));\n" +
             "}\n";
 
+    /** What gold in a wall adds to its own light: it shimmers slowly. Nothing else on such a tile has no blue at all. */
+    static final String GOLD =
+            "uniform float uGold;\n" +
+            "vec3 gold(vec3 own, vec2 q, float now) {\n" +
+            "  if (uGold * now < .01 || own.r < .3 || own.b > .02) return vec3(0);\n" +
+            "  vec2 tile = floor(q / 16.) + .5;\n" +
+            //the top of a wall is on the tile behind it
+            "  if (max(texture2D(uKinds, tile / uSize).b, texture2D(uKinds, (tile + vec2(0, 1)) / uSize).b) < .5) return vec3(0);\n" +
+            "  float n = texture2D(uNoise, vec2(q.x * .45 + uTime * .7, q.y * .45 - uTime * .3) / 64.).r;\n" +
+            "  return own * vec3(1., .82, .6) * uGold * now * (.55 + .9 * n);\n" +
+            "}\n";
+
     static final String VERTEX =
             "attribute vec4 aXYZW;\n" +
             "attribute vec2 aUV;\n" +
@@ -64,7 +76,7 @@ public class DevelopScript extends NoosaScript {
             "uniform vec3 uWater, uDeep, uHaze;\n" +
             "uniform vec3 uAlgae;\n" +
             "uniform vec4 uWhat;\n" + //whether there is mist, whether this is lava, and how strong cracks glow
-            LIGHT + REAL + Shaders.TONE + Shaders.PAST +
+            LIGHT + REAL + GOLD + Shaders.TONE + Shaders.PAST +
             "float land(vec2 at) { return step(.5, texture2D(uLayers, at * uPixel.xy).a); }\n" +
             "vec3 lava(vec2 at, vec2 q, vec3 own) {\n" +
             "  float a = texture2D(uNoise, vec2(q.x * .5 + uTime * .5, q.y * .8 - uTime * .35) / 64.).r;\n" +
@@ -110,7 +122,8 @@ public class DevelopScript extends NoosaScript {
             "  vec4 g = texture2D(uLayers, at * uPixel.xy);\n" +
             "  vec3 c;\n" +
             "  if (g.a > .5) {\n" +
-            "    c = real(g.rgb, at, lightAt(at), texture2D(uLight, at * uPixel.zw).a);\n" +
+            "    float now = texture2D(uLight, at * uPixel.zw).a;\n" +
+            "    c = real(g.rgb, at, lightAt(at), now) + gold(g.rgb, q, now);\n" +
             "    if (uWhat.z > 0. && g.g > .85 && g.r > .9) c = vec3(3.4, 2.1, .7) * (.6 + g.b);\n" + //the flame of a candle
             "    if (uWhat.z > 0. && g.r > .3 && g.g < g.r * .2) {\n" +
             "      float heat = texture2D(uNoise, (floor(q / 4.) * 1.3 + uTime * .55) / 64.).r;\n" +

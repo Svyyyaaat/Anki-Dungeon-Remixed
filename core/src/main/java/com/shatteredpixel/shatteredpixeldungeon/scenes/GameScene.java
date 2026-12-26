@@ -1288,13 +1288,18 @@ public class GameScene extends PixelScene {
 	public static TargetedCell targetedCell(int pos, float delay){
 		if (scene != null) {
 			TargetedCell cell;
-			synchronized (TargetedCell.cells) {
-				if (TargetedCell.cells.containsKey(pos)) {
-					cell = TargetedCell.cells.get(pos);
-					cell.reset(pos, Actor.now()+delay);
-				} else {
-					cell = (TargetedCell) scene.targetedCells.recycle(TargetedCell.class);
-					cell.reset(pos, Actor.now()+delay);
+			//Cram Dungeon: first the group and then the list, like when a mark fades away. The other way round this thread
+			// and the one that draws could wait for each other forever
+			Group group = scene.targetedCells;
+			synchronized (group) {
+				synchronized (TargetedCell.cells) {
+					if (TargetedCell.cells.containsKey(pos)) {
+						cell = TargetedCell.cells.get(pos);
+						cell.reset(pos, Actor.now()+delay);
+					} else {
+						cell = (TargetedCell) group.recycle(TargetedCell.class);
+						cell.reset(pos, Actor.now()+delay);
+					}
 				}
 			}
 			return cell;

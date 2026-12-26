@@ -31,6 +31,8 @@ final class RegionLight implements Cloneable {
     float[] beam = {0, 0, 0}, dust = {0, 0, 0};
     /** Cracks in the floor glow, in the color of {@link #fall}. */
     boolean cracks;
+    /** The gold in the walls glows. */
+    boolean gold;
     /** Tiny things in the water that shine when it moves. */
     float[] algae = {0, 0, 0};
     /** Tint of the water, and what shows in it where nothing is near. */
@@ -90,7 +92,7 @@ final class RegionLight implements Cloneable {
     }
 
     private static final RegionLight SEWERS = new RegionLight(), PRISON = new RegionLight(), CAVES = new RegionLight(),
-            CITY = new RegionLight(), HALLS = new RegionLight(), DEAD_END = new RegionLight(), CRYSTAL_MINE, VAULT;
+            CITY = new RegionLight(), HALLS = new RegionLight(), DEAD_END = new RegionLight(), GNOLL_MINE, CRYSTAL_MINE, VAULT;
 
     static {
         RegionLight r = SEWERS;
@@ -197,8 +199,11 @@ final class RegionLight implements Cloneable {
         r.bounce = .7f;
         r.reach = 6.4f;
 
+        //in the blacksmith's mines gold is what one is there for. Anywhere else in the caves it's only a pattern on the wall
+        GNOLL_MINE = CAVES.copy();
+        GNOLL_MINE.gold = true;
         //lamps shouldn't look like what matters there: crystals that can be mined, and crystals that keep watch
-        CRYSTAL_MINE = CAVES.copy();
+        CRYSTAL_MINE = GNOLL_MINE.copy();
         CRYSTAL_MINE.secondLook = MUSHROOM;
         VAULT = CITY.copy();
         VAULT.above = NOTHING;
@@ -237,7 +242,7 @@ final class RegionLight implements Cloneable {
             case Assets.Environment.TILES_CAVES_CRYSTAL:
                 return CRYSTAL_MINE;
             case Assets.Environment.TILES_CAVES_GNOLL:
-                return CAVES;
+                return GNOLL_MINE;
             case Assets.Environment.TILES_CITY:
                 return level instanceof VaultLevel ? VAULT : CITY;
             case Assets.Environment.TILES_HALLS:

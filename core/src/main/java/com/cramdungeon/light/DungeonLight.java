@@ -98,9 +98,10 @@ public final class DungeonLight {
 
     /**
      * What is drawn for each frame, one point for each pixel of the map: shadows of the characters, all the
-     * light, the ground (and above it on the same picture the walls) as the game draws it, and the same in this light.
+     * light, the ground (and above it on the same picture the walls) as the game draws it, and each of them in this light.
      */
-    private final Target mask = new Target(false), light = new Target(false), layers = new Target(false), picture = new Target(false);
+    private final Target mask = new Target(false), light = new Target(false), layers = new Target(false),
+            picture = new Target(false), raisedPicture = new Target(false);
     /** Fire, spells and all else that shines, and the soft light around it, four times smaller. */
     private final Target shine = new Target(true), small = new Target(true), across = new Target(true);
     private Target glow = new Target(true), lastGlow = new Target(true);
@@ -250,7 +251,7 @@ public final class DungeonLight {
     public void destroy() {
         ready = false;
         if (current == this) current = null;
-        for (Target target : new Target[]{mask, light, layers, picture, shine, small, across, glow, lastGlow}) target.dispose();
+        for (Target target : new Target[]{mask, light, layers, picture, raisedPicture, shine, small, across, glow, lastGlow}) target.dispose();
         air.dispose();
         turning.dispose();
         lamps.destroy();
@@ -372,7 +373,7 @@ public final class DungeonLight {
         ((Buffer) pixels).position(0);
     }
 
-    /** What each tile is: walls in the first channel, and what is deep in the second. */
+    /** What each tile is: walls in the first channel, what is deep in the second, and gold that glows in the third. */
     private void fillKinds() {
         byte[] walls = floor.kinds();
         ByteBuffer pixels = kinds.getPixels();
@@ -382,6 +383,7 @@ public final class DungeonLight {
             misty |= deep;
             pixels.put(i * 4, walls[i]);
             pixels.put(i * 4 + 1, (byte) (deep ? 255 : 0));
+            pixels.put(i * 4 + 2, (byte) (region.gold && level.map[i] == Terrain.WALL_DECO ? 255 : 0));
         }
     }
 
@@ -572,6 +574,7 @@ public final class DungeonLight {
         }
         if (characters instanceof LitGroup) ((LitGroup) characters).drawShining();
         drawWakes(1.8f);
+        drawGold();
         gathers = false;
         return Blending.only(Blending.ALL);
     }
@@ -687,13 +690,12 @@ public final class DungeonLight {
 
     /** Puts the light on both. */
     private void develop(float steps) {
-        picture.start(view.width, view.height * 2);
+        picture.start(view.width, view.height);
         Blending.disable();
         layers.bind(0);
         light.bind(1);
         kindsTexture.bind(2);
         noise.bind(3);
-        Gdx.gl.glViewport(0, 0, view.width, view.height);
         DevelopScript ground = (DevelopScript) lit(DevelopScript.class);
         ground.uLayers.value1i(0);
         ground.uLight.value1i(1);
@@ -712,13 +714,21 @@ public final class DungeonLight {
         ground.uPast.value3f(region.least(0) * RegionLight.PAST, region.least(1) * RegionLight.PAST, region.least(2) * RegionLight.PAST);
         ground.uReal.value1f(slow == 0 ? 1 : 0);
         ground.uWhat.value4f(misty ? 1 : 0, region.lava ? 1 : 0, region.cracks ? above : 0, 0);
+        ground.uGold.value1f(region.gold ? GOLD * strength : 0);
         quad(ground, -1, -1, 1, 1, view.width, view.height);
-        Gdx.gl.glViewport(0, view.height, view.width, view.height);
+        raisedPicture.start(view.width, view.height);
+        noise.bind(3); //a new picture may have taken its place
         RaisedScript raised = (RaisedScript) lit(RaisedScript.class);
         raised.uLayers.value1i(0);
         raised.uLight.value1i(1);
         raised.uPixel.value4f(1f / layers.width(), 1f / layers.height(), 1f / light.width(), 1f / light.height());
         raised.uOffset.value1f(view.height);
+        raised.uKinds.value1i(2);
+        raised.uNoise.value1i(3);
+        raised.uView.value4f(view.x, view.y, 0, 0);
+        raised.uSize.value2f(level.width(), level.height());
+        raised.uTime.value1f(steps);
+        raised.uGold.value1f(region.gold ? GOLD * strength : 0);
         color(raised.uShade, region.shade, 1);
         color(raised.uBright, region.bright, 1);
         raised.uPast.value3f(region.least(0) * RegionLight.PAST, region.least(1) * RegionLight.PAST, region.least(2) * RegionLight.PAST);
@@ -734,13 +744,16 @@ public final class DungeonLight {
     /** Shows the ground or what is raised, finished, in place of its tiles. */
     void show(boolean isRaised) {
         NoosaScript script = NoosaScript.get();
-        picture.bind(0);
+        //each has a picture of its own, and is at the same place in it: phones round that place, which is different at
+        // every height of a picture. The ground and what stands on it were a pixel of the screen apart then
+        Target shown = isRaised ? raisedPicture : picture;
+        shown.bind(0);
         Texture.clear();
         script.uModel.valueM4(IDENTITY);
         script.lighting(1, 1, 1, 1, 0, 0, 0, 0);
         script.camera(null);
-        float top = isRaised ? view.height : 0, w = picture.width(), h = picture.height();
-        Quad.fill(corners, view.x, view.x + view.width, view.y, view.y + view.height, 0, view.width / w, top / h, (top + view.height) / h);
+        Quad.fill(corners, view.x, view.x + view.width, view.y, view.y + view.height,
+                0, view.width / (float) shown.width(), 0, view.height / (float) shown.height());
         ((Buffer) quad).position(0);
         quad.put(corners);
         if (!isRaised) Blending.disable();
@@ -943,6 +956,46 @@ public final class DungeonLight {
     private Group ripples;
 
     /** Where someone moves in water full of tiny creatures, they shine. */
+    /** How much light gold gives to itself, and to what is around it. */
+    private static final float GOLD = .42f;
+    private static final float[] GOLDEN = {.125f, .085f, .028f};
+
+    /** The soft light around the gold that is in sight. Each vein gets a little brighter and darker on its own. */
+    private void drawGold() {
+        if (!region.gold) return;
+        NoosaScript script = NoosaScript.get();
+        boolean any = false;
+        int width = level.width(), right = Math.min(width, (view.x + view.width) / SIZE + 1), bottom = Math.min(level.height(), (view.y + view.height) / SIZE + 1);
+        for (int y = view.y / SIZE; y < bottom; y++) {
+            for (int x = view.x / SIZE; x < right; x++) {
+                int cell = x + y * width;
+                if (level.map[cell] != Terrain.WALL_DECO) continue;
+                float much = seen(x, y) * strength * (.85f + .15f * (float) Math.sin(time * 1.1f + cell * 2.4f));
+                if (much < .02f) continue;
+                if (!any) {
+                    any = true;
+                    Blending.setLightMode();
+                    TextureCache.createSolid(0xFFFFFFFF).bind();
+                    script.camera(null);
+                    script.uModel.valueM4(IDENTITY);
+                }
+                script.lighting(GOLDEN[0] * much, GOLDEN[1] * much, GOLDEN[2] * much, 1, 0, 0, 0, 0);
+                //from the side of the rock that can be seen
+                float midX = x * SIZE + 8 + (rock(x - 1, y) ? 5 : 0) - (rock(x + 1, y) ? 5 : 0);
+                float midY = y * SIZE + (rock(x, y + 1) ? rock(x, y - 1) ? 8 : 0 : 6);
+                Quad.fill(corners, midX - 6, midX + 6, midY - 6, midY + 6, .5f, .5f, .5f, .5f);
+                ((Buffer) quad).position(0);
+                quad.put(corners);
+                script.drawQuad(quad);
+            }
+        }
+        if (any) Blending.setNormalMode();
+    }
+
+    private boolean rock(int x, int y) {
+        return x < 0 || y < 0 || x >= level.width() || y >= level.height() || floor.at(x, y) == FloorLight.WALL;
+    }
+
     private void drawWakes(float strength) {
         if (ripples == null || region.algae[1] == 0) return;
         boolean any = false;
