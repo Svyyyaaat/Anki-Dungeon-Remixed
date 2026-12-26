@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.watabou.noosa.Game;
+import com.watabou.utils.DeviceCompat;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
@@ -81,7 +82,9 @@ public final class AnkiCheck {
             return false;
         }
         if (platform.status() != AnkiPlatform.Status.READY || !AnkiPrefs.hasDeck()) {
-            offerSetup();
+            if (!platform.starting()) {
+                offerSetup();
+            }
             return false;
         }
         return true;
@@ -395,7 +398,11 @@ public final class AnkiCheck {
             return;
         }
         if (platform.status() == AnkiPlatform.Status.NOT_INSTALLED) {
-            offerInstall();
+            if (platform.startAnki()) {
+                waitForAnki();
+            } else {
+                offerInstall();
+            }
             return;
         }
         if (platform.status() == AnkiPlatform.Status.NO_PERMISSION) {
@@ -429,12 +436,38 @@ public final class AnkiCheck {
         GLog.p(Txt.get("log.studying", deck.name));
     }
 
+    private static void waitForAnki() {
+        show(() -> new WndOptions(Txt.get("starting.title"), Txt.get("starting.text"), Txt.get("setup.later")) {
+            @Override
+            public synchronized void update() {
+                super.update();
+                boolean starting = platform.starting();
+                if (platform.status() == AnkiPlatform.Status.READY) {
+                    hide();
+                    chooseDeck();
+                } else if (!starting) {
+                    hide();
+                    offerInstall();
+                }
+            }
+        });
+    }
+
     private static void offerInstall() {
         show(() -> new WndOptions(Txt.get("install.title"),
                 Txt.get("install.text"),
                 Txt.get("install.get"),
                 Txt.get("setup.play_without"),
                 Txt.get("setup.later")) {
+            @Override
+            public synchronized void update() {
+                super.update();
+                if (DeviceCompat.isDesktop() && platform.status() == AnkiPlatform.Status.READY) {
+                    hide();
+                    chooseDeck();
+                }
+            }
+
             @Override
             protected void onSelect(int index) {
                 if (index == 0) {

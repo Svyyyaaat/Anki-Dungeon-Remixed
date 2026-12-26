@@ -107,7 +107,9 @@ public class ShatteredPixelDungeon extends Game {
 	
 	@Override
 	protected void switchScene() {
-		if (scene instanceof GameScene && requestedScene instanceof InterlevelScene) Curtain.leave();
+		if (requestedScene instanceof InterlevelScene != scene instanceof InterlevelScene && scene != null) {
+			Curtain.leave(requestedScene instanceof GameScene);
+		}
 		super.switchScene();
 		if (scene instanceof PixelScene){
 			((PixelScene) scene).restoreWindows();

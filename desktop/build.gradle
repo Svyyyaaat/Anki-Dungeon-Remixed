@@ -3,7 +3,8 @@ plugins {
 }
 
 [compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
-java.sourceCompatibility = java.targetCompatibility = appJavaCompatibility
+//JavaFX, which shows the cards, needs Java 17. The packages for players come with their own
+java.sourceCompatibility = java.targetCompatibility = JavaVersion.VERSION_17
 
 ext.appMainClass = "com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopLauncher"
 application.mainClass = appMainClass
@@ -36,7 +37,10 @@ tasks.register('release', Jar) {
     from sourceSets.main.output
     dependsOn configurations.runtimeClasspath
     from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } }
+}
 
+//also for the plain jar: the packages for players have the libraries next to it, not in it as well
+tasks.withType(Jar).configureEach {
     manifest {
         attributes 'Main-Class': appMainClass
         attributes 'Specification-Title': appName
@@ -46,16 +50,20 @@ tasks.register('release', Jar) {
         attributes 'Issues-Url': appIssuesUrl
     }
 }
-installDist.dependsOn release
-startScripts.dependsOn release
-jpackageImage.dependsOn release
 
 runtime {
     modules = ['java.base',
                'java.desktop',
                'jdk.unsupported',
                'jdk.crypto.cryptoki',
-               'jdk.management']
+               'jdk.management',
+               //for JavaFX and the card pages
+               'java.logging',
+               'java.net.http',
+               'java.xml',
+               'jdk.httpserver',
+               'jdk.jsobject',
+               'jdk.xml.dom']
     options = ['--strip-debug',
                '--compress', '2',
                '--no-header-files',
@@ -125,6 +133,14 @@ dependencies {
     implementation "org.lwjgl:lwjgl-tinyfd:3.3.3:natives-macos-arm64"
     implementation "org.lwjgl:lwjgl-tinyfd:3.3.3:natives-linux"
     implementation "org.lwjgl:lwjgl-tinyfd:3.3.3:natives-linux-arm64"
+
+    //shows the cards, which are web pages. Only for the system this is built on, it's big
+    def fxSystem = (osName.contains('windows') ? 'win' : osName.contains('mac') ? 'mac' : 'linux') +
+            (System.getProperty('os.arch') == 'aarch64' ? '-aarch64' : '')
+    ['base', 'graphics', 'controls', 'media', 'web'].each {
+        implementation "org.openjfx:javafx-$it:21.0.12:$fxSystem@jar"
+    }
+    implementation "org.json:json:20170516"
 
     implementation project(':services:updates:githubUpdates')
     implementation project(':services:news:shatteredNews')

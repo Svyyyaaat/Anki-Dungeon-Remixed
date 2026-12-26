@@ -16,6 +16,7 @@ Grids
                36-grid (art + 2px stone border): ldpi 36 (x1), hdpi 72 (x2), xxhdpi 144 (x4)
                32-grid (art on stone, no border): xhdpi 96 (x3), xxxhdpi 192 (x6)
                mdpi 48: the 32-grid tile at 1.5x nearest neighbour (see legacy_mdpi)
+  * desktop:   the same tiles, in the sizes Windows, Linux and macOS want
 
 Usage: python3 icon.py [--out REPO_ROOT] [--preview DIR] [--tag NAME]
 """
@@ -418,6 +419,27 @@ def up(img, k):
     return img.resize((img.width * k, img.height * k), Image.NEAREST)
 
 
+def desktop(size, st=None):
+    """The Android tile for a window, a dock or a file manager."""
+    if size == 48:
+        return legacy_mdpi(st)
+    if size < ART:
+        # half a grid pixel each: averaging keeps more of the あ than dropping every other one
+        return legacy(ART, st).resize((size, size), Image.BOX)
+    return up(legacy(ART, st), size // ART)
+
+
+def write_desktop(root):
+    p = os.path.join(root, 'desktop', 'src', 'main', 'assets', 'icons')
+    sizes = {s: desktop(s) for s in (16, 32, 48, 64, 128, 256, 512, 1024)}
+    for s in (16, 32, 48, 64, 128, 256):
+        sizes[s].save(os.path.join(p, f'icon_{s}.png'))
+    small = [sizes[s] for s in (16, 32, 48, 64, 128)]
+    sizes[256].save(os.path.join(p, 'windows.ico'), append_images=small,
+                    sizes=[(i.width, i.width) for i in small] + [(256, 256)])
+    sizes[1024].save(os.path.join(p, 'mac.icns'), append_images=[sizes[s] for s in (16, 32, 64, 128, 256, 512)])
+
+
 def write_about(root):
     about_icon().save(os.path.join(root, 'core', 'src', 'main', 'assets', 'anki', 'about_icon.png'))
 
@@ -427,6 +449,7 @@ def write_repo(root):
     for flavour in ('main', 'debug'):
         write_res(os.path.join(root, 'android', 'src', flavour, 'res'))
     # the themed (monochrome) icon is a vector drawable: tools/art/mono_vector.py
+    write_desktop(root)
     write_about(root)
 
 

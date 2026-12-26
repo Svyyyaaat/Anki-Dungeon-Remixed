@@ -29,6 +29,7 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Preferences;
 import com.badlogic.gdx.utils.Architecture;
 import com.badlogic.gdx.utils.Os;
 import com.badlogic.gdx.utils.SharedLibraryLoader;
+import com.cramdungeon.desktop.DesktopAnki;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.News;
@@ -142,6 +143,21 @@ public class DesktopLauncher {
 		config.setWindowIcon("icons/icon_16.png", "icons/icon_32.png", "icons/icon_48.png",
 				"icons/icon_64.png", "icons/icon_128.png", "icons/icon_256.png");
 
-		new Lwjgl3Application(new ShatteredPixelDungeon(new DesktopPlatformSupport()), config);
+		new Lwjgl3Application(new ShatteredPixelDungeon(new DesktopPlatformSupport()) {
+			@Override
+			public void create() {
+				super.create();
+				DesktopAnki.start();
+			}
+
+			@Override
+			protected void draw() {
+				super.draw();
+				DesktopAnki.draw();
+			}
+		}, config);
+
+		//the game was closed
+		DesktopAnki.stop();
 	}
 }

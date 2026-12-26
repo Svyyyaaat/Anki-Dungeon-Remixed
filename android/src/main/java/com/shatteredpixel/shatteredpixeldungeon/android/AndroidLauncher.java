@@ -206,6 +206,7 @@ public class AndroidLauncher extends AndroidApplication {
 			finishAndRemoveTask();
 		}
 		super.onResume();
+		if (anki != null) anki.inFront();
 	}
 
 	@Override
@@ -223,6 +224,7 @@ public class AndroidLauncher extends AndroidApplication {
 	@Override
 	public void onWindowFocusChanged(boolean hasFocus) {
 		super.onWindowFocusChanged(hasFocus);
+		if (hasFocus && anki != null) anki.inFront();
 		support.updateSystemUI();
 	}
 	

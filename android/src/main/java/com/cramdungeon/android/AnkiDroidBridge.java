@@ -9,8 +9,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -65,6 +69,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     private static final Uri BASE = Uri.parse("content://" + AUTHORITY);
     private static final Uri NOTES = Uri.withAppendedPath(BASE, "notes");
+    private static final Uri NOTES_SQL = Uri.withAppendedPath(BASE, "notes_v2");
     private static final Uri MODELS = Uri.withAppendedPath(BASE, "models");
     private static final Uri DECKS = Uri.withAppendedPath(BASE, "decks");
     private static final Uri SCHEDULE = Uri.withAppendedPath(BASE, "schedule");
@@ -134,6 +139,20 @@ public class AnkiDroidBridge implements AnkiPlatform {
         return activity.getContentResolver();
     }
 
+    private Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
+        for (int tries = 1; ; tries++) {
+            try {
+                return resolver().query(uri, projection, selection, args, order);
+            } catch (IllegalStateException e) {
+                // the phone had closed AnkiDroid, and it is still starting
+                if (tries == 6) {
+                    throw e;
+                }
+                SystemClock.sleep(200);
+            }
+        }
+    }
+
     /** Results go back to the game on its render thread. */
     private static void post(Runnable r) {
         Game.runOnRenderThread(r::run);
@@ -199,7 +218,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
     public void listDecks(Consumer<List<AnkiDeck>> onDone) {
         io.execute(() -> {
             List<AnkiDeck> decks = new ArrayList<>();
-            try (Cursor c = resolver().query(DECKS, null, null, null, null)) {
+            try (Cursor c = query(DECKS, null, null, null, null)) {
                 while (c != null && c.moveToNext()) {
                     long id = c.getLong(c.getColumnIndexOrThrow("deck_id"));
                     String name = c.getString(c.getColumnIndexOrThrow("deck_name"));
@@ -389,7 +408,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
             boolean last = window >= MAX_POSITION_WINDOW;
             candidates.clear();
             String search = last ? base : base + " prop:pos<=" + window;
-            try (Cursor notes = resolver().query(NOTES, new String[]{"_id"}, search, null, null)) {
+            try (Cursor notes = query(NOTES, new String[]{"_id"}, search, null, null)) {
                 while (notes != null && notes.moveToNext()) {
                     addNewCards(notes.getLong(0), last ? Long.MAX_VALUE : window, candidates);
                 }
@@ -415,7 +434,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     private void addNewCards(long noteId, long maxPosition, List<long[]> into) {
         Uri cards = Uri.withAppendedPath(Uri.withAppendedPath(NOTES, Long.toString(noteId)), "cards");
-        try (Cursor c = resolver().query(cards, new String[]{"ord", "type", "queue", "due"}, null, null, null)) {
+        try (Cursor c = query(cards, new String[]{"ord", "type", "queue", "due"}, null, null, null)) {
             while (c != null && c.moveToNext()) {
                 // type 0: never studied; queue 0: in the new queue (not suspended or buried)
                 if (c.getInt(1) == 0 && c.getInt(2) == 0 && c.getLong(3) <= maxPosition) {
@@ -424,7 +443,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
             }
         } catch (RuntimeException e) {
             // older AnkiDroid without queue/due columns: the search already left out suspended and buried
-            try (Cursor c = resolver().query(cards, new String[]{"ord", "type"}, null, null, null)) {
+            try (Cursor c = query(cards, new String[]{"ord", "type"}, null, null, null)) {
                 while (c != null && c.moveToNext()) {
                     if (c.getInt(1) == 0) {
                         into.add(new long[]{noteId, c.getInt(0), noteId});
@@ -447,6 +466,165 @@ public class AnkiDroidBridge implements AnkiPlatform {
                 ctx.startActivity(intent);
             }
         });
+    }
+
+    // --- syncing. AnkiDroid has a sync request for other apps, but it only works through its deck
+    // screen: that opens, starts the sync and closes itself. Opened from the game's own activity it
+    // sits on top of the game and closing it leads straight back, usually before anything is drawn.
+    // Cards and reviews get synced this way. AnkiDroid starts with pictures and sounds only after
+    // them, and Android has usually taken its closed screen down by then: they come along when
+    // AnkiDroid syncs by itself. The game has its own copies, so it doesn't miss them.
+
+    private static final String SYNC_REQUEST = "com.ichi2.anki.DO_SYNC";
+    // AnkiDroid turns requests down for this long after a sync
+    private static final long SYNC_PAUSE_MS = 2 * 60_000;
+
+    private static final long NOTHING_OPENED_MS = 4_000;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private long lastSync; // io thread only
+    private boolean notOnMobileData; // AnkiDroid turned it down last time; io thread only
+    private Runnable whenBack; // ui thread only
+
+    /** What the collection says about syncing. */
+    private static class SyncState {
+        long syncedAt; // the server's clock; stays the same when a sync finds nothing new
+        boolean unsent;
+    }
+
+    @Override
+    public boolean canSync() {
+        return status() == Status.READY;
+    }
+
+    @Override
+    public boolean syncsUnseen() {
+        // before Android 14 the closing AnkiDroid is on the screen for a moment
+        return Build.VERSION.SDK_INT >= 34;
+    }
+
+    @Override
+    public void sync(boolean automatic, Runnable onBack, Consumer<SyncResult> onDone) {
+        io.execute(() -> {
+            SyncState before;
+            try {
+                if (!unsaved.isEmpty()) {
+                    saveUnsaved();
+                }
+                before = syncState();
+            } catch (RuntimeException e) {
+                Log.w(TAG, "asking AnkiDroid about its last sync failed", e);
+                post(() -> onDone.accept(SyncResult.FAILED));
+                return;
+            }
+            NetworkInfo network = network();
+            if (network == null || !network.isConnected()) {
+                post(() -> onDone.accept(SyncResult.OFFLINE));
+                return;
+            }
+            if (automatic && before.syncedAt == 0) {
+                post(() -> onDone.accept(SyncResult.NEVER_SYNCED));
+                return;
+            }
+            if (automatic && notOnMobileData && metered()) {
+                post(() -> onDone.accept(SyncResult.MOBILE_DATA));
+                return;
+            }
+            long since = System.currentTimeMillis() - Math.max(lastSync, before.syncedAt);
+            if (since >= 0 && since < SYNC_PAUSE_MS) {
+                post(() -> onDone.accept(SyncResult.TOO_SOON));
+                return;
+            }
+            onUiThread(() -> StillPicture.show(activity, () -> {
+                Intent intent = new Intent(SYNC_REQUEST);
+                intent.setClassName(ANKIDROID_PACKAGE, ANKIDROID_PACKAGE + ".IntentHandler");
+                intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                whenBack = () -> {
+                    post(onBack);
+                    io.execute(() -> {
+                        SyncResult result = syncResult(before);
+                        notOnMobileData = result == SyncResult.MOBILE_DATA;
+                        post(() -> onDone.accept(result));
+                    });
+                };
+                try {
+                    activity.startActivity(intent);
+                    // a phone that doesn't let the game open other apps may say nothing at all
+                    ui.postDelayed(() -> {
+                        if (activity.hasWindowFocus()) {
+                            inFront();
+                        }
+                    }, NOTHING_OPENED_MS);
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "AnkiDroid took no sync request", e);
+                    whenBack = null;
+                    StillPicture.remove();
+                    post(() -> onDone.accept(SyncResult.FAILED));
+                }
+            }));
+        });
+    }
+
+    /** The game is in front (again). */
+    public void inFront() {
+        StillPicture.hideWhenDrawn(activity);
+        if (whenBack != null) {
+            // otherwise older Androids show AnkiDroid's screen once more, on its way out
+            activity.overridePendingTransition(0, 0);
+            Runnable then = whenBack;
+            whenBack = null;
+            then.run();
+        }
+    }
+
+    private SyncResult syncResult(SyncState before) {
+        SyncState now;
+        try {
+            // AnkiDroid does one thing after another: this waits until the sync is over
+            now = syncState();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "asking AnkiDroid about the sync failed", e);
+            return SyncResult.FAILED;
+        }
+        // cards may have been studied or changed elsewhere
+        queue.clear();
+        answered.clear();
+        noteTypes.clear();
+        boolean done = now.syncedAt != before.syncedAt || !now.unsent;
+        if (!done && metered()) {
+            return SyncResult.MOBILE_DATA;
+        }
+        if (!done) {
+            return SyncResult.FAILED;
+        }
+        lastSync = System.currentTimeMillis();
+        return SyncResult.DONE;
+    }
+
+    private boolean metered() {
+        return ((ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE))
+                .isActiveNetworkMetered();
+    }
+
+    @SuppressWarnings("deprecation") // the replacement needs Android 6
+    private NetworkInfo network() {
+        return ((ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE))
+                .getActiveNetworkInfo();
+    }
+
+    /** Read-only: notes_v2 takes SQL, and the rest of the collection is within its reach. */
+    private SyncState syncState() {
+        try (Cursor c = query(NOTES_SQL, new String[]{"_id"},
+                "0 union all select ls from col union all select mod > ls from col", null, null)) {
+            if (c == null || c.getCount() != 2) {
+                throw new IllegalStateException("no sync state");
+            }
+            SyncState state = new SyncState();
+            c.moveToFirst();
+            state.syncedAt = c.getLong(0);
+            c.moveToNext();
+            state.unsent = c.getInt(0) != 0;
+            return state;
+        }
     }
 
     @Override
@@ -640,7 +818,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     private List<CardRef> fetchQueue(long deckId, int limit) {
         List<CardRef> cards = new ArrayList<>();
-        try (Cursor c = resolver().query(SCHEDULE, null, "limit=?,deckID=?",
+        try (Cursor c = query(SCHEDULE, null, "limit=?,deckID=?",
                 new String[]{Integer.toString(limit), Long.toString(deckId)}, null)) {
             while (c != null && c.moveToNext()) {
                 cards.add(new CardRef(c.getLong(c.getColumnIndexOrThrow("note_id")),
@@ -654,7 +832,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
     private int cardQueue(CardRef card) {
         Uri cardUri = Uri.withAppendedPath(Uri.withAppendedPath(
                 Uri.withAppendedPath(NOTES, Long.toString(card.noteId)), "cards"), Integer.toString(card.ord));
-        try (Cursor c = resolver().query(cardUri, new String[]{"queue"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"queue"}, null, null, null)) {
             return c != null && c.moveToFirst() ? c.getInt(0) : QUEUE_UNKNOWN;
         } catch (Exception e) {
             return QUEUE_UNKNOWN;
@@ -668,7 +846,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
         String question;
         String answer;
-        try (Cursor c = resolver().query(cardUri, new String[]{"question", "answer"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"question", "answer"}, null, null, null)) {
             if (c == null || !c.moveToFirst()) {
                 throw new IllegalStateException("card " + card.key() + " not found");
             }
@@ -679,7 +857,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
         long modelId = -1;
         String flds = "";
-        try (Cursor c = resolver().query(noteUri, new String[]{"mid", "flds"}, null, null, null)) {
+        try (Cursor c = query(noteUri, new String[]{"mid", "flds"}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 modelId = c.getLong(0);
                 flds = c.getString(1);
@@ -749,7 +927,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     /** The card template's name ("Recall", "Recognition", ...), or "" if AnkiDroid doesn't say. */
     private String cardName(Uri cardUri) {
-        try (Cursor c = resolver().query(cardUri, new String[]{"card_name"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"card_name"}, null, null, null)) {
             return c != null && c.moveToFirst() && c.getString(0) != null ? c.getString(0) : "";
         } catch (Exception e) {
             return "";
@@ -758,7 +936,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     /** Whether the card was never studied. Older AnkiDroid versions don't report it: then not new. */
     private boolean isNew(Uri cardUri) {
-        try (Cursor c = resolver().query(cardUri, new String[]{"type"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"type"}, null, null, null)) {
             return c != null && c.moveToFirst() && c.getInt(0) == 0;
         } catch (Exception e) {
             return false;
@@ -773,7 +951,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
         type = new NoteType();
         if (modelId != -1) {
             Uri modelUri = Uri.withAppendedPath(MODELS, Long.toString(modelId));
-            try (Cursor c = resolver().query(modelUri, new String[]{"css", "field_names", "type"},
+            try (Cursor c = query(modelUri, new String[]{"css", "field_names", "type"},
                     null, null, null)) {
                 if (c != null && c.moveToFirst()) {
                     type.css = c.getString(0) != null ? c.getString(0) : "";
@@ -793,7 +971,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
         if (type.templates == null) {
             type.templates = new HashMap<>();
             Uri uri = Uri.withAppendedPath(Uri.withAppendedPath(MODELS, Long.toString(modelId)), "templates");
-            try (Cursor c = resolver().query(uri, new String[]{"ord", "question_format", "answer_format"},
+            try (Cursor c = query(uri, new String[]{"ord", "question_format", "answer_format"},
                     null, null, null)) {
                 while (c != null && c.moveToNext()) {
                     type.templates.put(c.getInt(0), new String[]{c.getString(1), c.getString(2)});
@@ -917,7 +1095,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
     private long[] cardState(CardRef card) {
         Uri cardUri = Uri.withAppendedPath(Uri.withAppendedPath(
                 Uri.withAppendedPath(NOTES, Long.toString(card.noteId)), "cards"), Integer.toString(card.ord));
-        try (Cursor c = resolver().query(cardUri, new String[]{"reps", "type", "queue", "due"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"reps", "type", "queue", "due"}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 return new long[]{c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3)};
             }
@@ -925,7 +1103,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
         } catch (Exception e) {
             // older AnkiDroid: no reps column
         }
-        try (Cursor c = resolver().query(cardUri, new String[]{"type", "queue", "due"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"type", "queue", "due"}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 return new long[]{-1, c.getLong(0), c.getLong(1), c.getLong(2)};
             }
@@ -997,7 +1175,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     /** True if AnkiDroid answers queries at all, i.e. its collection is open. */
     private boolean collectionReadable() {
-        try (Cursor c = resolver().query(DECKS, null, null, null, null)) {
+        try (Cursor c = query(DECKS, null, null, null, null)) {
             return c != null && c.moveToFirst();
         } catch (Exception e) {
             return false;

@@ -33,6 +33,12 @@ returns to the question with the clock carrying on where it stopped, and on the
 question side it undoes the last bury/suspend. Buries and suspends are only sent
 to AnkiDroid once the card is graded, since AnkiDroid can't undo them.
 
+The arrows next to the journal, in the top right corner, sync Anki without leaving the
+game (Android; on a computer it happens by itself). AnkiDroid allows that every 2 minutes, and on
+mobile data only with **Allow sync on metered connections** turned on in its settings. From
+Android 14 on the game also syncs by itself when you enter the dungeon or change floors, at most
+every 10 minutes.
+
 ### Images and audio
 
 AnkiDroid doesn't let other apps read its media, so the game keeps its own copy.
@@ -183,10 +189,38 @@ hit of hers counts as two right answers, a miss changes nothing, and an attack s
 dodge ends her streak. Wands don't count. The texts of both say all this then, instead of
 talking about cards.
 
+## On a computer
+
+Work in progress, for Linux and Windows (x64). The cards come from the normal Anki program, through
+an add-on:
+
+1. Get the test build: open the newest [*Desktop build*](../../actions/workflows/desktop.yml) and
+   download the one for your system under *Artifacts* (GitHub wants you to be logged in for that).
+2. In Anki, *Tools > Add-ons > Install from file...*, pick `cram_dungeon.ankiaddon` from the
+   download and restart Anki. Anki from Flathub works as well.
+3. Start the game. Linux: unpack the `.tar.gz` and run `Cram Dungeon/bin/Cram Dungeon`. Windows:
+   unpack everything and open `Cram Dungeon/Cram Dungeon.exe`.
+4. Pick your deck in *Settings > Flashcards*.
+
+If Anki isn't open, the game opens it in the background, without a window, and Anki closes (and
+syncs, if it does that by itself) a few seconds after the game. Opening Anki yourself brings its
+window up, and then it stays open. *Settings > Flashcards > Autostart Anki* turns this off.
+
+If Anki syncs by itself, it also does so every 10 minutes while you play (`sync_minutes` in the
+add-on's config).
+
+Pictures and sounds come straight from Anki, without an export. If Anki is closed while
+a card is up, the game keeps the answer and hands it over once Anki is back.
+On Linux the game brings its own Japanese font for cards that don't name one, Noto Sans JP
+(SIL Open Font License, in `desktop/src/main/assets/fonts/`).
+
+Not in the desktop version yet: text-to-speech, the kanji decks and kanji drawing. The add-on
+only answers programs on the same computer, and refuses web pages.
+
 ## Limitations
 
-- AnkiDroid only. Anki desktop and AnkiMobile have no API for other apps.
-- Card images and audio need a one-off export from AnkiDroid (see above); new
+- AnkiMobile (iPhone, iPad) has no API for other apps, so there is no version for it.
+- On Android, card images and audio need a one-off export from AnkiDroid (see above); new
   media needs another export. Text, HTML, styling and furigana (`<ruby>`) work
   straight away.
 - Enemy abilities that don't roll to hit (gas vents, summons, debuff fists) don't ask cards.
@@ -194,7 +228,7 @@ talking about cards.
 
 ## Building
 
-Android only for now. With the Android SDK installed:
+For Android, with the Android SDK installed:
 
 ```
 ./gradlew :android:assembleDebug
@@ -205,6 +239,13 @@ The APK lands in `android/build/outputs/apk/debug/`. Test builds are also on the
 running it by hand publishes a pre-release. Those APKs are signed with the shared
 test key in `android/ci-debug.keystore`, which is not meant for Play Store releases. Run the rule tests with
 `./gradlew :core:test`.
+
+For a computer, `./gradlew :desktop:debug` starts the game (needs Java 17 or newer), and
+`./gradlew :desktop:jpackageImage` makes a folder with the game and its own Java in
+`desktop/build/jpackage/`, for the system it is built on. The *Desktop build* workflow does that for
+Linux and Windows on every push, and then answers a card in both (`desktop/check-package.sh`).
+`python3 anki-addon/build.py` packs the add-on. Its tests need Anki's library:
+`pip install anki pytest`, then `pytest anki-addon`.
 
 Code map:
 - `core/src/main/java/com/cramdungeon/`: check queue, combat momentum,
@@ -221,6 +262,9 @@ Code map:
 - `android/src/main/java/com/cramdungeon/android/`: the AnkiDroid content
   provider bridge, the WebView card overlay (which serves card media and plays
   audio) and the media import screen.
+- `desktop/src/main/java/com/cramdungeon/desktop/`: the same for the desktop game. The card page runs in
+  JavaFX's browser, which draws into a texture instead of a window.
+- `anki-addon/`: the add-on for desktop Anki that the desktop game talks to.
 - `core/src/main/assets/anki/`: the card page and its chrome.
 - `tools/art/`: scripts that generate the launcher icon and title logo.
 - `tools/scenes/`: scripts that build the 3D places on the character screens.

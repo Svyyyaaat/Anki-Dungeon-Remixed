@@ -9,6 +9,7 @@ public final class AnkiPrefs {
     public static final String THINK_TIME = "anki_think_time";
     public static final String SIMPLE_GRADING = "anki_simple_grading";
     public static final String TTS = "anki_tts";
+    public static final String AUTOSTART = "anki_autostart";
     public static final String CARD_VOLUME = "anki_card_volume";
     public static final String CARD_MUTE = "anki_card_mute";
     public static final String FREQUENCY = "anki_frequency";
@@ -81,6 +82,15 @@ public final class AnkiPrefs {
 
     public static void tts(boolean value) {
         GameSettings.put(TTS, value);
+    }
+
+    /** On a computer: open Anki along with the game. */
+    public static boolean autostart() {
+        return GameSettings.getBoolean(AUTOSTART, true);
+    }
+
+    public static void autostart(boolean value) {
+        GameSettings.put(AUTOSTART, value);
     }
 
     /** Card audio volume, 0..10 like the game's music and sound sliders. */

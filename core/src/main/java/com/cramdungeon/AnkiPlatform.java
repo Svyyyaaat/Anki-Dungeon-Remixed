@@ -28,6 +28,44 @@ public interface AnkiPlatform {
 
     void openAnkiDroid();
 
+    enum SyncResult {
+        /** Synced, or there was nothing new. */
+        DONE,
+        OFFLINE,
+        /** AnkiDroid only takes one request every two minutes. */
+        TOO_SOON,
+        /** Didn't sync: AnkiDroid leaves mobile data alone unless its settings allow it. */
+        MOBILE_DATA,
+        /** Only for automatic ones: this collection has never been synced. */
+        NEVER_SYNCED,
+        FAILED
+    }
+
+    /** Whether the player can sync Anki from the game. On a computer it syncs by itself. */
+    default boolean canSync() {
+        return false;
+    }
+
+    /** Whether the player sees nothing but the game during a sync, so that it can sync by itself. */
+    default boolean syncsUnseen() {
+        return false;
+    }
+
+    /** @param onBack the game was out of sight for a moment and is back; it may be left out */
+    default void sync(boolean automatic, Runnable onBack, Consumer<SyncResult> onDone) {
+        onDone.accept(SyncResult.FAILED);
+    }
+
+    /** On a computer: opens Anki in the background. False if there is none to open. */
+    default boolean startAnki() {
+        return false;
+    }
+
+    /** Whether Anki is on its way after {@link #startAnki()}. */
+    default boolean starting() {
+        return false;
+    }
+
     /** One line on the imported card media (images, audio), for settings. */
     String mediaSummary();
 

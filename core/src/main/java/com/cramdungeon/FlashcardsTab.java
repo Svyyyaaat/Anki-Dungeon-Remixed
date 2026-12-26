@@ -11,6 +11,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.ui.Component;
+import com.watabou.utils.DeviceCompat;
 
 import java.util.ArrayList;
 
@@ -29,7 +30,7 @@ public class FlashcardsTab extends Component {
     private OptionSlider optThink;
     private OptionSlider optDraw;
     private CheckBox chkSimple;
-    private CheckBox chkTts;
+    private CheckBox chkTtsOrAutostart;
     private RedButton btnMedia;
     private RedButton btnFrequency;
     private RedButton btnKanji;
@@ -67,7 +68,9 @@ public class FlashcardsTab extends Component {
             @Override
             protected void onClick() {
                 AnkiPlatform platform = AnkiCheck.platform();
-                if (platform != null && platform.status() == AnkiPlatform.Status.NOT_INSTALLED) {
+                // on a computer Anki may well be there, only not connected: chooseDeck() tells how
+                if (platform != null && platform.status() == AnkiPlatform.Status.NOT_INSTALLED
+                        && !DeviceCompat.isDesktop()) {
                     platform.openAnkiDroid();
                 } else {
                     AnkiCheck.chooseDeck();
@@ -108,15 +111,24 @@ public class FlashcardsTab extends Component {
         chkSimple.checked(AnkiPrefs.simpleGrading());
         add(chkSimple);
 
-        chkTts = new CheckBox(Txt.get("tab.tts")) {
+        // cards aren't read aloud on a computer yet, but Anki has to be open there
+        boolean desktop = DeviceCompat.isDesktop();
+        chkTtsOrAutostart = new CheckBox(Txt.get(desktop ? "tab.autostart" : "tab.tts")) {
             @Override
             protected void onClick() {
                 super.onClick();
-                AnkiPrefs.tts(checked());
+                if (!desktop) {
+                    AnkiPrefs.tts(checked());
+                    return;
+                }
+                AnkiPrefs.autostart(checked());
+                if (checked() && AnkiCheck.platform() != null) {
+                    AnkiCheck.platform().startAnki();
+                }
             }
         };
-        chkTts.checked(AnkiPrefs.tts());
-        add(chkTts);
+        chkTtsOrAutostart.checked(desktop ? AnkiPrefs.autostart() : AnkiPrefs.tts());
+        add(chkTtsOrAutostart);
 
         btnMedia = new RedButton(Txt.get("tab.media")) {
             @Override
@@ -200,16 +212,16 @@ public class FlashcardsTab extends Component {
         }
         if (wide) {
             chkSimple.setRect(0, optDraw.bottom() + GAP, width / 2f - 1, BTN_HEIGHT);
-            chkTts.setRect(width / 2f + 1, chkSimple.top(), width / 2f - 1, BTN_HEIGHT);
+            chkTtsOrAutostart.setRect(width / 2f + 1, chkSimple.top(), width / 2f - 1, BTN_HEIGHT);
         } else {
             chkSimple.setRect(0, optDraw.bottom() + GAP, width, BTN_HEIGHT);
-            chkTts.setRect(0, chkSimple.bottom() + GAP, width, BTN_HEIGHT);
+            chkTtsOrAutostart.setRect(0, chkSimple.bottom() + GAP, width, BTN_HEIGHT);
         }
         if (wide) {
-            btnFrequency.setRect(0, chkTts.bottom() + GAP, width / 2f - 1, BTN_HEIGHT);
+            btnFrequency.setRect(0, chkTtsOrAutostart.bottom() + GAP, width / 2f - 1, BTN_HEIGHT);
             btnMedia.setRect(width / 2f + 1, btnFrequency.top(), width / 2f - 1, BTN_HEIGHT);
         } else {
-            btnFrequency.setRect(0, chkTts.bottom() + GAP, width, BTN_HEIGHT);
+            btnFrequency.setRect(0, chkTtsOrAutostart.bottom() + GAP, width, BTN_HEIGHT);
             btnMedia.setRect(0, btnFrequency.bottom() + GAP, width, BTN_HEIGHT);
         }
 
@@ -279,6 +291,11 @@ public class FlashcardsTab extends Component {
     private static void showMediaOptions() {
         AnkiPlatform platform = AnkiCheck.platform();
         if (platform == null) {
+            return;
+        }
+        if (DeviceCompat.isDesktop()) {
+            // nothing to add or remove: they come from Anki's own folder
+            ShatteredPixelDungeon.scene().addToFront(new WndMessage(platform.mediaSummary()));
             return;
         }
         String message = platform.mediaSummary() + "\n\n"

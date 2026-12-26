@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.cramdungeon.AnkiSync;
+import com.cramdungeon.SyncButton;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -59,6 +61,7 @@ public class MenuPane extends Component {
 	private BitmapText challengeText;
 	private Button challengeButton;
 
+	private SyncButton btnSync; // only where the game can ask for a sync
 	private JournalButton btnJournal;
 	private MenuButton btnMenu;
 
@@ -70,12 +73,25 @@ public class MenuPane extends Component {
 	private DangerIndicator danger;
 
 	public static final int WIDTH = 31;
+	private static final int SYNC_WIDTH = 15;
+
+	/** {@link #WIDTH}, or more with a sync button. */
+	public float paneWidth() {
+		return bg.width();
+	}
+
+	/** Where the depth and challenge icons next to the pane begin. */
+	public float iconsLeft() {
+		return (challengeIcon != null ? challengeIcon : depthIcon).x;
+	}
 
 	@Override
 	protected void createChildren() {
 		super.createChildren();
 
-		bg = new Image(Assets.Interfaces.MENU, 1, 0, 31, 21);
+		boolean sync = AnkiSync.available();
+		bg = sync ? new Image(Assets.Interfaces.MENU_SYNC, 1, 0, WIDTH + SYNC_WIDTH, 21)
+				: new Image(Assets.Interfaces.MENU, 1, 0, 31, 21);
 		add(bg);
 
 		versionOverflowBG = new NinePatch(bg.texture, 1, 22, 6, 8, 3, 0, 2, 0);
@@ -141,6 +157,11 @@ public class MenuPane extends Component {
 			add(challengeButton);
 		}
 
+		if (sync) {
+			btnSync = new SyncButton();
+			add( btnSync );
+		}
+
 		btnJournal = new JournalButton();
 		add( btnJournal );
 
@@ -179,11 +200,17 @@ public class MenuPane extends Component {
 		version.y -= .001f;
 		PixelScene.align(version);
 
-		btnMenu.setPos( x + WIDTH - btnMenu.width(), y );
+		btnMenu.setPos( x + bg.width() - btnMenu.width(), y );
 
 		btnJournal.setPos( btnMenu.left() - btnJournal.width() + 2, y );
 
-		depthIcon.x = btnJournal.left() - 7 + (7 - depthIcon.width())/2f - 0.1f;
+		float buttonsLeft = btnJournal.left();
+		if (btnSync != null) {
+			btnSync.setPos( btnJournal.left() - btnSync.width() + 2, y );
+			buttonsLeft = btnSync.left();
+		}
+
+		depthIcon.x = buttonsLeft - 7 + (7 - depthIcon.width())/2f - 0.1f;
 		depthIcon.y = y+8;
 		PixelScene.align(depthIcon);
 
@@ -195,7 +222,7 @@ public class MenuPane extends Component {
 		depthButton.setRect(depthIcon.x, depthIcon.y, depthIcon.width(), depthIcon.height() + depthText.height());
 
 		if (challengeIcon != null){
-			challengeIcon.x = btnJournal.left() - 14 + (7 - challengeIcon.width())/2f - 0.1f;
+			challengeIcon.x = buttonsLeft - 14 + (7 - challengeIcon.width())/2f - 0.1f;
 			challengeIcon.y = depthIcon.y;
 			PixelScene.align(challengeIcon);
 
@@ -207,7 +234,7 @@ public class MenuPane extends Component {
 			challengeButton.setRect(challengeIcon.x, challengeIcon.y, challengeIcon.width(), challengeIcon.height() + challengeText.height());
 		}
 
-		danger.setPos( x + WIDTH - danger.width(), y + bg.height + 1 );
+		danger.setPos( x + bg.width() - danger.width(), y + bg.height + 1 );
 		danger.setSize( camera.width - danger.width(), danger.height());
 	}
 

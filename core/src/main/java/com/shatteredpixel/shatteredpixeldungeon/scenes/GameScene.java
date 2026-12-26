@@ -423,8 +423,11 @@ public class GameScene extends PixelScene {
 		int uiSize = SPDSettings.interfaceSize();
 
 		//display cutouts can obstruct various UI elements, so we need to adjust for that sometimes
+		menu = new MenuPane();
+		menu.camera = uiCamera;
+		float menuWidth = menu.paneWidth();
 		float heroPaneExtraWidth = insets.left;
-		float menuBarMaxLeft = uiCamera.width-insets.right-MenuPane.WIDTH;
+		float menuBarMaxLeft = uiCamera.width-insets.right-menuWidth;
 		int hpBarMaxWidth = 50; //default max width
 		float[] buffBarRowLimits = new float[9];
 		float[] buffBarRowAdjusts = new float[9];
@@ -443,11 +446,11 @@ public class GameScene extends PixelScene {
 				}
 				//if the cutout is positioned to obstruct the menu bar
 				else if (cutout.top < 20
-						&& cutout.left < menuBarMaxLeft + MenuPane.WIDTH
+						&& cutout.left < menuBarMaxLeft + menuWidth
 						&& cutout.right > menuBarMaxLeft) {
-					menuBarMaxLeft = Math.min(menuBarMaxLeft, cutout.left - MenuPane.WIDTH);
+					menuBarMaxLeft = Math.min(menuBarMaxLeft, cutout.left - menuWidth);
 					//make sure we have space to actually move it though
-					menuBarMaxLeft = Math.max(menuBarMaxLeft, PixelScene.MIN_WIDTH_P-MenuPane.WIDTH);
+					menuBarMaxLeft = Math.max(menuBarMaxLeft, PixelScene.MIN_WIDTH_P-menuWidth);
 				}
 				//if the cutout is positioned to obstruct the HP bar
 				else if (cutout.left < 78
@@ -485,12 +488,10 @@ public class GameScene extends PixelScene {
 			screentop--; //on mobile UI, if we render in fullscreen, clip the top 1px;
 		}
 
-		menu = new MenuPane();
-		menu.camera = uiCamera;
 		menu.setPos( menuBarMaxLeft, screentop);
 		add(menu);
 
-		float extraRight = uiCamera.width - (menuBarMaxLeft + MenuPane.WIDTH);
+		float extraRight = uiCamera.width - (menuBarMaxLeft + menuWidth);
 		if (extraRight > 0){
 			SkinnedBlock bar = new SkinnedBlock(extraRight, 20, TextureCache.createSolid(0x88000000));
 			bar.x = uiCamera.width - extraRight;
@@ -500,6 +501,14 @@ public class GameScene extends PixelScene {
 			PointerArea blocker = new PointerArea(uiCamera.width - extraRight, 0, extraRight, 20);
 			blocker.camera = uiCamera;
 			add(blocker);
+		}
+
+		//with a wider menu pane, narrow screens have less room for the first two rows of buffs
+		float buffsWidth = menu.iconsLeft() - (insets.left + 31 + heroPaneExtraWidth);
+		for (int row = 1; row <= 2 && uiSize == 0; row++){
+			if (buffsWidth < 55 && (buffBarRowLimits[row] == 0 || buffBarRowLimits[row] > buffsWidth)){
+				buffBarRowLimits[row] = buffsWidth;
+			}
 		}
 
 		status = new StatusPane( SPDSettings.interfaceSize() > 0 );
@@ -824,8 +833,12 @@ public class GameScene extends PixelScene {
 	@Override
 	protected void fadeIn() {
 		Curtain curtain = Curtain.opening();
-		if (curtain == null || noFade) super.fadeIn();
-		else add( curtain );
+		if (curtain == null) {
+			super.fadeIn();
+		} else {
+			noFade = false; //left over if the loading screen was made anew, e.g. for another window size
+			add( curtain );
+		}
 	}
 
 	public void destroy() {
