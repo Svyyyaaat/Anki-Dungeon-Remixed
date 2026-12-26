@@ -47,7 +47,6 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.MissileSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.TenguSprite;
-import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.BArray;
@@ -337,19 +336,22 @@ public final class KitsuneHooks {
         return ch instanceof Friend.Bee || Shifted.can(ch, Power.HIVE);
     }
 
-    /** How much of {@code ch.invisible} is only a form that nobody notices. She isn't see-through then. */
-    public static int hidden(Char ch) {
+    /** She did something that ends invisibility. */
+    public static void dispel(Char ch) {
         final Shifted form = Shifted.of(ch);
-        return form != null && form.isHidden() ? 1 : 0;
+        if (form != null) form.appear();
     }
 
-    /** She did something that would end invisibility. */
-    public static void noticed(Char ch) {
-        final Shifted form = Shifted.of(ch);
-        if (form == null || !form.isHidden()) return;
-        form.stopHiding();
-        GLog.w(Messages.get(form, "noticed"));
-        BuffIndicator.refreshHero();
+    /** Whether a monster that's awake can see her from where it is now. */
+    static boolean isSeen(Hero hero) {
+        final boolean[] sees = new boolean[Dungeon.level.length()];
+        for (Mob mob : Dungeon.level.mobs) {
+            if (!isEnemy(mob) || mob.state == mob.SLEEPING || mob.state == mob.PASSIVE
+                    || Dungeon.level.distance(mob.pos, hero.pos) > mob.viewDistance) continue;
+            Dungeon.level.updateFieldOfView(mob, sees);
+            if (sees[hero.pos]) return true;
+        }
+        return false;
     }
 
     /** Whether sleeping monsters don't hear her at all. */

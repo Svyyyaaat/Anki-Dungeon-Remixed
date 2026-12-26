@@ -49,8 +49,8 @@ enum Power {
     LUCKIER,
     /** Even more. */
     LUCKIEST,
-    /** Nobody notices her until she attacks. */
-    HIDDEN,
+    /** Invisible until she attacks, and again once nobody sees her. */
+    INVISIBLE,
     /** Other bees think she's one of them. */
     HIVE,
     /** Flies through the blacksmith's crystals. */

@@ -117,7 +117,7 @@ public enum Shape {
     GNOLL_GUARD(GnollGuard.class, Power.FIRST_HIT, Power.REACH),
     CRYSTAL_MIMIC(CrystalMimic.class, Power.LUCKIEST),
     GOLDEN_MIMIC(GoldenMimic.class, Power.LUCKIER),
-    EBONY_MIMIC(EbonyMimic.class, Power.LUCKY, Power.HIDDEN, Power.SNEAKY);
+    EBONY_MIMIC(EbonyMimic.class, Power.LUCKY, Power.INVISIBLE, Power.SNEAKY);
 
     private static final Map<Class<?>, Shape> BY_MOB = new HashMap<>();
 
