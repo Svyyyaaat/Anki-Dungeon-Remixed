@@ -1,0 +1,84 @@
+name: Android update check
+
+# Builds an old version and lets it update itself to the newest release (or pre-release) on an emulator
+on:
+  push:
+    paths:
+      - ".github/workflows/android-update.yml"
+      - "android/check-update.py"
+      - "android/src/main/java/com/cramdungeon/android/UpdateFile.java"
+      - "core/src/main/java/com/cramdungeon/Download.java"
+      - "core/src/main/java/com/cramdungeon/GameUpdate.java"
+      - "services/updates/githubUpdates/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - "system-images;android-30;google_apis;x86_64"
+          - "system-images;android-34;google_apis;x86_64"
+          - "system-images;android-36;google_apis;x86_64"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Start Android
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME=$RUNNER_TEMP/avd && mkdir -p "$ANDROID_AVD_HOME"
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $tools/sdkmanager emulator platform-tools "${{ matrix.image }}" > sdk.log 2>&1 || (tail -20 sdk.log; exit 1)
+          echo no | $tools/avdmanager create avd -n phone -k "${{ matrix.image }}" -d pixel_5
+          sed -i '/^hw.lcd.\(width\|height\|density\)\|^hw.ramSize/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=320\nhw.ramSize=3072\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -cores 2 > emulator.log 2>&1 &
+
+      - name: Build an old version
+        id: old
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r tag test < <(gh api "repos/$GITHUB_REPOSITORY/releases" -q '.[0] | "\(.tag_name) \(.prerelease)"')
+          echo "newest release: $tag, pre-release: $test"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          sed -i "s/appVersionCode = .*/appVersionCode = 900/; s/appVersionName = .*/appVersionName = '4.0.0'/" build.gradle
+          if [ "$test" = true ]; then
+            # the game itself never looks at pre-releases
+            sed -i "s#releases/latest\"#releases/tags/$tag\"#" \
+              services/updates/githubUpdates/src/main/java/com/shatteredpixel/shatteredpixeldungeon/services/updates/GitHubUpdates.java
+          fi
+          git diff --stat
+          ./gradlew --no-daemon :android:assembleDebug
+
+      - name: Let it update itself
+        timeout-minutes: 12
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          python3 -m venv venv && venv/bin/pip install -q pillow
+          timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          venv/bin/python android/check-update.py android/build/outputs/apk/debug/android-debug.apk \
+            "${{ steps.old.outputs.version }}" shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-${{ strategy.job-index }}
+          path: |
+            shots/
+            emulator.log
+          if-no-files-found: ignore
