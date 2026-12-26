@@ -177,20 +177,27 @@ def tap(x, y, wait=1.0):
     time.sleep(wait)
 
 
-def enter_dungeon():
+def choose_hero():
     w, h = picture("0-title").size
     tap(w * 0.5, h * 0.54, 3)
     picture("1-heroes")
     for y in (0.985, 0.97, 0.95, 0.93):
         tap(w * 0.06, h * y, 0.7)
     picture("2-hero")
+
+
+def enter_dungeon(spots=None):
+    h = 1600
     for y in (0.955, 0.94, 0.925, 0.91, 0.895):
-        tap(w * 0.5, h * y, 0.7)
+        tap(WIDTH * 0.5, h * y, 0.7)
+
+
+def find_buttons():
     for i in range(15):
-        time.sleep(2)
         spots = buttons(picture("3-dungeon"))
         if spots:
             return spots
+        time.sleep(2)
     sys.exit("never got into the dungeon")
 
 
@@ -216,11 +223,34 @@ def frames_without_game(name, spots):
     return round(len(gone) * 1000 / 30)
 
 
+def anki_in_sight(name):
+    """How long the film shows AnkiDroid's blue bar at the top, dimmed or not, in ms."""
+    film = subprocess.run(["ffmpeg", "-v", "error", "-i", str(SHOTS / f"{name}.mp4"), "-vf", "fps=30,scale=90:200",
+                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+    size = 90 * 200 * 3
+    seen = 0
+    for start in range(0, len(film) - size + 1, size):
+        bar = [film[start + (22 * 90 + x) * 3:][:3] for x in (4, 45, 60, 86)]
+        seen += all(b > 60 and b > r * 4 and b > g * 1.2 for r, g, b in bar)
+    return round(seen * 1000 / 30)
+
+
+def hidden():
+    """Whether this Android closes AnkiDroid before it is on the screen."""
+    return int(shell("getprop ro.build.version.sdk")) >= 34
+
+
 number = 0
 failures = []
 
 
-def press(name, spots, computer, synced=True, seconds=8, closed=False):
+def press_button(spots):
+    time.sleep(1.5)
+    x, y = spots[0]
+    shell(f"input swipe {x} {y + 8} {x} {y + 8} 150")
+
+
+def press(name, spots, computer, synced=True, seconds=8, closed=False, act=press_button):
     """Something new on both sides, one press; checks what arrived where."""
     global number
     number += 1
@@ -240,9 +270,7 @@ def press(name, spots, computer, synced=True, seconds=8, closed=False):
     Proxy.seen.clear()
     adb("logcat", "-c")
     recorder = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/{name}.mp4"])
-    time.sleep(1.5)
-    x, y = spots[0]
-    shell(f"input swipe {x} {y + 8} {x} {y + 8} 150")
+    act(spots)
     recorder.wait()
     adb("pull", f"/sdcard/{name}.mp4", str(SHOTS / f"{name}.mp4"))
     picture(f"{name}-after")
@@ -260,16 +288,19 @@ def press(name, spots, computer, synced=True, seconds=8, closed=False):
         "to computer": computer.has(f"phone{number}"),
         "game in front": bool(front) and front[0].startswith("com.cramdungeon"),
         "crash": "FATAL EXCEPTION" in log,
+        "AnkiDroid seen": anki_in_sight(name) if hidden() else 0,
     }
     expected = {
         "to phone": synced,
         "to computer": synced,
         "game in front": True,
         "crash": False,
+        "AnkiDroid seen": 0,
     }
     wrong = {k: v for k, v in result.items() if v != expected[k]}
     print(f"{name:14} {'ok' if not wrong else 'WRONG ' + str(wrong):40}"
-          f" out of sight for {frames_without_game(name, spots)} ms, {len(Proxy.seen)} requests"
+          f" {f'game out of sight for {frames_without_game(name, spots)} ms' if spots else 'loading screen'},"
+          f" AnkiDroid seen for {anki_in_sight(name)} ms, {len(Proxy.seen)} requests"
           f"{', pictures and sounds too' if any('/msync/' in path for path in Proxy.seen) else ''}", flush=True)
     failures.extend([name] if wrong else [])
 
@@ -304,9 +335,12 @@ def main():
             f"/data/data/{game}/shared_prefs/ShatteredPixelDungeon.xml", game)
         shell(f"am start -W -n {game}/com.shatteredpixel.shatteredpixeldungeon.android.AndroidLauncher")
         time.sleep(6)
-        spots = enter_dungeon()
-        time.sleep(10)
-        later(10)  # the collection says it was synced just now
+        choose_hero()
+        later(11)  # the collection says it was synced just now
+        press("automatic", None, computer, synced=hidden(), seconds=25, act=enter_dungeon)
+        spots = find_buttons()
+        time.sleep(5)
+        later(10)
 
         press("first", spots, computer)
         for i in range(4):

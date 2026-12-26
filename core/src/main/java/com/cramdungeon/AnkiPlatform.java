@@ -36,6 +36,8 @@ public interface AnkiPlatform {
         TOO_SOON,
         /** Didn't sync: AnkiDroid leaves mobile data alone unless its settings allow it. */
         MOBILE_DATA,
+        /** Only for automatic ones: this collection has never been synced. */
+        NEVER_SYNCED,
         FAILED
     }
 
@@ -44,7 +46,13 @@ public interface AnkiPlatform {
         return false;
     }
 
-    default void sync(Consumer<SyncResult> onDone) {
+    /** Whether the player sees nothing but the game during a sync, so that it can sync by itself. */
+    default boolean syncsUnseen() {
+        return false;
+    }
+
+    /** @param onBack the game was out of sight for a moment and is back; it may be left out */
+    default void sync(boolean automatic, Runnable onBack, Consumer<SyncResult> onDone) {
         onDone.accept(SyncResult.FAILED);
     }
 

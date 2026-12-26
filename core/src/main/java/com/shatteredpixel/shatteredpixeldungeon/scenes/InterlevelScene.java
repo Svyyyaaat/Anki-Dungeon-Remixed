@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.cramdungeon.AnkiSync;
 import com.cramdungeon.light.Curtain;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
@@ -528,6 +529,10 @@ public class InterlevelScene extends PixelScene {
 			if (curtain != null) curtain.dim(1 - timeLeft / 0.25f);
 
 			if ((timeLeft -= Game.elapsed) <= 0) {
+				if (AnkiSync.holdsLoading()) {
+					timeLeft = 0;
+					break;
+				}
 				Curtain.arrive();
 				Game.switchScene( GameScene.class );
 				KeyEvent.clearListeners(); //removes potential listener for continue

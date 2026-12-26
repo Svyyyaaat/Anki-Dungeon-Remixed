@@ -468,6 +468,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
     private static final long NOTHING_OPENED_MS = 4_000;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long lastSync; // io thread only
+    private boolean notOnMobileData; // AnkiDroid turned it down last time; io thread only
     private Runnable whenBack; // ui thread only
 
     /** What the collection says about syncing. */
@@ -482,7 +483,13 @@ public class AnkiDroidBridge implements AnkiPlatform {
     }
 
     @Override
-    public void sync(Consumer<SyncResult> onDone) {
+    public boolean syncsUnseen() {
+        // before Android 14 the closing AnkiDroid is on the screen for a moment
+        return Build.VERSION.SDK_INT >= 34;
+    }
+
+    @Override
+    public void sync(boolean automatic, Runnable onBack, Consumer<SyncResult> onDone) {
         io.execute(() -> {
             SyncState before;
             try {
@@ -500,6 +507,14 @@ public class AnkiDroidBridge implements AnkiPlatform {
                 post(() -> onDone.accept(SyncResult.OFFLINE));
                 return;
             }
+            if (automatic && before.syncedAt == 0) {
+                post(() -> onDone.accept(SyncResult.NEVER_SYNCED));
+                return;
+            }
+            if (automatic && notOnMobileData && metered()) {
+                post(() -> onDone.accept(SyncResult.MOBILE_DATA));
+                return;
+            }
             long since = System.currentTimeMillis() - Math.max(lastSync, before.syncedAt);
             if (since >= 0 && since < SYNC_PAUSE_MS) {
                 post(() -> onDone.accept(SyncResult.TOO_SOON));
@@ -509,10 +524,14 @@ public class AnkiDroidBridge implements AnkiPlatform {
                 Intent intent = new Intent(SYNC_REQUEST);
                 intent.setClassName(ANKIDROID_PACKAGE, ANKIDROID_PACKAGE + ".IntentHandler");
                 intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
-                whenBack = () -> io.execute(() -> {
-                    SyncResult result = syncResult(before);
-                    post(() -> onDone.accept(result));
-                });
+                whenBack = () -> {
+                    post(onBack);
+                    io.execute(() -> {
+                        SyncResult result = syncResult(before);
+                        notOnMobileData = result == SyncResult.MOBILE_DATA;
+                        post(() -> onDone.accept(result));
+                    });
+                };
                 try {
                     activity.startActivity(intent);
                     // a phone that doesn't let the game open other apps may say nothing at all
@@ -557,8 +576,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
         answered.clear();
         noteTypes.clear();
         boolean done = now.syncedAt != before.syncedAt || !now.unsent;
-        if (!done && ((ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE))
-                .isActiveNetworkMetered()) {
+        if (!done && metered()) {
             return SyncResult.MOBILE_DATA;
         }
         if (!done) {
@@ -566,6 +584,11 @@ public class AnkiDroidBridge implements AnkiPlatform {
         }
         lastSync = System.currentTimeMillis();
         return SyncResult.DONE;
+    }
+
+    private boolean metered() {
+        return ((ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE))
+                .isActiveNetworkMetered();
     }
 
     @SuppressWarnings("deprecation") // the replacement needs Android 6

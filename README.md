@@ -35,7 +35,9 @@ to AnkiDroid once the card is graded, since AnkiDroid can't undo them.
 
 The arrows next to the journal, in the top right corner, sync Anki without leaving the
 game (Android; on a computer it happens by itself). AnkiDroid allows that every 2 minutes, and on
-mobile data only with **Allow sync on metered connections** turned on in its settings.
+mobile data only with **Allow sync on metered connections** turned on in its settings. From
+Android 14 on the game also syncs by itself when you enter the dungeon or change floors, at most
+every 10 minutes.
 
 ### Images and audio
 

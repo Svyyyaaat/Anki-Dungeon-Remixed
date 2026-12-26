@@ -7,6 +7,7 @@ on:
       - ".github/workflows/android-sync.yml"
       - "android/check-sync.py"
       - "android/src/main/java/com/cramdungeon/android/AnkiDroidBridge.java"
+      - "android/src/main/java/com/cramdungeon/android/StillPicture.java"
       - "core/src/main/java/com/cramdungeon/AnkiSync.java"
   workflow_dispatch:
 
@@ -23,6 +24,8 @@ jobs:
             notes: 3000
           - image: "system-images;android-34;google_apis;x86_64"
             notes: 40000
+          - image: "system-images;android-35;google_apis;x86_64"
+            notes: 3000
           - image: "system-images;android-36;google_apis;x86_64"
             notes: 3000
     runs-on: ubuntu-latest
