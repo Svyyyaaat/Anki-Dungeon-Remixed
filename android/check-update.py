@@ -65,6 +65,9 @@ def main():
     adb("wait-for-device")
     print("Android", shell("getprop ro.build.version.release"))
     shell("settings put global hide_error_dialogs 1; settings put secure immersive_mode_confirmations confirmed")
+    # no questions from the browser before it opens its first page
+    shell("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line;"
+          "am set-debug-app --persistent com.android.chrome")
     print(adb("install", "-r", APK))
     game = shell("pm list packages com.cramdungeon").replace("package:", "")
     old = version(game)
@@ -97,12 +100,17 @@ def main():
             # Updates, at the bottom right
             shell(f"input tap {int(image.size[0] * 0.74)} {int(image.size[1] * 0.777)}")
     if not offered:
+        print(shell("logcat -d | grep -iE 'cramdungeon|System.err|SSL|GitHub' | tail -60"))
+        print(shell("ping -c 1 -W 5 api.github.com; date; dumpsys connectivity | grep -iE 'NetworkAgentInfo|Active default' | head"))
         sys.exit("the game didn't offer the release")
-    time.sleep(3)
-    picture("browser")
-    opened = re.findall(r"dat=(https://\S+)", shell("dumpsys activity activities"))
-    print("the browser got", opened[:1], flush=True)
-    if not opened or "github.com" not in opened[0]:
+    for _ in range(4):
+        time.sleep(5)
+        picture("browser")
+    print("downloads:", shell("ls -l /sdcard/Download"))
+    # Android's log leaves out what comes after the host
+    opened = re.findall(r"act=android.intent.action.VIEW dat=(https://\S+)", shell("logcat -d -s ActivityTaskManager"))
+    print("the browser got", opened, flush=True)
+    if not opened or not opened[0].startswith("https://github.com/"):
         sys.exit("the browser didn't get the file's address")
 
     print(adb("install", "-r", NEW_APK))
