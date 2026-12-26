@@ -5,8 +5,8 @@
     <string name="cram_media_no_picker">Nem sikerült megnyitni a fájlválasztót. Inkább oszd meg a paklidat az AnkiDroidból a Cram Dungeon alkalmazással.</string>
     <string name="cram_media_opening">Megnyitás…</string>
     <string name="cram_media_copying">Másolás… %1$d / %2$d</string>
-    <string name="cram_media_failed">Nem sikerült beolvasni ezt a fájlt. Az AnkiDroidban exportáld a paklidat bepipált „Médiafájlok belefoglalása” opcióval, és oszd meg ide.</string>
-    <string name="cram_media_no_media">Ebben a fájlban nincsenek képek vagy hangok. Az AnkiDroidban exportáld újra bepipált „Médiafájlok belefoglalása” opcióval.</string>
+    <string name="cram_media_failed">Nem sikerült beolvasni ezt a fájlt. Az AnkiDroidban exportáld a paklidat bepipált „Médiaállománnyal együtt” opcióval, és oszd meg ide.</string>
+    <string name="cram_media_no_media">Ebben a fájlban nincsenek képek vagy hangok. Az AnkiDroidban exportáld újra bepipált „Médiaállománnyal együtt” opcióval.</string>
     <string name="cram_media_all_here">Ezek mind megvannak már.</string>
     <string name="cram_media_added">Új fájlok: %1$d (%2$s).</string>
     <string name="cram_media_updated">Frissítve: %1$d.</string>

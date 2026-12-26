@@ -5,8 +5,8 @@
     <string name="cram_media_no_picker">无法打开文件选择器。请改为从 AnkiDroid 将牌组分享到 Cram Dungeon。</string>
     <string name="cram_media_opening">正在打开…</string>
     <string name="cram_media_copying">正在复制… %1$d / %2$d</string>
-    <string name="cram_media_failed">无法读取此文件。请在 AnkiDroid 中勾选“包含媒体”导出牌组，并分享到这里。</string>
-    <string name="cram_media_no_media">此文件不包含图片或声音。请在 AnkiDroid 中勾选“包含媒体”重新导出。</string>
+    <string name="cram_media_failed">无法读取此文件。请在 AnkiDroid 中勾选“包含媒体文件”导出牌组，并分享到这里。</string>
+    <string name="cram_media_no_media">此文件不包含图片或声音。请在 AnkiDroid 中勾选“包含媒体文件”重新导出。</string>
     <string name="cram_media_all_here">这些文件你都已经有了。</string>
     <string name="cram_media_added">新文件：%1$d 个（%2$s）。</string>
     <string name="cram_media_updated">已更新：%1$d 个。</string>

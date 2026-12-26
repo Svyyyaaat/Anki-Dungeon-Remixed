@@ -5,8 +5,8 @@
     <string name="cram_media_no_picker">Не ўдалося адкрыць выбар файлаў. Замест гэтага падзяліцеся калодай з Cram Dungeon з AnkiDroid.</string>
     <string name="cram_media_opening">Адкрыццё…</string>
     <string name="cram_media_copying">Капіраванне… %1$d / %2$d</string>
-    <string name="cram_media_failed">Не ўдалося прачытаць гэты файл. Экспартуйце калоду ў AnkiDroid з адзнакай «Уключыць медыяфайлы» і падзяліцеся ёю сюды.</string>
-    <string name="cram_media_no_media">У гэтым файле няма малюнкаў і гукаў. Экспартуйце калоду з AnkiDroid яшчэ раз з адзнакай «Уключыць медыяфайлы».</string>
+    <string name="cram_media_failed">Не ўдалося прачытаць гэты файл. Экспартуйце калоду ў AnkiDroid з адзнакай «Уключаць медыя» і падзяліцеся ёю сюды.</string>
+    <string name="cram_media_no_media">У гэтым файле няма малюнкаў і гукаў. Экспартуйце калоду з AnkiDroid яшчэ раз з адзнакай «Уключаць медыя».</string>
     <string name="cram_media_all_here">У вас ужо ёсць усе гэтыя файлы.</string>
     <string name="cram_media_added">Новых файлаў: %1$d (%2$s).</string>
     <string name="cram_media_updated">Абноўлена: %1$d.</string>

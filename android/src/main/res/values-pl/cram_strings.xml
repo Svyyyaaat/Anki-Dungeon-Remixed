@@ -5,8 +5,8 @@
     <string name="cram_media_no_picker">Nie udało się otworzyć wyboru plików. Zamiast tego udostępnij talię do Cram Dungeon z poziomu AnkiDroid.</string>
     <string name="cram_media_opening">Otwieranie…</string>
     <string name="cram_media_copying">Kopiowanie… %1$d / %2$d</string>
-    <string name="cram_media_failed">Nie udało się odczytać tego pliku. W AnkiDroid wyeksportuj talię z zaznaczoną opcją „Dołącz multimedia” i udostępnij ją tutaj.</string>
-    <string name="cram_media_no_media">Ten plik nie zawiera obrazków ani dźwięków. W AnkiDroid wyeksportuj talię ponownie z zaznaczoną opcją „Dołącz multimedia”.</string>
+    <string name="cram_media_failed">Nie udało się odczytać tego pliku. W AnkiDroid wyeksportuj talię z zaznaczoną opcją „Dołącz pliki” i udostępnij ją tutaj.</string>
+    <string name="cram_media_no_media">Ten plik nie zawiera obrazków ani dźwięków. W AnkiDroid wyeksportuj talię ponownie z zaznaczoną opcją „Dołącz pliki”.</string>
     <string name="cram_media_all_here">Masz już wszystkie te pliki.</string>
     <string name="cram_media_added">Nowe pliki: %1$d (%2$s).</string>
     <string name="cram_media_updated">Zaktualizowane: %1$d.</string>

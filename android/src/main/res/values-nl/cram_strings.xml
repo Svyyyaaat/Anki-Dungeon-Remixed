@@ -5,8 +5,8 @@
     <string name="cram_media_no_picker">Kan de bestandskiezer niet openen. Deel je stapel in plaats daarvan vanuit AnkiDroid met Cram Dungeon.</string>
     <string name="cram_media_opening">Openen…</string>
     <string name="cram_media_copying">Kopiëren… %1$d / %2$d</string>
-    <string name="cram_media_failed">Kan dit bestand niet lezen. Exporteer je stapel in AnkiDroid met „Media insluiten” aangevinkt en deel hem hier.</string>
-    <string name="cram_media_no_media">Dit bestand bevat geen afbeeldingen of geluiden. Exporteer opnieuw in AnkiDroid met „Media insluiten” aangevinkt.</string>
+    <string name="cram_media_failed">Kan dit bestand niet lezen. Exporteer je stapel in AnkiDroid met „Media toevoegen” aangevinkt en deel hem hier.</string>
+    <string name="cram_media_no_media">Dit bestand bevat geen afbeeldingen of geluiden. Exporteer opnieuw in AnkiDroid met „Media toevoegen” aangevinkt.</string>
     <string name="cram_media_all_here">Je hebt deze allemaal al.</string>
     <string name="cram_media_added">Nieuwe bestanden: %1$d (%2$s).</string>
     <string name="cram_media_updated">Bijgewerkt: %1$d.</string>

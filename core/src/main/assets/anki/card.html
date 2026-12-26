@@ -156,6 +156,19 @@ html, body {
     border-image: url("_cram/button_grey.png") 2 fill / 6px stretch;
 }
 
+/* four answers in a row have to fit, in every language */
+@media (max-width: 380px) {
+    .btn {
+        padding: 6px 0;
+    }
+}
+
+@media (max-width: 359px) {
+    #buttons .btn {
+        font-size: 15px;
+    }
+}
+
 .btn:active {
     filter: brightness(1.3);
 }
