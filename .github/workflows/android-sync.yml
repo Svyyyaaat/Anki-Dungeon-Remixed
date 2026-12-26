@@ -9,6 +9,7 @@ on:
       - "android/src/main/java/com/cramdungeon/android/AnkiDroidBridge.java"
       - "android/src/main/java/com/cramdungeon/android/StillPicture.java"
       - "core/src/main/java/com/cramdungeon/AnkiSync.java"
+      - "core/src/main/java/com/shatteredpixel/shatteredpixeldungeon/scenes/InterlevelScene.java"
   workflow_dispatch:
 
 permissions:
