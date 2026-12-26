@@ -52,6 +52,9 @@ def _handle(action: str, params: dict[str, Any]) -> Any:
         )
     if action == "moreNew":
         return _change(lambda col: cards.more_new(col, params["deck"], params["count"]))
+    if action == "deckFinished":
+        mw.taskman.run_on_main(sync.deck_finished)
+        return None
     raise cards.BadRequest("unknown action")
 
 

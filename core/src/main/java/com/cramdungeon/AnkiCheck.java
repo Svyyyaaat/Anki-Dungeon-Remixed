@@ -178,6 +178,7 @@ public final class AnkiCheck {
     private static void noMoreCards(Pending pending, CardOutcome outcome, long limit) {
         exhausted = true;
         deckFinished();
+        AnkiSync.deckFinished();
         finish(pending, CheckResult.from(outcome, limit));
     }
 

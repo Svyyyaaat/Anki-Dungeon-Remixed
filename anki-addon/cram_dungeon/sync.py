@@ -27,6 +27,7 @@ _asked = 0.0
 _running = 0
 _syncs = 0
 _give_up = False
+_finished = False
 
 
 def start(minutes: float, playing: Callable[[], bool]) -> None:
@@ -56,6 +57,13 @@ def card_given() -> None:
     _sync_if_due()
 
 
+def deck_finished() -> None:
+    """There are no cards left, so the player may leave: syncs now, or as soon as it can."""
+    global _finished
+    _finished = True
+    _sync_if_due()
+
+
 def waited_for() -> None:
     """The game wants something from Anki, and gets it after the sync."""
     global _asked
@@ -76,8 +84,10 @@ def _look() -> None:
 
 
 def _sync_if_due() -> None:
-    global _running, _syncs
-    if not _every or _running or _give_up or time.monotonic() < _next or not _playing():
+    global _running, _syncs, _finished
+    if not _every or _running or _give_up or not _playing():
+        return
+    if time.monotonic() < _next and not _finished:
         return
     # can_auto_sync: logged in, and not turned off in Anki's settings
     if not mw.col or not mw.can_auto_sync() or mw.progress.busy():
@@ -85,6 +95,7 @@ def _sync_if_due() -> None:
     if mw.app.activeWindow() or mw.app.activeModalWidget():
         # someone is doing something in Anki
         return
+    _finished = False
     _syncs += 1
     _running = _syncs
     col, auth, media = mw.col, mw.pm.sync_auth(), mw.pm.media_syncing_enabled()

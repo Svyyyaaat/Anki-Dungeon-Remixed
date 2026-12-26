@@ -101,6 +101,27 @@ def test_a_finished_sync_is_not_stopped(anki):
     anki.mw.col.abort_sync.assert_not_called()
 
 
+def test_syncs_when_no_cards_are_left(anki):
+    assert card_after(anki, 1) == 0
+    anki.sync.deck_finished()
+    assert len(anki.running) == 1
+    end(anki)
+    assert card_after(anki, 9) == 0, "just once"
+    assert card_after(anki, 1) == 1
+    anki.sync.deck_finished()
+    assert len(anki.running) == 1, "one at a time"
+    end(anki)
+    assert card_after(anki, 0) == 1, "the last answers came after that one had started"
+
+
+def test_no_cards_left_while_anki_is_in_use(anki):
+    anki.mw.app.activeWindow.return_value = object()
+    anki.sync.deck_finished()
+    assert card_after(anki, 0) == 0
+    anki.mw.app.activeWindow.return_value = None
+    assert card_after(anki, 0) == 1
+
+
 def test_goes_on_without_a_connection(anki):
     card_after(anki, 10)
     end(anki, OSError("offline"))

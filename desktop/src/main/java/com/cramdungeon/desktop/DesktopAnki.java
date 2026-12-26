@@ -304,6 +304,18 @@ public final class DesktopAnki implements AnkiPlatform {
         });
     }
 
+    @Override
+    public void deckFinished() {
+        io.execute(() -> {
+            try {
+                AnkiClient.ask("deckFinished", null, AnkiClient.REPLY_MS);
+            } catch (IOException e) {
+                // an older add-on doesn't know this and syncs when it's time for it
+                log("asking Anki to sync", e);
+            }
+        });
+    }
+
     private static JSONObject nextCard(long deckId, List<Long> exclude) throws IOException {
         return AnkiClient.ask("next", new JSONObject().put("deck", deckId).put("exclude", new JSONArray(exclude)),
                 AnkiClient.REPLY_MS).optJSONObject("result");

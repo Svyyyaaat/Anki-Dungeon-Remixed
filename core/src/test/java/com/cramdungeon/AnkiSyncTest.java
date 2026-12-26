@@ -39,6 +39,8 @@ public class AnkiSyncTest {
                             return true;
                         case "syncsUnseen":
                             return unseen;
+                        case "deckFinished":
+                            return null;
                         case "sync":
                             syncs++;
                             onBack = (Runnable) args[1];
@@ -94,6 +96,51 @@ public class AnkiSyncTest {
         now += 5 * MINUTE;
         assertFalse(AnkiSync.holdsLoading());
         assertEquals(1, syncs);
+    }
+
+    @Test
+    public void whenNoCardsAreLeft() {
+        AnkiSync.holdsLoading();
+        onBack.run();
+        onDone.accept(AnkiPlatform.SyncResult.DONE);
+        now += 3 * MINUTE;
+        AnkiSync.deckFinished();
+        assertEquals(2, syncs);
+        onBack.run();
+        onDone.accept(AnkiPlatform.SyncResult.DONE);
+        now += 3 * MINUTE;
+        assertFalse(AnkiSync.holdsLoading());
+        assertEquals(2, syncs);
+    }
+
+    @Test
+    public void noCardsLeftWhereAnkiCanBeSeen() {
+        unseen = false;
+        AnkiSync.deckFinished();
+        assertEquals(1, syncs);
+    }
+
+    @Test
+    public void noCardsLeftTooSoonAfterTheLastSync() {
+        AnkiSync.deckFinished();
+        onDone.accept(AnkiPlatform.SyncResult.TOO_SOON);
+        now += MINUTE;
+        assertFalse(AnkiSync.holdsLoading());
+        now += MINUTE;
+        assertTrue(AnkiSync.holdsLoading());
+        assertEquals(2, syncs);
+    }
+
+    @Test
+    public void noCardsLeftDuringASync() {
+        AnkiSync.holdsLoading();
+        onBack.run();
+        AnkiSync.deckFinished();
+        assertEquals(1, syncs);
+        onDone.accept(AnkiPlatform.SyncResult.DONE);
+        now += 2 * MINUTE;
+        assertTrue(AnkiSync.holdsLoading()); // it may have missed the last answers
+        assertEquals(2, syncs);
     }
 
     @Test

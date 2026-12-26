@@ -99,6 +99,7 @@ class Computer:
     def __init__(self, notes):
         self.col = Collection(str(WORK / "computer.anki2"))
         self.deck = self.col.decks.id("Test")
+        self.empty_deck = self.col.decks.id("Empty")
         for i in range(notes):
             self.add(f"word {i}")
         url = f"http://127.0.0.1:{SERVER}/"
@@ -250,6 +251,12 @@ def press_button(spots):
     shell(f"input swipe {x} {y + 8} {x} {y + 8} 150")
 
 
+def search(spots):
+    """Asks for a card, and the game's deck has none: the game says so, and syncs by itself."""
+    time.sleep(1.5)
+    shell("input swipe 152 1534 152 1534 1000")
+
+
 def press(name, spots, computer, synced=True, seconds=8, closed=False, act=press_button):
     """Something new on both sides, one press; checks what arrived where."""
     global number
@@ -330,7 +337,7 @@ def main():
         put(anki_settings(computer.auth.hkey), f"/data/data/{ANKI}/shared_prefs/{ANKI}_preferences.xml", ANKI)
         put(phone, f"/data/data/{ANKI}/files/AnkiDroid/collection.anki2", ANKI)
         put(f"<map><boolean name='intro' value='false'/><boolean name='anki_enabled' value='true'/>"
-            f"<long name='anki_deck_id' value='{computer.deck}'/><string name='anki_deck_name'>Test</string>"
+            f"<long name='anki_deck_id' value='{computer.empty_deck}'/><string name='anki_deck_name'>Empty</string>"
             f"<int name='version' value='937'/></map>",
             f"/data/data/{game}/shared_prefs/ShatteredPixelDungeon.xml", game)
         shell(f"am start -W -n {game}/com.shatteredpixel.shatteredpixeldungeon.android.AndroidLauncher")
@@ -353,6 +360,10 @@ def main():
         press("slow-server", spots, computer, seconds=25)
         Proxy.delay = 0.0
         press("too-soon", spots, computer, synced=False, seconds=5)
+        later()
+        press("no-cards-left", spots, computer, seconds=10, act=search)
+        shell("input keyevent 4")  # closes the question what to do now
+        time.sleep(1)
         later()
         shell("svc wifi disable; svc data disable")
         time.sleep(4)

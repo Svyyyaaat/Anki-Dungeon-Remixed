@@ -56,6 +56,10 @@ public interface AnkiPlatform {
         onDone.accept(SyncResult.FAILED);
     }
 
+    /** There are no cards left. On a computer, Anki syncs then without waiting for its next time. */
+    default void deckFinished() {
+    }
+
     /** On a computer: opens Anki in the background. False if there is none to open. */
     default boolean startAnki() {
         return false;
