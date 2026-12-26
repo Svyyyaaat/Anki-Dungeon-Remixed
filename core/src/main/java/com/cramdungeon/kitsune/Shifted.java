@@ -16,7 +16,10 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Roots;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Splash;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.Chasm;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -99,6 +102,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         form.shapes.addAll(shapes);
         form.left = KitsuneHooks.turnsPerCharge(hero);
         if (!form.attachTo(hero)) return false;
+        if (form.has(Power.FINE_GEAR)) gearChanged(hero);
 
         puff(hero);
         final boolean moving = KitsuneHooks.changed(hero, form);
@@ -142,6 +146,8 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         super.detach();
         ActionIndicator.clearAction(this);
         Item.updateQuickslot();
+        if (has(Power.FINE_GEAR)) gearChanged(target);
+        if (has(Power.CRYSTAL)) breakCrystal(target.pos);
         if (has(Power.FLY) && target.buff(Levitation.class) == null) {
             target.flying = false;
             if (target.isAlive() && ShatteredPixelDungeon.scene() instanceof GameScene) {
@@ -151,10 +157,28 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         }
     }
 
+    /** The level of what she has equipped is different now. */
+    private static void gearChanged(Char ch) {
+        ((Hero) ch).updateHT(false);
+        Item.updateQuickslot();
+    }
+
+    /** Only a wisp fits into one. */
+    private static void breakCrystal(int cell) {
+        if (Dungeon.level.map[cell] != Terrain.MINE_CRYSTAL) return;
+        Level.set(cell, Terrain.EMPTY);
+        if (!(ShatteredPixelDungeon.scene() instanceof GameScene)) return;
+        GameScene.updateMap(cell);
+        Splash.at(cell, 0xFFFFFF, 5);
+        Sample.INSTANCE.play(Assets.Sounds.SHATTER);
+        Dungeon.observe();
+    }
+
     /** She lets herself fall: over right away, without landing where she is. */
     void drop() {
         final Char target = this.target;
         target.remove(this);
+        if (has(Power.FINE_GEAR)) gearChanged(target);
         target.flying = false;
         ActionIndicator.clearAction(this);
         if (target.sprite != null) fx(false);
@@ -194,10 +218,7 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         final Tail tail = Tail.of(hero);
         if (left <= 0) {
             if (tail == null || !tail.pay(hero, 1)) {
-                GLog.w(Messages.get(this, "over"));
-                hero.interrupt();
-                puff(hero);
-                detach();
+                end("over");
                 return true;
             }
             left += KitsuneHooks.turnsPerCharge(hero);
@@ -208,6 +229,15 @@ public class Shifted extends Buff implements ActionIndicator.Action {
         if (freeTrick || charged || !tricks().isEmpty()) ActionIndicator.refresh();
         spend(TICK);
         return true;
+    }
+
+    /** It's over, and not because she wanted that. */
+    void end(String reason) {
+        final Hero hero = (Hero) target;
+        GLog.w(Messages.get(this, reason));
+        hero.interrupt();
+        puff(hero);
+        detach();
     }
 
     /** Whether she's back on her feet before that many turns are over. */

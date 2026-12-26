@@ -13,6 +13,7 @@ import com.shatteredpixel.shatteredpixeldungeon.effects.Pushing;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.BeeSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.GhoulSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.SkeletonSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.SwarmSprite;
@@ -25,7 +26,7 @@ import com.watabou.utils.Random;
 import java.util.ArrayList;
 
 /**
- * Someone a Kitsune called as a necromancer or a ghoul. It wanders around on its own and
+ * Someone a Kitsune called as a necromancer, a ghoul or a bee. It wanders around on its own and
  * fights, like a mirror image. There's only ever one of them, other than the flies.
  */
 public abstract class Friend extends NPC {
@@ -42,16 +43,20 @@ public abstract class Friend extends NPC {
         immunities.add(AllyBuff.class);
     }
 
+    /** It's gone when she can't do this anymore. If it's null, it stays. */
+    Power onlyWith;
+
     static void call(Hero hero, Power trick, int cell) {
         for (Mob mob : Dungeon.level.mobs.toArray(new Mob[0])) {
             if (mob instanceof Friend && !(mob instanceof Fly)) mob.die(null);
         }
-        final Friend friend = trick == Power.WRAITH ? new Ghost() : trick == Power.GHOUL ? new Bro() : new Bones();
+        final Friend friend = trick == Power.WRAITH ? new Ghost() : trick == Power.GHOUL ? new Bro()
+                : trick == Power.BEE ? new Bee() : new Bones();
         friend.pos = cell;
         GameScene.add(friend);
         ScrollOfTeleportation.appear(friend, cell);
         CellEmitter.get(cell).burst(Speck.factory(Speck.WOOL), 4);
-        Sample.INSTANCE.play(Assets.Sounds.BONES);
+        Sample.INSTANCE.play(trick == Power.BEE ? Assets.Sounds.BEE : Assets.Sounds.BONES);
         Dungeon.level.occupyCell(friend);
     }
 
@@ -72,6 +77,17 @@ public abstract class Friend extends NPC {
         GameScene.add(fly, 1f);
         Actor.add(new Pushing(fly, hero.pos, fly.pos));
         Dungeon.level.occupyCell(fly);
+    }
+
+    @Override
+    protected boolean act() {
+        if (onlyWith != null && !Shifted.can(Dungeon.hero, onlyWith)) {
+            if (sprite != null && sprite.visible) CellEmitter.get(pos).burst(Speck.factory(Speck.WOOL), 3);
+            destroy();
+            if (sprite != null) sprite.killAndErase();
+            return true;
+        }
+        return super.act();
     }
 
     @Override
@@ -178,18 +194,8 @@ public abstract class Friend extends NPC {
             HP = HT = 1;
             defenseSkill = 5;
             flying = true;
+            onlyWith = Power.FLIES;
             properties.remove(Property.UNDEAD);
-        }
-
-        @Override
-        protected boolean act() {
-            if (!Shifted.can(Dungeon.hero, Power.FLIES)) {
-                if (sprite != null && sprite.visible) CellEmitter.get(pos).burst(Speck.factory(Speck.WOOL), 3);
-                destroy();
-                if (sprite != null) sprite.killAndErase();
-                return true;
-            }
-            return super.act();
         }
 
         @Override
@@ -200,6 +206,52 @@ public abstract class Friend extends NPC {
         @Override
         public int attackSkill(Char target) {
             return 10;
+        }
+    }
+
+    /** As strong as one from a honeypot, and gone when the Kitsune isn't a bee anymore. */
+    public static class Bee extends Friend {
+
+        private int level = Dungeon.hero == null ? 1 : Dungeon.scalingDepth();
+
+        {
+            spriteClass = BeeSprite.class;
+            HP = HT = (2 + level) * 4;
+            defenseSkill = 9 + level;
+            flying = true;
+            onlyWith = Power.BEE;
+            properties.remove(Property.UNDEAD);
+        }
+
+        @Override
+        protected Char chooseEnemy() {
+            final Char enemy = super.chooseEnemy();
+            return enemy instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Bee ? null : enemy;
+        }
+
+        @Override
+        public int damageRoll() {
+            return Random.NormalIntRange(HT / 10, HT / 4);
+        }
+
+        @Override
+        public int attackSkill(Char target) {
+            return defenseSkill;
+        }
+
+        private static final String LEVEL = "level";
+
+        @Override
+        public void storeInBundle(Bundle bundle) {
+            super.storeInBundle(bundle);
+            bundle.put(LEVEL, level);
+        }
+
+        @Override
+        public void restoreFromBundle(Bundle bundle) {
+            super.restoreFromBundle(bundle);
+            level = bundle.getInt(LEVEL);
+            defenseSkill = 9 + level;
         }
     }
 }

@@ -164,7 +164,7 @@ her fox tail sticks out of every one of them.
   charges. They only come back while she is herself.
 - As a monster she keeps her health, weapon and armor, but gets one thing that the
   monster can do: walk away from hits like a crab, steal like a thief, fly like a bat...
-  There are 40 of them. Some have a button for it, and what is aimed at an enemy asks a
+  There are 46 of them. Some have a button for it, and what is aimed at an enemy asks a
   card.
 - The same monster twice in a row costs twice as much. The tail gets tired of it, and
   falls asleep in its slot until she was something else.

@@ -1136,7 +1136,7 @@ public abstract class Mob extends Char {
 
 		dropBonus += ShardOfOblivion.lootChanceMultiplier()-1f;
 
-		return lootChance * dropBonus;
+		return lootChance * dropBonus * KitsuneHooks.loot(Dungeon.hero);
 	}
 	
 	public void rollToDropLoot(){

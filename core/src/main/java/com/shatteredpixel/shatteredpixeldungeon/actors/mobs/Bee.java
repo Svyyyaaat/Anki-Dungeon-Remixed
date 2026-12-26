@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
+import com.cramdungeon.kitsune.KitsuneHooks;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -143,6 +144,11 @@ public class Bee extends Mob {
 
 	@Override
 	protected Char chooseEnemy() {
+		Char chosen = findEnemy();
+		return alignment != Alignment.ALLY && KitsuneHooks.sameHive(chosen) ? null : chosen;
+	}
+
+	private Char findEnemy() {
 		//if the pot is no longer present, default to regular AI behaviour
 		if (alignment == Alignment.ALLY || (potHolder == -1 && potPos == -1)){
 			return super.chooseEnemy();

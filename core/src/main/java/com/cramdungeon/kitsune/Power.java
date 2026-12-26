@@ -39,6 +39,16 @@ enum Power {
     STING,
     /** Steals more than just the loot: eyesight. */
     BLIND,
+    /** Most hits go right through her, but the first that doesn't ends it. */
+    GHOSTLY,
+    /** Everything she has equipped is one level better. */
+    FINE_GEAR,
+    /** Monsters drop more. */
+    LUCKY,
+    /** Other bees think she's one of them. */
+    HIVE,
+    /** Flies through the blacksmith's crystals. */
+    CRYSTAL,
 
     //with a button
     STEAL(true),
@@ -56,7 +66,9 @@ enum Power {
     DARK_BOLT(true),
     TELEPORT(true),
     BEAM(true),
-    LEAP(true);
+    LEAP(true),
+    BEE(true),
+    LASER(true);
 
     /** Needs a tap, see {@link Tricks}. */
     final boolean trick;

@@ -19,6 +19,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Vulnerable;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Weakness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalWisp;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -68,6 +69,7 @@ final class Tricks {
             case SKELETON:
             case WRAITH:
             case GHOUL:
+            case BEE:
                 summon(hero, form, trick);
                 break;
             case BEAM:
@@ -138,6 +140,9 @@ final class Tricks {
         switch (trick) {
             case LIGHTNING:
                 lightning(hero, form, enemy);
+                break;
+            case LASER:
+                laser(hero, form, enemy);
                 break;
             case CHAIN:
                 chain(hero, form, enemy, path);
@@ -232,6 +237,19 @@ final class Tricks {
                     strike(hero, enemy, 0.75f, new DM100.LightningBolt(), false);
                     done(hero);
                 })));
+    }
+
+    private static void laser(Hero hero, Shifted form, Char enemy) {
+        start(hero, form);
+        hero.sprite.zap(enemy.pos);
+        Sample.INSTANCE.play(Assets.Sounds.RAY);
+        final Beam ray = new Beam.LightRay(hero.sprite.center(), enemy.sprite.center());
+        ray.hardlight(0x66B3FF);
+        hero.sprite.parent.add(ray);
+        AnkiCombat.exchange(hero, enemy, () -> {
+            strike(hero, enemy, 0.75f, new CrystalWisp.LightBeam(), false);
+            done(hero);
+        });
     }
 
     /** She opens her eye. The beam is ready next turn. */

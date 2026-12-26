@@ -6,9 +6,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Albino;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.ArmoredBrute;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Bandit;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Bat;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Bee;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Brute;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CausticSlime;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Crab;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalWisp;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM200;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM201;
@@ -17,9 +19,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Ghoul;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Gnoll;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollGuard;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Golem;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Guard;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.HermitCrab;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mimic;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Monk;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Necromancer;
@@ -33,10 +37,13 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Slime;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Snake;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.SpectralNecromancer;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Spinner;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Statue;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Succubus;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Swarm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Thief;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Warlock;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Wraith;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.quest.vault.VaultShaman;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 
 import java.util.ArrayList;
@@ -96,7 +103,15 @@ public enum Shape {
     EYE(Eye.class, Power.BEAM),
     SCORPIO(Scorpio.class, Power.STING),
     ACIDIC(Acidic.class, Power.STING, Power.ACID),
-    RIPPER(RipperDemon.class, Power.LEAP);
+    RIPPER(RipperDemon.class, Power.LEAP),
+
+    //not from one place, or only there for a quest
+    WRAITH(Wraith.class, Power.FLY, Power.GHOSTLY),
+    STATUE(Statue.class, Power.FINE_GEAR),
+    MIMIC(Mimic.class, Power.LUCKY),
+    BEE(Bee.class, Power.FLY, Power.HIVE, Power.BEE),
+    WISP(CrystalWisp.class, Power.FLY, Power.CRYSTAL, Power.LASER),
+    GNOLL_GUARD(GnollGuard.class, Power.FIRST_HIT, Power.REACH);
 
     private static final Map<Class<?>, Shape> BY_MOB = new HashMap<>();
 
@@ -117,7 +132,9 @@ public enum Shape {
         if (!(ch instanceof Mob) || Char.hasProp(ch, Char.Property.BOSS) || Char.hasProp(ch, Char.Property.MINIBOSS)) {
             return null;
         }
-        for (Class<?> cls = ch.getClass(); cls != null; cls = cls.getSuperclass()) {
+        //the vault's shaman has one of the usual curses
+        Class<?> cls = ch instanceof VaultShaman ? ((VaultShaman) ch).cursesLike() : ch.getClass();
+        for (; cls != null; cls = cls.getSuperclass()) {
             Shape shape = BY_MOB.get(cls);
             if (shape != null) return shape;
         }
