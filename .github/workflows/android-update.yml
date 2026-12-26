@@ -44,7 +44,8 @@ jobs:
           echo no | $tools/avdmanager create avd -n phone -k "${{ matrix.image }}" -d pixel_5
           sed -i '/^hw.lcd.\(width\|height\|density\)\|^hw.ramSize/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
           printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=320\nhw.ramSize=3072\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
-          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+          # some of GitHub's machines send api.github.com to themselves (127.0.0.2), the emulator can't follow that
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1 \
             -gpu swiftshader_indirect -cores 2 > emulator.log 2>&1 &
 
       - name: Build an old version

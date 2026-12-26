@@ -103,8 +103,10 @@ def main():
             # Updates, at the bottom right
             shell(f"input tap {int(image.size[0] * 0.74)} {int(image.size[1] * 0.777)}")
     if not offered:
-        print(shell("logcat -d | grep -iE 'cramdungeon|System.err|SSL|GitHub' | tail -60"))
-        print(shell("ping -c 1 -W 5 api.github.com; date; dumpsys connectivity | grep -iE 'NetworkAgentInfo|Active default' | head"))
+        print(shell("logcat -d -s GAME:* System.err:* | tail -40"))
+        # what a phone in this place gets: GitHub only answers 60 questions an hour from the same address
+        print(shell("ping -c 1 -W 5 api.github.com | head -2; curl -skI -m 20 https://api.github.com/rate_limit"
+                    " | grep -iE '^HTTP|ratelimit'"))
         sys.exit("the game didn't offer the release")
     for _ in range(4):
         time.sleep(5)
