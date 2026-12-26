@@ -218,10 +218,11 @@ def frames_without_game(name, spots):
 
 
 number = 0
+failures = []
 
 
-def press(name, spots, computer, seconds=8, film=True, wait=True):
-    """Something new on both sides, one press; reports what arrived where."""
+def press(name, spots, computer, synced=True, seconds=8):
+    """Something new on both sides, one press; checks what arrived where."""
     global number
     number += 1
     computer.add(f"pc{number}")
@@ -231,31 +232,37 @@ def press(name, spots, computer, seconds=8, film=True, wait=True):
           f"--bind flds:s:phone{number}$(printf '\\037')x")
     Proxy.seen.clear()
     adb("logcat", "-c")
-    if film:
-        recorder = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/{name}.mp4"])
-        time.sleep(1.5)
-    tap(*spots[0], 0)
-    if film:
-        recorder.wait()
-        adb("pull", f"/sdcard/{name}.mp4", str(SHOTS / f"{name}.mp4"))
-    else:
-        time.sleep(seconds)
+    recorder = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/{name}.mp4"])
+    time.sleep(1.5)
+    x, y = spots[0]
+    shell(f"input swipe {x} {y + 8} {x} {y + 8} 150")
+    recorder.wait()
+    adb("pull", f"/sdcard/{name}.mp4", str(SHOTS / f"{name}.mp4"))
     picture(f"{name}-after")
     events = adb("logcat", "-d", "-b", "events", "-v", "epoch")
     (SHOTS / f"{name}-events.txt").write_text("\n".join(line for line in events.split("\n") if "wm_" in line))
-    (SHOTS / f"{name}-log.txt").write_text(adb("logcat", "-d", "-v", "epoch"))
+    log = adb("logcat", "-d", "-v", "epoch")
+    (SHOTS / f"{name}-log.txt").write_text(log)
     computer.sync()
+    front = re.findall(r"(?:topResumedActivity|mResumedActivity).*?u0 ([^ /]+)", shell("dumpsys activity activities"))
     result = {
         "to phone": bool(phone_sql(f"sfld = 'pc{number}'")),
         "to computer": computer.has(f"phone{number}"),
-        "media": any("/msync/" in p for p in list(Proxy.seen)),
-        "requests": len(Proxy.seen),
-        "game gone ms": frames_without_game(name, spots) if film else None,
-        "in front": re.findall(r"(?:topResumedActivity|mResumedActivity).*?u0 ([^ /]+)",
-                               shell("dumpsys activity activities"))[:1],
+        "pictures and sounds": any("/msync/" in path for path in Proxy.seen),
+        "game in front": bool(front) and front[0].startswith("com.cramdungeon"),
+        "crash": "FATAL EXCEPTION" in log,
     }
-    print(f"{name:16}", result, flush=True)
-    return result
+    expected = {
+        "to phone": synced,
+        "to computer": synced,
+        "pictures and sounds": synced,
+        "game in front": True,
+        "crash": False,
+    }
+    wrong = {k: v for k, v in result.items() if v != expected[k]}
+    print(f"{name:14} {'ok' if not wrong else 'WRONG ' + str(wrong):40}"
+          f" out of sight for {frames_without_game(name, spots)} ms, {len(Proxy.seen)} requests", flush=True)
+    failures.extend([name] if wrong else [])
 
 
 def later(minutes=3):
@@ -289,6 +296,7 @@ def main():
         shell(f"am start -W -n {game}/com.shatteredpixel.shatteredpixeldungeon.android.AndroidLauncher")
         time.sleep(6)
         spots = enter_dungeon()
+        time.sleep(10)
         later(10)  # the collection says it was synced just now
 
         press("first", spots, computer)
@@ -300,23 +308,24 @@ def main():
         press("anki-closed", spots, computer)
         later()
         Proxy.delay = 1.5
-        press("slow-server", spots, computer, seconds=20)
+        press("slow-server", spots, computer, seconds=25)
         Proxy.delay = 0.0
-        press("too-soon", spots, computer, seconds=5)
+        press("too-soon", spots, computer, synced=False, seconds=5)
         later()
         shell("svc wifi disable; svc data disable")
         time.sleep(4)
-        press("offline", spots, computer, seconds=5)
+        press("offline", spots, computer, synced=False, seconds=5)
         shell("svc data enable")
         time.sleep(8)
-        print("metered:", shell("dumpsys connectivity | grep -c NOT_METERED"), shell("dumpsys connectivity | grep -m1 'Active default'"))
         later()
         shell(f"am force-stop {ANKI}")
         put(anki_settings(computer.auth.hkey, metered=False),
             f"/data/data/{ANKI}/shared_prefs/{ANKI}_preferences.xml", ANKI)
-        press("mobile-data", spots, computer)
+        press("mobile-data", spots, computer, synced=False)
     finally:
         server.kill()
+    if failures:
+        sys.exit("failed: " + ", ".join(failures))
 
 
 main()

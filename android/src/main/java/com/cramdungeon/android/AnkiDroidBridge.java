@@ -13,6 +13,8 @@ import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -460,6 +462,9 @@ public class AnkiDroidBridge implements AnkiPlatform {
     // AnkiDroid turns requests down for this long after a sync
     private static final long SYNC_PAUSE_MS = 2 * 60_000;
 
+    private static final long BUSY_MS = 9_000;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile boolean syncing;
     private long lastSync; // io thread only
     private Runnable whenBack; // ui thread only
 
@@ -498,30 +503,49 @@ public class AnkiDroidBridge implements AnkiPlatform {
                 post(() -> onDone.accept(SyncResult.TOO_SOON));
                 return;
             }
-            onUiThread(() -> {
+            onUiThread(() -> StillPicture.show(activity, () -> {
                 Intent intent = new Intent(SYNC_REQUEST);
                 intent.setClassName(ANKIDROID_PACKAGE, ANKIDROID_PACKAGE + ".IntentHandler");
                 intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
-                whenBack = () -> io.execute(() -> {
-                    SyncResult result = syncResult(before);
-                    post(() -> onDone.accept(result));
-                });
+                whenBack = () -> {
+                    syncing = true;
+                    stayBusy(SystemClock.uptimeMillis() + BUSY_MS);
+                    io.execute(() -> {
+                        SyncResult result = syncResult(before);
+                        syncing = false;
+                        post(() -> onDone.accept(result));
+                    });
+                };
                 try {
                     activity.startActivity(intent);
                 } catch (RuntimeException e) {
                     Log.w(TAG, "AnkiDroid took no sync request", e);
                     whenBack = null;
+                    StillPicture.remove();
                     post(() -> onDone.accept(SyncResult.FAILED));
                 }
-            });
+            }));
         });
     }
 
     /** The game is in front again. */
     public void onResume() {
+        StillPicture.hideWhenDrawn(activity);
         if (whenBack != null) {
             whenBack.run();
             whenBack = null;
+        }
+    }
+
+    /**
+     * Android tears AnkiDroid's closed screen down as soon as the game's ui thread has nothing left
+     * to do (or after 10 seconds). AnkiDroid then drops a sync that hasn't had its turn yet, and
+     * forgets about the pictures and sounds that come after it. So there is always something to do.
+     */
+    private void stayBusy(long until) {
+        if (syncing && SystemClock.uptimeMillis() < until) {
+            SystemClock.sleep(3);
+            ui.post(() -> stayBusy(until));
         }
     }
 
