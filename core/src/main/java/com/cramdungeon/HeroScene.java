@@ -1321,42 +1321,7 @@ public class HeroScene extends Group {
 					}
 				}
 				people.dispose();
-				//what they hold, from the top down. Without it most of them have the same shadow
-				String[] held = held(p.cls);
-				for (int row = 0; row < held.length; row++) {
-					for (int x = 0; x < held[row].length() && n < result.length; x++) {
-						if (held[row].charAt(x) == '#') {
-							result[n++] = 5 + x;
-							result[n++] = held.length - 1 - row;
-						}
-					}
-				}
 				return Arrays.copyOf(result, n);
-			}
-
-			//the left end is at their hand, the last row on the ground
-			private String[] held(HeroClass cls) {
-				switch (cls) {
-					case WARRIOR: //sword
-						return new String[]{"...#", "...##", "...##", "...##", "...##", "...##", "...##", "...##", "...##",
-								"...##", "...##", ".######", "####", "...##", "...##", "", "", "", ""};
-					case MAGE: //staff
-						return new String[]{"..###", "..#.#", "..###", "...#", "...#", "...#", "...#", "...#", "...#", "...#",
-								"...#", "...#", "####", "...#", "...#", "...#", "...#", "...#", "...#", "...#"};
-					case ROGUE: //dagger
-						return new String[]{"...#", "...#", "..##", "..##", "..##", ".####", "###", "..#", "", "", "", ""};
-					case HUNTRESS: //bow
-						return new String[]{"..##", "..#.#", "..#..#", "..#...#", "..#...#", "..#...#", "..#...#", "#######", "..#...#",
-								"..#...#", "..#...#", "..#...#", "..#..#", "..#.#", "..##", "", ""};
-					case DUELIST: //rapier
-						return new String[]{"...#", "...#", "...#", "...#", "...#", "...#", "...#", "...#", "...#", "...#", "...#",
-								"...#", "..###", "####", "...#", "", "", "", "", ""};
-					case CLERIC: //mace
-						return new String[]{"...##", "..####", "..####", "..####", "...##", "...#", "...#", "...#", "...#", "####",
-								"...#", "...#", "", "", "", ""};
-					default: //horns or ears are enough
-						return new String[0];
-				}
 			}
 
 			//not the dark line around them, or there would be no space between their legs
