@@ -6,6 +6,7 @@ Needs the anki package (for the server) and an emulator with root (an image with
 import http.client
 import http.server
 import io
+import json
 import os
 import re
 import shutil
@@ -16,12 +17,14 @@ import threading
 import time
 from pathlib import Path
 
+import zstandard
 from anki.collection import Collection
 from PIL import Image
 
 GAME_APK, ANKI_APK, SHOTS = sys.argv[1], sys.argv[2], Path(sys.argv[3])
 ANKI = "com.ichi2.anki"
 SERVER, PROXY = 9650, 9651
+WIDTH = 720
 WORK = Path(tempfile.mkdtemp())
 SHOTS.mkdir(parents=True, exist_ok=True)
 
@@ -40,6 +43,7 @@ def shell(command, **kw):
 class Proxy(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     delay = 0.0
+    ahead = 0  # seconds the phone's clock is ahead: Anki doesn't sync with a wrong clock
     seen = []
 
     def do_POST(self):
@@ -60,6 +64,12 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         server.request("POST", self.path, body, {k: v for k, v in self.headers.items() if k.lower() not in own})
         reply = server.getresponse()
         data = reply.read()
+        if self.path == "/sync/meta" and reply.status == 200 and Proxy.ahead:
+            meta = json.loads(zstandard.ZstdDecompressor().decompressobj().decompress(data))
+            meta["ts"] += Proxy.ahead
+            text = json.dumps(meta).encode()
+            data = zstandard.ZstdCompressor().compress(text)
+            reply.headers.replace_header("anki-original-size", str(len(text)))
         self.send_response(reply.status)
         for k, v in reply.getheaders():
             if k.lower() not in own:
@@ -185,38 +195,32 @@ def enter_dungeon():
     sys.exit("never got into the dungeon")
 
 
-def frames_without_game(name):
-    """How long the game's own buttons were gone in the film, in ms."""
-    film = SHOTS / f"{name}.mp4"
+def frames_without_game(name, spots):
+    """How long the game's buttons were out of sight in the film, in ms."""
     folder = WORK / name
     folder.mkdir()
-    subprocess.run(["ffmpeg", "-v", "error", "-i", str(film), "-vf", "fps=30,scale=360:-1", f"{folder}/%04d.png"])
-    gone = [f for f in sorted(folder.iterdir()) if not buttons_small(Image.open(f).convert("RGB"))]
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(SHOTS / f"{name}.mp4"), "-vf", "fps=30,scale=360:-1",
+                    f"{folder}/%04d.png"])
+    gone = []
+    for file in sorted(folder.iterdir()):
+        frame = Image.open(file).convert("RGB")
+        k = frame.width / WIDTH
+        if not all(r > 100 and g < 90 and b < 90 for r, g, b in
+                   (frame.getpixel((int(x * k), int(y * k) + 1)) for x, y in spots)):
+            gone.append(frame)
     if gone:
-        images = [Image.open(f) for f in gone[:: max(1, len(gone) // 8)][:8]]
-        sheet = Image.new("RGB", (sum(i.width for i in images), images[0].height))
-        x = 0
-        for i in images:
-            sheet.paste(i, (x, 0))
-            x += i.width
+        images = gone[:: max(1, len(gone) // 8)][:8]
+        sheet = Image.new("RGB", (images[0].width * len(images), images[0].height))
+        for i, image in enumerate(images):
+            sheet.paste(image, (i * image.width, 0))
         sheet.save(SHOTS / f"{name}-away.png")
     return round(len(gone) * 1000 / 30)
-
-
-def buttons_small(image):
-    w, h = image.size
-    red = 0
-    for y in range(int(h * 0.02), int(h * 0.06)):
-        for x in range(int(w * 0.72), w):
-            r, g, b = image.getpixel((x, y))
-            red += r > 110 and g < 80 and b < 80
-    return red > w * h * 0.002
 
 
 number = 0
 
 
-def press(name, spot, computer, seconds=8, film=True, wait=True):
+def press(name, spots, computer, seconds=8, film=True, wait=True):
     """Something new on both sides, one press; reports what arrived where."""
     global number
     number += 1
@@ -230,8 +234,7 @@ def press(name, spot, computer, seconds=8, film=True, wait=True):
     if film:
         recorder = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/{name}.mp4"])
         time.sleep(1.5)
-    tap(*spot, 0)
-    start = time.time()
+    tap(*spots[0], 0)
     if film:
         recorder.wait()
         adb("pull", f"/sdcard/{name}.mp4", str(SHOTS / f"{name}.mp4"))
@@ -247,7 +250,7 @@ def press(name, spot, computer, seconds=8, film=True, wait=True):
         "to computer": computer.has(f"phone{number}"),
         "media": any("/msync/" in p for p in list(Proxy.seen)),
         "requests": len(Proxy.seen),
-        "game gone ms": frames_without_game(name) if film else None,
+        "game gone ms": frames_without_game(name, spots) if film else None,
         "in front": re.findall(r"(?:topResumedActivity|mResumedActivity).*?u0 ([^ /]+)",
                                shell("dumpsys activity activities"))[:1],
     }
@@ -257,8 +260,8 @@ def press(name, spot, computer, seconds=8, film=True, wait=True):
 
 def later(minutes=3):
     """AnkiDroid takes a sync only every two minutes: move the clock on."""
-    now = int(shell("date +%s")) + minutes * 60
-    shell(f"date @{now}; am broadcast -a android.intent.action.TIME_SET >/dev/null")
+    Proxy.ahead += minutes * 60
+    shell(f"date @{int(time.time()) + Proxy.ahead}; am broadcast -a android.intent.action.TIME_SET >/dev/null")
 
 
 def main():
@@ -285,26 +288,25 @@ def main():
             f"/data/data/{game}/shared_prefs/ShatteredPixelDungeon.xml", game)
         shell(f"am start -W -n {game}/com.shatteredpixel.shatteredpixeldungeon.android.AndroidLauncher")
         time.sleep(6)
-        spot = enter_dungeon()[0]
-        print("sync button at", spot, flush=True)
+        spots = enter_dungeon()
         later(10)  # the collection says it was synced just now
 
-        press("first", spot, computer)
+        press("first", spots, computer)
         for i in range(4):
             later()
-            press(f"again{i + 1}", spot, computer)
+            press(f"again{i + 1}", spots, computer)
         later()
         shell(f"am force-stop {ANKI}")
-        press("anki-closed", spot, computer)
+        press("anki-closed", spots, computer)
         later()
         Proxy.delay = 1.5
-        press("slow-server", spot, computer, seconds=20)
+        press("slow-server", spots, computer, seconds=20)
         Proxy.delay = 0.0
-        press("too-soon", spot, computer, seconds=5)
+        press("too-soon", spots, computer, seconds=5)
         later()
         shell("svc wifi disable; svc data disable")
         time.sleep(4)
-        press("offline", spot, computer, seconds=5)
+        press("offline", spots, computer, seconds=5)
         shell("svc data enable")
         time.sleep(8)
         print("metered:", shell("dumpsys connectivity | grep -c NOT_METERED"), shell("dumpsys connectivity | grep -m1 'Active default'"))
@@ -312,7 +314,7 @@ def main():
         shell(f"am force-stop {ANKI}")
         put(anki_settings(computer.auth.hkey, metered=False),
             f"/data/data/{ANKI}/shared_prefs/{ANKI}_preferences.xml", ANKI)
-        press("mobile-data", spot, computer)
+        press("mobile-data", spots, computer)
     finally:
         server.kill()
 

@@ -20,11 +20,15 @@ jobs:
       matrix:
         include:
           - image: "system-images;android-30;google_apis;x86_64"
+            notes: 3000
           - image: "system-images;android-34;google_apis;x86_64"
+            notes: 40000
           - image: "system-images;android-36;google_apis;x86_64"
+            notes: 3000
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      NOTES: ${{ matrix.notes }}
       ANKIDROID: com.ichi2.anki_225033004.apk
       ANKIDROID_SHA256: c7056f611c66fc91a8e290e18268a0d708e813704f51c66e4af1534d468f6790
     steps:
@@ -59,7 +63,7 @@ jobs:
           curl -sSfLO "https://f-droid.org/repo/$ANKIDROID" || curl -sSfLO "https://f-droid.org/archive/$ANKIDROID"
           echo "$ANKIDROID_SHA256  $ANKIDROID" | sha256sum -c
           sudo apt-get install -y -qq ffmpeg > /dev/null
-          python3 -m venv anki && anki/bin/pip install -q anki pillow
+          python3 -m venv anki && anki/bin/pip install -q anki pillow zstandard
           timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
           anki/bin/python android/check-sync.py android/build/outputs/apk/debug/android-debug.apk "$ANKIDROID" shots
 
