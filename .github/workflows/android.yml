@@ -3,6 +3,7 @@ name: Android build
 on:
   push:
     branches: [ "**" ]
+  workflow_call:
   workflow_dispatch:
     inputs:
       prerelease:

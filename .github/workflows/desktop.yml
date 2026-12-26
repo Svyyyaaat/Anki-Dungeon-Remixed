@@ -3,6 +3,7 @@ name: Desktop build
 on:
   push:
     branches: [ "**" ]
+  workflow_call:
   workflow_dispatch:
 
 permissions:

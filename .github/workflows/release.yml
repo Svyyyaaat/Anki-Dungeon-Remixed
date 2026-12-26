@@ -1,0 +1,73 @@
+name: Release
+
+# Publishes the version in build.gradle with .github/release-notes.md, see docs/BUILDING.md
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Only for testing: the game doesn't offer it as an update"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is this version new?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(sed -n "s/.*appVersionName = '\([^']*\)'.*/\1/p" build.gradle)"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
+            echo "::error::$tag is already out, raise the version in build.gradle"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: version
+    uses: ./.github/workflows/android.yml
+
+  desktop:
+    needs: version
+    uses: ./.github/workflows/desktop.yml
+
+  publish:
+    needs: [version, android, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+          pattern: CramDungeon-*
+
+      # the game and the README look for these names
+      - name: Name the files
+        run: |
+          mkdir out
+          cp built/CramDungeon-v*/*.apk out/CramDungeon-Android.apk
+          (cd built/CramDungeon-windows-* && zip -qr "$GITHUB_WORKSPACE/out/CramDungeon-Windows.zip" .)
+          mkdir linux
+          tar -xzf built/CramDungeon-linux-*/*.tar.gz -C linux
+          cp built/CramDungeon-linux-*/cram_dungeon.ankiaddon linux/
+          tar -czf out/CramDungeon-Linux.tar.gz -C linux "Cram Dungeon" cram_dungeon.ankiaddon
+          cp linux/cram_dungeon.ankiaddon out/
+          ls -l out
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Cram Dungeon ${TAG#v}" \
+            --notes-file .github/release-notes.md ${{ inputs.prerelease && '--prerelease' || '--latest' }}

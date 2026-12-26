@@ -125,7 +125,9 @@ class Computer:
 # --- the phone
 
 def picture(name):
-    image = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binary=True))).convert("RGB")
+    # a busy emulator sometimes sends nothing
+    data = next((d for d in (adb("exec-out", "screencap", "-p", binary=True) for _ in range(5)) if d), b"")
+    image = Image.open(io.BytesIO(data)).convert("RGB")
     image.save(SHOTS / f"{name}.png")
     return image
 
