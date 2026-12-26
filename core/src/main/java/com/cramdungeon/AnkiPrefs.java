@@ -21,7 +21,6 @@ public final class AnkiPrefs {
     public static final String TRIGGER_COMBAT = "anki_trigger_combat";
     public static final String TRIGGER_ITEMS = "anki_trigger_items";
     public static final String TRIGGER_PICKUP = "anki_trigger_pickup";
-    public static final String TRIGGER_SNEAK = "anki_trigger_sneak";
     public static final String TRIGGER_SEARCH = "anki_trigger_search";
 
     public static final int MIN_THINK_TIME = 5;

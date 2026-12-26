@@ -41,7 +41,7 @@ import java.util.ArrayList;
 
 /**
  * The curses when they go off on the Oni herself, because she picked up her ball and got its
- * card wrong. They hurt about as much as one or two hits of an enemy would.
+ * card wrong, or had bad luck without cards. They hurt about as much as one or two hits of an enemy would.
  */
 final class Backfire {
 

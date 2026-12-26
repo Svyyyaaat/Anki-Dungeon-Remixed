@@ -15,6 +15,9 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
  * Cards on pickup: gold gets a bonus, unknown gear reveals its curse (or
  * everything, if you were quick). Pickup has already spent its turn, so the card
  * shows while the hero waits for input and doesn't hold the actor thread.
+ *
+ * <p>Every item gets one card. However it's answered, dropping the item and picking it up again
+ * doesn't ask another one.
  */
 public final class AnkiPickup {
 
@@ -22,7 +25,21 @@ public final class AnkiPickup {
     }
 
     private static boolean studiable(Item item) {
-        return (item instanceof EquipableItem || item instanceof Wand) && !item.isIdentified();
+        return item != null && (item instanceof EquipableItem || item instanceof Wand)
+                && !item.studied && !known(item);
+    }
+
+    private static boolean known(Item item) {
+        //a wand that only hides its charges looks like any other identified item
+        return item.isIdentified() || item instanceof Wand && item.levelKnown && item.cursedKnown;
+    }
+
+    /**
+     * What the hero has now. A thrown weapon joins the rest of its set, and that one may be
+     * identified already. Null if it fell apart.
+     */
+    private static Item held(Hero hero, Item pickedUp) {
+        return pickedUp.quantity() > 0 ? pickedUp : hero.belongings.getSimilar(pickedUp);
     }
 
     public static void afterPickUp(Hero hero, Item item) {
@@ -47,10 +64,18 @@ public final class AnkiPickup {
             return;
         }
 
+        study(held(hero, item));
+    }
+
+    private static void study(Item item) {
         if (!studiable(item) || !AnkiCheck.active(CheckKind.PICKUP)) {
             return;
         }
         AnkiCheck.request(CheckKind.PICKUP, result -> {
+            //without a card there's still one to come, but a missed new card was one too
+            if (result != CheckResult.SKIPPED) {
+                item.studied = true;
+            }
             if (result.skipped) {
                 return;
             }

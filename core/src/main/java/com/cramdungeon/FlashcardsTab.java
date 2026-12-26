@@ -149,7 +149,6 @@ public class FlashcardsTab extends Component {
         addTrigger(Txt.get("tab.combat"), AnkiPrefs.TRIGGER_COMBAT);
         addTrigger(Txt.get("tab.items"), AnkiPrefs.TRIGGER_ITEMS);
         addTrigger(Txt.get("tab.loot"), AnkiPrefs.TRIGGER_PICKUP);
-        addTrigger(Txt.get("tab.sneak"), AnkiPrefs.TRIGGER_SNEAK);
         addTrigger(Txt.get("tab.search"), AnkiPrefs.TRIGGER_SEARCH);
 
         // not a trigger, but it shares the grid
@@ -226,7 +225,9 @@ public class FlashcardsTab extends Component {
             int row = wide ? i / 2 : i;
             float x = wide && i % 2 == 1 ? width / 2f + 1 : 0;
             CheckBox box = triggers.get(i);
-            box.setRect(x, top + row * (BTN_HEIGHT + GAP), colWidth, BTN_HEIGHT);
+            // the last one fills its row if it has it for itself
+            boolean alone = i % 2 == 0 && i == triggers.size() - 1;
+            box.setRect(x, top + row * (BTN_HEIGHT + GAP), alone ? width : colWidth, BTN_HEIGHT);
             bottom = Math.max(bottom, box.bottom());
         }
         height = bottom;

@@ -6,7 +6,6 @@ public enum CheckKind {
     POTION("potion", AnkiPrefs.TRIGGER_ITEMS),
     SCROLL("scroll", AnkiPrefs.TRIGGER_ITEMS),
     PICKUP("pickup", AnkiPrefs.TRIGGER_PICKUP),
-    SNEAK("sneak", AnkiPrefs.TRIGGER_SNEAK),
     SEARCH("search", AnkiPrefs.TRIGGER_SEARCH),
     /** The Oni guesses who's behind her, see {@code com.cramdungeon.oni.KagomeKagome}. */
     GUESS("guess", AnkiPrefs.TRIGGER_COMBAT),

@@ -21,9 +21,6 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
-import com.cramdungeon.AnkiCheck;
-import com.cramdungeon.AnkiStealth;
-import com.cramdungeon.CheckKind;
 import com.cramdungeon.AnkiCombat;
 import com.cramdungeon.kitsune.KitsuneHooks;
 import com.cramdungeon.oni.OniHooks;
@@ -1308,20 +1305,7 @@ public abstract class Mob extends Char {
 					}
 				}
 
-				if (closestHostile != null && AnkiStealth.active(Mob.this, closestHostile)) {
-					// flashcards: the wake-up chance fills a tension meter, a full one asks a card
-					if (AnkiStealth.addTension(Mob.this, detectionChance(closestHostile))) {
-						final boolean inFOV = enemyInFOV;
-						spend(TICK);
-						AnkiCheck.request(CheckKind.SNEAK, result -> {
-							if (AnkiStealth.resolve(Mob.this, result) && state == SLEEPING) {
-								awaken(inFOV);
-							}
-							next();
-						});
-						return false;
-					}
-				} else if (closestHostile != null && Random.Float() < detectionChance(closestHostile)) {
+				if (closestHostile != null && Random.Float() < detectionChance(closestHostile)) {
 					awaken(enemyInFOV);
 					if (state == SLEEPING){
 						spend(TICK); //wait if we can't wake up for some reason

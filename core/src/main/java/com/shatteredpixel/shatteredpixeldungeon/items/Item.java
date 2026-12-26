@@ -88,6 +88,9 @@ public class Item implements Bundlable {
 	
 	public boolean cursed;
 	public boolean cursedKnown;
+
+	//Cram Dungeon: it had its card when it was picked up, there's only one (com.cramdungeon.AnkiPickup)
+	public boolean studied = false;
 	
 	// Unique items persist through revival
 	public boolean unique = false;
@@ -145,6 +148,7 @@ public class Item implements Bundlable {
 	//resets an item's properties, to ensure consistency between runs
 	public void reset(){
 		keptThoughLostInvent = false;
+		studied = false;
 	}
 
 	public boolean keptThroughLostInventory(){
@@ -200,6 +204,7 @@ public class Item implements Bundlable {
 		if (isSimilar( other )){
 			quantity += other.quantity;
 			other.quantity = 0;
+			studied = studied || other.studied;
 		}
 		return this;
 	}
@@ -586,6 +591,7 @@ public class Item implements Bundlable {
 	private static final String QUICKSLOT		= "quickslotpos";
 	private static final String KEPT_LOST       = "kept_lost";
 	private static final String CUSTOM_NOTE_ID = "custom_note_id";
+	private static final String STUDIED         = "cram_studied";
 	
 	@Override
 	public void storeInBundle( Bundle bundle ) {
@@ -599,6 +605,7 @@ public class Item implements Bundlable {
 		}
 		bundle.put( KEPT_LOST, keptThoughLostInvent );
 		if (customNoteID != -1)     bundle.put(CUSTOM_NOTE_ID, customNoteID);
+		if (studied)                bundle.put(STUDIED, studied);
 	}
 	
 	@Override
@@ -625,6 +632,7 @@ public class Item implements Bundlable {
 
 		keptThoughLostInvent = bundle.getBoolean( KEPT_LOST );
 		if (bundle.contains(CUSTOM_NOTE_ID))    customNoteID = bundle.getInt(CUSTOM_NOTE_ID);
+		studied = bundle.getBoolean( STUDIED );
 	}
 
 	public int targetingPos( Hero user, int dst ){

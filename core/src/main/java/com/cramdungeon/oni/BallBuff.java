@@ -63,8 +63,9 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     /** Most right answers in a row that count for Smug. */
     public static final int STREAK = 5;
 
-    /** One in this many times it asks a card when she picks it up. */
-    private static final int ASKS = 5;
+    /** How often it asks a card when she picks it up, and how often it curses her if there are no cards. */
+    static final float ASKS = 0.5f;
+    static final float CURSES_HER = 0.1f;
 
     private static final int IN_HAND = -1;
     /** It fell into a hole. */
@@ -525,14 +526,20 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     boolean pickUp() {
         final Hero hero = hero();
         if (!here() || pos != hero.pos) return false;
-        if (Random.Int(ASKS) != 0) {
+        if (Random.Float() >= ASKS) {
             take(true);
         } else {
             //if the app gets closed before she answers, it's still lying there
-            AnkiCheck.request(CheckKind.BALL, result -> take(result == CheckResult.NEW_CARD
-                    || AnkiCombat.answeredRight(result.skipped ? null : result)));
+            AnkiCheck.request(CheckKind.BALL, result -> take(safe(result)));
         }
         return true;
+    }
+
+    /** Whether the ball leaves her alone, once it wanted to ask something. */
+    static boolean safe(CheckResult result) {
+        if (result == CheckResult.NEW_CARD) return true;
+        //it already didn't want to in the other half of the cases
+        return result.skipped ? Random.Float() >= CURSES_HER / ASKS : result.correct;
     }
 
     private void take(boolean right) {
