@@ -287,19 +287,19 @@ public final class KitsuneHooks {
         final Hero hero = Dungeon.hero;
         if (!is(hero) || result == CheckResult.NEW_CARD) return;
 
-        //what's free neither helps nor hurts
-        if (hero.subClass == HeroSubClass.TRUE_FOX && (result == null || !result.momentum)) {
+        //what's free neither helps nor hurts, and without a card it's the hits that count, see landed
+        if (hero.subClass == HeroSubClass.TRUE_FOX && result != null && !result.skipped && !result.momentum) {
             Untouched.answered(hero, attacker == hero ? defender : attacker, right);
         }
         final RealShape.Goddess goddess = hero.buff(RealShape.Goddess.class);
         if (goddess != null && right) goddess.answered();
     }
 
-    /** And now it's over. */
-    public static void resolved(Char attacker, Char defender) {
+    /** And now it's over. {@code lit} is whether {@code defender} was shining when it started. */
+    public static void resolved(Char attacker, Char defender, boolean lit) {
         final Hero hero = Dungeon.hero;
         if (defender != hero || attacker == hero || !is(hero) || !hero.isAlive()) return;
-        Untouched.dontTouch(hero, attacker);
+        if (lit) Untouched.dontTouch(hero, attacker);
     }
 
     // --- being noticed
@@ -445,8 +445,22 @@ public final class KitsuneHooks {
         return Messages.get(Monk.class, "parried");
     }
 
+    /** An attack on someone hit. Wands don't get here, they can't miss. */
+    public static void landed(Char attacker, Char defender) {
+        final Hero hero = Dungeon.hero;
+        if (!is(hero) || hero.subClass != HeroSubClass.TRUE_FOX || !AnkiCombat.withoutCard()) return;
+        if (defender == hero) {
+            Untouched.touched(hero);
+        } else if (attacker == hero && defender.alignment != Char.Alignment.ALLY) {
+            Untouched.hit(hero, defender);
+        }
+    }
+
     /** An attack on someone missed. */
     public static void missed(Char attacker, Char defender) {
+        if ((attacker == Dungeon.hero || defender == Dungeon.hero) && is(Dungeon.hero) && AnkiCombat.withoutCard()) {
+            Untouched.stall(Dungeon.hero);
+        }
         if (defender == Dungeon.hero && is(defender)) Untouched.missed((Hero) defender, attacker);
     }
 

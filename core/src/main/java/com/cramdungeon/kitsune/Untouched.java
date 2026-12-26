@@ -21,13 +21,16 @@ import com.watabou.utils.Random;
 /**
  * The True Fox gets harder to hit, and hits better, with every right answer in a row.
  * At five she lights up. One wrong answer and it's all gone.
+ *
+ * <p>Without cards every hit of hers counts instead, and it's gone once something hits her.
+ * Missing or dodging only keeps it as it is.
  */
 public class Untouched extends Buff {
 
-    /** Right answers until she lights up, and as far as it goes without a talent. */
+    /** Right answers (or hits) until she lights up, and as far as it goes without a talent. */
     static final int LIT = 5;
     private static final float PER_ANSWER = 0.15f;
-    /** Turns without a card until it starts to fade. */
+    /** Turns without a card (or a fight) until it starts to fade. */
     private static final int PATIENCE = 20;
 
     private int answers;
@@ -49,14 +52,42 @@ public class Untouched extends Buff {
     /** An answer in a fight against {@code other}. */
     static void answered(Hero hero, Char other, boolean right) {
         if (!KitsuneHooks.counts(hero, other, 0)) return;
-        Untouched buff = of(hero);
-        if (!right) {
-            if (buff != null) {
-                hero.sprite.showStatus(CharSprite.NEGATIVE, Messages.get(Untouched.class, "gone"));
-                buff.detach();
-            }
-            return;
+        if (right) {
+            more(hero);
+        } else {
+            gone(hero);
         }
+    }
+
+    // --- without cards
+
+    /** She hit {@code enemy}. */
+    static void hit(Hero hero, Char enemy) {
+        if (KitsuneHooks.counts(hero, enemy, 0)) more(hero);
+    }
+
+    /** She didn't dodge an attack. It doesn't matter whose. */
+    static void touched(Hero hero) {
+        gone(hero);
+    }
+
+    /** Someone missed, she or whoever attacked her. */
+    static void stall(Hero hero) {
+        final Untouched buff = of(hero);
+        if (buff != null) buff.idle = 0;
+    }
+
+    // ---
+
+    private static void gone(Hero hero) {
+        final Untouched buff = of(hero);
+        if (buff == null) return;
+        hero.sprite.showStatus(CharSprite.NEGATIVE, Messages.get(Untouched.class, "gone"));
+        buff.detach();
+    }
+
+    private static void more(Hero hero) {
+        Untouched buff = of(hero);
         if (buff == null) buff = Buff.affect(hero, Untouched.class);
         buff.idle = 0;
         if (buff.answers < max(hero)) {
@@ -137,7 +168,7 @@ public class Untouched extends Buff {
     /** Someone attacked her while she's lit, and it doesn't matter if they hit. */
     static void dontTouch(Hero hero, Char attacker) {
         final int points = hero.pointsInTalent(Talent.DONT_TOUCH);
-        if (points == 0 || !isLit(hero) || !KitsuneHooks.isEnemy(attacker)) return;
+        if (points == 0 || !KitsuneHooks.isEnemy(attacker)) return;
         attacker.sprite.emitter().burst(FlameParticle.FACTORY, 5);
         if (Dungeon.level.adjacent(hero.pos, attacker.pos)) {
             KitsuneHooks.harm(attacker, 1 + 2 * points);

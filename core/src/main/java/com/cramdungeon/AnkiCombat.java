@@ -23,6 +23,8 @@ public final class AnkiCombat {
         final float performance;
         /** Whether it counts as a right answer. */
         final boolean right;
+        /** There was no card, and none that was missed because it's new either. */
+        final boolean cardless;
 
         Exchange(Char attacker, Char defender, CheckResult result) {
             this.attacker = attacker;
@@ -30,6 +32,7 @@ public final class AnkiCombat {
             scaled = result != null && !result.skipped;
             performance = scaled ? result.performance : 1f;
             right = AnkiCombat.answeredRight(scaled ? result : null);
+            cardless = result == null || result.skipped && result != CheckResult.NEW_CARD;
         }
     }
 
@@ -113,8 +116,9 @@ public final class AnkiCombat {
         try {
             OniHooks.answered(now.right);
             KitsuneHooks.answered(attacker, defender, result, now.right);
+            final boolean lit = KitsuneHooks.lit(defender);
             resolve.run();
-            KitsuneHooks.resolved(attacker, defender);
+            KitsuneHooks.resolved(attacker, defender, lit);
         } finally {
             now = outer;
         }
@@ -123,6 +127,11 @@ public final class AnkiCombat {
     /** Whether the exchange being resolved was answered right, or {@code otherwise} outside of one. */
     public static boolean right(boolean otherwise) {
         return now != null ? now.right : otherwise;
+    }
+
+    /** Whether the attack being resolved goes on without a card, or outside of one, whether there are none at all. */
+    public static boolean withoutCard() {
+        return now != null ? now.cardless : AnkiCheck.withoutCards();
     }
 
     /** Who is attacking {@code defender} right now, or null. */

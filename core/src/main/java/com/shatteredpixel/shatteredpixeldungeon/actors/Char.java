@@ -659,6 +659,7 @@ public abstract class Char extends Actor {
 		} else if (acuStat >= INFINITE_ACCURACY){
 			hitMissIcon = FloatingText.getHitReasonIcon(attacker, INFINITE_ACCURACY, defender, defStat);
 			OniHooks.landed(attacker);
+			KitsuneHooks.landed(attacker, defender);
 			return true;
 		}
 
@@ -703,6 +704,7 @@ public abstract class Char extends Actor {
 		if (acuRoll >= defRoll){
 			hitMissIcon = FloatingText.getHitReasonIcon(attacker, acuRoll, defender, defRoll);
 			OniHooks.landed(attacker);
+			KitsuneHooks.landed(attacker, defender);
 			return true;
 		} else {
 			hitMissIcon = FloatingText.getMissReasonIcon(attacker, acuRoll, defender, defRoll);

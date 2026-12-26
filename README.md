@@ -170,8 +170,10 @@ her fox tail sticks out of every one of them.
 
 Whatever a right answer does for the Oni and the Kitsune, luck does when no cards are
 asked (flashcards or their combat cards turned off, or no deck to ask from): each time
-there's a 75% chance that it goes right. Their texts say so then, instead of talking
-about cards.
+there's a 75% chance that it goes right. Only the True Fox doesn't depend on luck: every
+hit of hers counts as a right answer, a miss changes nothing, and an attack she doesn't
+dodge ends her streak. Wands don't count. The texts of both say all this then, instead of
+talking about cards.
 
 ## Limitations
 
