@@ -137,7 +137,7 @@ can always take them off again. And she has a ball that curses whoever it hits.
 - There are 19 curses, one for each that weapons and armor can have. They burn,
   scream, swap places, turn enemies into friends for a while... Some do something
   else after a wrong answer. The same curse does nothing to the same enemy for 20
-  turns, so she has to mix them.
+  turns, so she has to mix them. Antimagic champions are immune to all of them.
 - The ball holds 3 curses. It starts with Fire, and learns the curses of the weapons
   and armor she puts on.
 - After the Tengu's mask she is a *Keeper* (cursed things don't hurt her at all and

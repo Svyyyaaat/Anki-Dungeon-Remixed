@@ -76,6 +76,7 @@ public final class Keeper {
 
     /** How much of her cursed rings {@code enemy} gets. */
     private static float share(Hero hero, Char enemy) {
+        if (BallCurse.immune(enemy)) return 0;
         BallBuff ball = BallBuff.of(hero);
         if (ball != null && ball.isTagged(enemy)) return 1f;
         switch (hero.pointsInTalent(Talent.SHARE_THE_MISERY)) {

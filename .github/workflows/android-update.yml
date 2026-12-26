@@ -53,7 +53,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          read -r tag test < <(gh api "repos/$GITHUB_REPOSITORY/releases" -q '.[0] | "\(.tag_name) \(.prerelease)"')
+          read -r tag test < <(gh api "repos/$GITHUB_REPOSITORY/releases" \
+            -q 'map(select(any(.assets[]; .name == "CramDungeon-Android.apk")))[0] | "\(.tag_name) \(.prerelease)"')
           echo "newest release: $tag, pre-release: $test"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
           sed -i "s/appVersionCode = .*/appVersionCode = 900/; s/appVersionName = .*/appVersionName = '4.0.0'/" build.gradle

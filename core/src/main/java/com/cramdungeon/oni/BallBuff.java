@@ -210,7 +210,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
 
         final boolean right = AnkiCombat.right(true);
         final ArrayList<BallCurse> curses = new ArrayList<>();
-        if (CurseMarks.left(enemy, ball.current()) == 0) {
+        if (ball.current().works(enemy)) {
             curses.add(ball.current());
         }
         if (hero.subClass == HeroSubClass.SPREADER) {
@@ -234,14 +234,14 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
                 last.addAll(curses);
                 if (comfort != null) comfort.used();
                 ThrowBonus.Misread misread = hero.buff(ThrowBonus.Misread.class);
-                if (misread != null && BallCurse.there(enemy)) {
+                if (misread != null && BallCurse.there(enemy) && !BallCurse.immune(enemy)) {
                     misread.used();
                     BallCurse extra = any(enemy, curses);
                     if (extra != null) curses.add(extra);
                 }
 
                 tag(enemy);
-                if (curses.isEmpty() && BallCurse.there(enemy)) {
+                if (curses.isEmpty() && BallCurse.there(enemy) && !BallCurse.immune(enemy)) {
                     enemy.sprite.showStatus(CharSprite.NEUTRAL, Messages.get(this, "again"));
                 }
                 setOff(enemy, cell, hero.pos, curses, right, false, 1f);
@@ -268,7 +268,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     private BallCurse other(CursedBall ball, Char enemy) {
         ArrayList<BallCurse> others = new ArrayList<>();
         for (BallCurse curse : ball.curses()) {
-            if (curse != ball.current() && CurseMarks.left(enemy, curse) == 0) others.add(curse);
+            if (curse != ball.current() && curse.works(enemy)) others.add(curse);
         }
         return Random.element(others);
     }
@@ -277,7 +277,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
     private static BallCurse any(Char enemy, Collection<BallCurse> without) {
         ArrayList<BallCurse> all = new ArrayList<>();
         for (BallCurse curse : BallCurse.values()) {
-            if (!without.contains(curse) && CurseMarks.left(enemy, curse) == 0) all.add(curse);
+            if (!without.contains(curse) && curse.works(enemy)) all.add(curse);
         }
         return Random.element(all);
     }
@@ -288,13 +288,17 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         int first = all.indexOf(ball.current());
         for (int i = 0; i < all.size(); i++) {
             BallCurse curse = all.get((first + i) % all.size());
-            if (CurseMarks.left(enemy, curse) == 0) return curse;
+            if (curse.works(enemy)) return curse;
         }
         return null;
     }
 
     /** Several curses go off on an enemy at once. Those it had lately do nothing. */
     void setOff(Char enemy, int at, int from, Collection<BallCurse> curses, boolean right, boolean remote, float power) {
+        if (BallCurse.immune(enemy)) {
+            if (BallCurse.there(enemy)) enemy.sprite.showStatus(CharSprite.NEUTRAL, Messages.get(Char.class, "immune"));
+            return;
+        }
         final Hero hero = hero();
         final BallCurse.Strike strike = new BallCurse.Strike(hero, enemy, at, from, right, remote,
                 power * Keeper.arcana(enemy));
@@ -340,7 +344,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         final int first = turn;
         for (int i = 0; i < size && curses.size() < most; i++) {
             BallCurse curse = ball.curses().get((first + i) % size);
-            if (CurseMarks.left(enemy, curse) == 0) {
+            if (curse.works(enemy)) {
                 curses.add(curse);
                 turn = (first + i + 1) % size;
             }
@@ -410,12 +414,12 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         }
     }
 
-    /** The closest enemy a curse can jump to, but none of those with an id in {@code without}. */
+    /** The closest enemy a curse can jump to and do something, but none of those with an id in {@code without}. */
     static Char nearest(int from, int range, Collection<Integer> without) {
         Char nearest = null;
         for (Mob mob : Dungeon.level.mobs) {
             int distance = Dungeon.level.distance(from, mob.pos);
-            if (distance <= range && !without.contains(mob.id()) && BallCurse.canFind(mob)
+            if (distance <= range && !without.contains(mob.id()) && BallCurse.canFind(mob) && !BallCurse.immune(mob)
                     && (nearest == null || distance < Dungeon.level.distance(from, nearest.pos))
                     && reaches(from, mob.pos)) {
                 nearest = mob;
@@ -644,7 +648,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
         final CursedBall ball = ball();
         return ball != null && live && here() && steps < mostSteps(hero())
                 && BallCurse.canHit(ch) && !cursed.contains(ch.id())
-                && CurseMarks.left(ch, ball.current()) == 0;
+                && ball.current().works(ch);
     }
 
     /** How many enemies can set off the lying ball after each throw. */
@@ -716,7 +720,7 @@ public class BallBuff extends Buff implements ActionIndicator.Action {
             Item item = armorIsNext ? hero.belongings.armor() : hero.belongings.weapon();
             armorIsNext = !armorIsNext;
             BallCurse curse = BallCurse.of(item);
-            if (curse == null || CurseMarks.left(enemy, curse) > 0) continue;
+            if (curse == null || !curse.works(enemy)) continue;
 
             answers = 0;
             busy = true;

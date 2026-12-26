@@ -47,7 +47,8 @@ jobs:
           path: out/*.apk
 
       - name: Publish pre-release
-        if: github.event_name == 'workflow_dispatch' && inputs.prerelease
+        # not when the Release workflow uses this one: that has the same event and inputs
+        if: github.workflow == 'Android build' && github.event_name == 'workflow_dispatch' && inputs.prerelease
         uses: softprops/action-gh-release@v2.0.8
         with:
           tag_name: ${{ steps.apk.outputs.tag }}

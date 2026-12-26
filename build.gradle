@@ -19,8 +19,8 @@ allprojects {
         //Full releases gets +2 on version code, needed for an F-Droid quirk
         //Shattered's version and then our own number. The game compares it with the name of the latest
         //release to find updates, so both have to go up for each release (see .github/workflows/release.yml)
-        appVersionCode = 938
-        appVersionName = '4.0.4.1'
+        appVersionCode = 939
+        appVersionName = '4.0.4.2'
 
         appJavaCompatibility = JavaVersion.VERSION_11
 

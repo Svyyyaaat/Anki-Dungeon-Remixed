@@ -9,6 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.ChampionEnemy;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Daze;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Frost;
@@ -227,7 +228,7 @@ public enum BallCurse {
             Sample.INSTANCE.play(Assets.Sounds.BLAST, 0.6f, 1.3f);
             s.hurt(0.6f);
             for (Mob mob : Dungeon.level.mobs.toArray(new Mob[0])) {
-                boolean sees = mob == s.enemy ? s.there() : canFind(mob)
+                boolean sees = mob == s.enemy ? s.there() : canFind(mob) && !immune(mob)
                         && mob.fieldOfView != null && mob.fieldOfView.length == Dungeon.level.length() && mob.fieldOfView[s.pos];
                 if (sees) {
                     Buff.prolong(mob, Blindness.class, s.turns(mob, 5));
@@ -667,6 +668,16 @@ public enum BallCurse {
                 && !(ch instanceof Statue && ((Statue) ch).state == ((Statue) ch).PASSIVE);
     }
 
+    /** Whether no curse of hers does anything to them, however it gets there. The ball itself still hits. */
+    static boolean immune(Char ch) {
+        return ch != null && ch.buff(ChampionEnemy.AntiMagic.class) != null;
+    }
+
+    /** Whether this one does something to {@code ch} right now. */
+    boolean works(Char ch) {
+        return !immune(ch) && CurseMarks.left(ch, this) == 0;
+    }
+
     /**
      * Whether it can still feel something. A ghoul that was knocked down or Tengu between two
      * rooms isn't dead, but not on the level either.
@@ -763,12 +774,12 @@ public enum BallCurse {
             return (int) Math.ceil(turns(ch, turns) - 0.01f);
         }
 
-        /** Living enemies next to where it went off, without the one that was hit. */
+        /** Living enemies next to where it went off that aren't immune, without the one that was hit. */
         ArrayList<Char> neighbours() {
             ArrayList<Char> all = new ArrayList<>();
             for (int i : PathFinder.NEIGHBOURS9) {
                 Char ch = Actor.findChar(pos + i);
-                if (ch != null && ch != enemy && isEnemy(ch) && ch.isAlive()) all.add(ch);
+                if (ch != null && ch != enemy && isEnemy(ch) && ch.isAlive() && !immune(ch)) all.add(ch);
             }
             return all;
         }

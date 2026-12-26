@@ -88,9 +88,9 @@ def main():
     shell(f"am start -W -n {game}/{START}")
     print("starting with", old, flush=True)
 
-    allowed, pressed = False, []
+    allowed, pressed, stuck = False, [], 0
     end = time.time() + 300
-    while time.time() < end and version(game) != WANTED:
+    while time.time() < end and version(game) != WANTED and stuck < 15:
         time.sleep(2)
         if f"{game}/{START}" in shell("dumpsys window | grep mCurrentFocus"):
             image = picture("game")
@@ -111,8 +111,10 @@ def main():
                 allowed |= text == "Allow from this source"
                 pressed.append(text)
                 shell(f"input tap {texts[text][0]} {texts[text][1]}")
+                stuck = 0
                 break
         else:
+            stuck += 1
             print("nothing to press in", sorted(texts))
     print("pressed:", ", ".join(pressed))
     picture("installed")

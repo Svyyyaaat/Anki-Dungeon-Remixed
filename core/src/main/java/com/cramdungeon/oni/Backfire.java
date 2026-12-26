@@ -217,7 +217,7 @@ final class Backfire {
         ArrayList<Char> all = new ArrayList<>();
         for (int i : PathFinder.NEIGHBOURS8) {
             Char ch = Actor.findChar(hero.pos + i);
-            if (ch != null && BallCurse.canFind(ch)) all.add(ch);
+            if (ch != null && BallCurse.canFind(ch) && !BallCurse.immune(ch)) all.add(ch);
         }
         return all;
     }
