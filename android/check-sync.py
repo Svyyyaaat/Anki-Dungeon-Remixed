@@ -186,12 +186,11 @@ def enter_dungeon():
     picture("2-hero")
     for y in (0.955, 0.94, 0.925, 0.91, 0.895):
         tap(w * 0.5, h * y, 0.7)
-    for i in range(12):
+    for i in range(15):
         time.sleep(2)
         spots = buttons(picture("3-dungeon"))
         if spots:
             return spots
-        tap(w * 0.5, h * 0.5)
     sys.exit("never got into the dungeon")
 
 
@@ -221,17 +220,23 @@ number = 0
 failures = []
 
 
-def press(name, spots, computer, synced=True, seconds=8):
+def press(name, spots, computer, synced=True, seconds=8, closed=False):
     """Something new on both sides, one press; checks what arrived where."""
     global number
     number += 1
     computer.add(f"pc{number}")
     computer.sync()
     model = computer.col.models.by_name("Basic")["id"]
-    shell(f"content insert --uri content://{ANKI}.flashcards/notes --bind mid:l:{model} "
-          f"--bind flds:s:phone{number}$(printf '\\037')x")
-    if not phone_sql(f"sfld = 'phone{number}'"):
+    for attempt in range(5):  # one that comes while AnkiDroid is starting can get lost
+        shell(f"content insert --uri content://{ANKI}.flashcards/notes --bind mid:l:{model} "
+              f"--bind flds:s:phone{number}$(printf '\\037')x")
+        if phone_sql(f"sfld = 'phone{number}'"):
+            break
+        time.sleep(2)
+    else:
         sys.exit(f"{name}: AnkiDroid didn't take the test's note")
+    if closed:
+        shell(f"am force-stop {ANKI}")
     Proxy.seen.clear()
     adb("logcat", "-c")
     recorder = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/{name}.mp4"])
@@ -308,8 +313,7 @@ def main():
             later()
             press(f"again{i + 1}", spots, computer)
         later()
-        shell(f"am force-stop {ANKI}")
-        press("anki-closed", spots, computer)
+        press("anki-closed", spots, computer, closed=True)
         later()
         Proxy.delay = 1.5
         press("slow-server", spots, computer, seconds=25)
