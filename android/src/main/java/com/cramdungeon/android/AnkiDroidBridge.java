@@ -139,6 +139,20 @@ public class AnkiDroidBridge implements AnkiPlatform {
         return activity.getContentResolver();
     }
 
+    private Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
+        for (int tries = 1; ; tries++) {
+            try {
+                return resolver().query(uri, projection, selection, args, order);
+            } catch (IllegalStateException e) {
+                // the phone had closed AnkiDroid, and it is still starting
+                if (tries == 6) {
+                    throw e;
+                }
+                SystemClock.sleep(200);
+            }
+        }
+    }
+
     /** Results go back to the game on its render thread. */
     private static void post(Runnable r) {
         Game.runOnRenderThread(r::run);
@@ -204,7 +218,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
     public void listDecks(Consumer<List<AnkiDeck>> onDone) {
         io.execute(() -> {
             List<AnkiDeck> decks = new ArrayList<>();
-            try (Cursor c = resolver().query(DECKS, null, null, null, null)) {
+            try (Cursor c = query(DECKS, null, null, null, null)) {
                 while (c != null && c.moveToNext()) {
                     long id = c.getLong(c.getColumnIndexOrThrow("deck_id"));
                     String name = c.getString(c.getColumnIndexOrThrow("deck_name"));
@@ -394,7 +408,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
             boolean last = window >= MAX_POSITION_WINDOW;
             candidates.clear();
             String search = last ? base : base + " prop:pos<=" + window;
-            try (Cursor notes = resolver().query(NOTES, new String[]{"_id"}, search, null, null)) {
+            try (Cursor notes = query(NOTES, new String[]{"_id"}, search, null, null)) {
                 while (notes != null && notes.moveToNext()) {
                     addNewCards(notes.getLong(0), last ? Long.MAX_VALUE : window, candidates);
                 }
@@ -420,7 +434,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     private void addNewCards(long noteId, long maxPosition, List<long[]> into) {
         Uri cards = Uri.withAppendedPath(Uri.withAppendedPath(NOTES, Long.toString(noteId)), "cards");
-        try (Cursor c = resolver().query(cards, new String[]{"ord", "type", "queue", "due"}, null, null, null)) {
+        try (Cursor c = query(cards, new String[]{"ord", "type", "queue", "due"}, null, null, null)) {
             while (c != null && c.moveToNext()) {
                 // type 0: never studied; queue 0: in the new queue (not suspended or buried)
                 if (c.getInt(1) == 0 && c.getInt(2) == 0 && c.getLong(3) <= maxPosition) {
@@ -429,7 +443,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
             }
         } catch (RuntimeException e) {
             // older AnkiDroid without queue/due columns: the search already left out suspended and buried
-            try (Cursor c = resolver().query(cards, new String[]{"ord", "type"}, null, null, null)) {
+            try (Cursor c = query(cards, new String[]{"ord", "type"}, null, null, null)) {
                 while (c != null && c.moveToNext()) {
                     if (c.getInt(1) == 0) {
                         into.add(new long[]{noteId, c.getInt(0), noteId});
@@ -599,7 +613,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     /** Read-only: notes_v2 takes SQL, and the rest of the collection is within its reach. */
     private SyncState syncState() {
-        try (Cursor c = resolver().query(NOTES_SQL, new String[]{"_id"},
+        try (Cursor c = query(NOTES_SQL, new String[]{"_id"},
                 "0 union all select ls from col union all select mod > ls from col", null, null)) {
             if (c == null || c.getCount() != 2) {
                 throw new IllegalStateException("no sync state");
@@ -804,7 +818,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     private List<CardRef> fetchQueue(long deckId, int limit) {
         List<CardRef> cards = new ArrayList<>();
-        try (Cursor c = resolver().query(SCHEDULE, null, "limit=?,deckID=?",
+        try (Cursor c = query(SCHEDULE, null, "limit=?,deckID=?",
                 new String[]{Integer.toString(limit), Long.toString(deckId)}, null)) {
             while (c != null && c.moveToNext()) {
                 cards.add(new CardRef(c.getLong(c.getColumnIndexOrThrow("note_id")),
@@ -818,7 +832,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
     private int cardQueue(CardRef card) {
         Uri cardUri = Uri.withAppendedPath(Uri.withAppendedPath(
                 Uri.withAppendedPath(NOTES, Long.toString(card.noteId)), "cards"), Integer.toString(card.ord));
-        try (Cursor c = resolver().query(cardUri, new String[]{"queue"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"queue"}, null, null, null)) {
             return c != null && c.moveToFirst() ? c.getInt(0) : QUEUE_UNKNOWN;
         } catch (Exception e) {
             return QUEUE_UNKNOWN;
@@ -832,7 +846,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
         String question;
         String answer;
-        try (Cursor c = resolver().query(cardUri, new String[]{"question", "answer"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"question", "answer"}, null, null, null)) {
             if (c == null || !c.moveToFirst()) {
                 throw new IllegalStateException("card " + card.key() + " not found");
             }
@@ -843,7 +857,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
         long modelId = -1;
         String flds = "";
-        try (Cursor c = resolver().query(noteUri, new String[]{"mid", "flds"}, null, null, null)) {
+        try (Cursor c = query(noteUri, new String[]{"mid", "flds"}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 modelId = c.getLong(0);
                 flds = c.getString(1);
@@ -913,7 +927,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     /** The card template's name ("Recall", "Recognition", ...), or "" if AnkiDroid doesn't say. */
     private String cardName(Uri cardUri) {
-        try (Cursor c = resolver().query(cardUri, new String[]{"card_name"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"card_name"}, null, null, null)) {
             return c != null && c.moveToFirst() && c.getString(0) != null ? c.getString(0) : "";
         } catch (Exception e) {
             return "";
@@ -922,7 +936,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     /** Whether the card was never studied. Older AnkiDroid versions don't report it: then not new. */
     private boolean isNew(Uri cardUri) {
-        try (Cursor c = resolver().query(cardUri, new String[]{"type"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"type"}, null, null, null)) {
             return c != null && c.moveToFirst() && c.getInt(0) == 0;
         } catch (Exception e) {
             return false;
@@ -937,7 +951,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
         type = new NoteType();
         if (modelId != -1) {
             Uri modelUri = Uri.withAppendedPath(MODELS, Long.toString(modelId));
-            try (Cursor c = resolver().query(modelUri, new String[]{"css", "field_names", "type"},
+            try (Cursor c = query(modelUri, new String[]{"css", "field_names", "type"},
                     null, null, null)) {
                 if (c != null && c.moveToFirst()) {
                     type.css = c.getString(0) != null ? c.getString(0) : "";
@@ -957,7 +971,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
         if (type.templates == null) {
             type.templates = new HashMap<>();
             Uri uri = Uri.withAppendedPath(Uri.withAppendedPath(MODELS, Long.toString(modelId)), "templates");
-            try (Cursor c = resolver().query(uri, new String[]{"ord", "question_format", "answer_format"},
+            try (Cursor c = query(uri, new String[]{"ord", "question_format", "answer_format"},
                     null, null, null)) {
                 while (c != null && c.moveToNext()) {
                     type.templates.put(c.getInt(0), new String[]{c.getString(1), c.getString(2)});
@@ -1081,7 +1095,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
     private long[] cardState(CardRef card) {
         Uri cardUri = Uri.withAppendedPath(Uri.withAppendedPath(
                 Uri.withAppendedPath(NOTES, Long.toString(card.noteId)), "cards"), Integer.toString(card.ord));
-        try (Cursor c = resolver().query(cardUri, new String[]{"reps", "type", "queue", "due"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"reps", "type", "queue", "due"}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 return new long[]{c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3)};
             }
@@ -1089,7 +1103,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
         } catch (Exception e) {
             // older AnkiDroid: no reps column
         }
-        try (Cursor c = resolver().query(cardUri, new String[]{"type", "queue", "due"}, null, null, null)) {
+        try (Cursor c = query(cardUri, new String[]{"type", "queue", "due"}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 return new long[]{-1, c.getLong(0), c.getLong(1), c.getLong(2)};
             }
@@ -1161,7 +1175,7 @@ public class AnkiDroidBridge implements AnkiPlatform {
 
     /** True if AnkiDroid answers queries at all, i.e. its collection is open. */
     private boolean collectionReadable() {
-        try (Cursor c = resolver().query(DECKS, null, null, null, null)) {
+        try (Cursor c = query(DECKS, null, null, null, null)) {
             return c != null && c.moveToFirst();
         } catch (Exception e) {
             return false;

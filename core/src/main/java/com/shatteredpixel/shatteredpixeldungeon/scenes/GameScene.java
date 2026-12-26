@@ -833,8 +833,12 @@ public class GameScene extends PixelScene {
 	@Override
 	protected void fadeIn() {
 		Curtain curtain = Curtain.opening();
-		if (curtain == null || noFade) super.fadeIn();
-		else add( curtain );
+		if (curtain == null) {
+			super.fadeIn();
+		} else {
+			noFade = false; //left over if the loading screen was made anew, e.g. for another window size
+			add( curtain );
+		}
 	}
 
 	public void destroy() {
