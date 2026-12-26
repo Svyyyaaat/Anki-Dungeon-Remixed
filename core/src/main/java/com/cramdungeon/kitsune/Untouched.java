@@ -1,5 +1,6 @@
 package com.cramdungeon.kitsune;
 
+import com.cramdungeon.AnkiCheck;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -22,14 +23,16 @@ import com.watabou.utils.Random;
  * The True Fox gets harder to hit, and hits better, with every right answer in a row.
  * At five she lights up. One wrong answer and it's all gone.
  *
- * <p>Without cards every hit of hers counts instead, and it's gone once something hits her.
+ * <p>Without cards every hit of hers counts instead, twice, and it's gone once something hits her.
  * Missing or dodging only keeps it as it is.
  */
 public class Untouched extends Buff {
 
-    /** Right answers (or hits) until she lights up, and as far as it goes without a talent. */
+    /** Right answers until she lights up, and as far as it goes without a talent. */
     static final int LIT = 5;
     private static final float PER_ANSWER = 0.15f;
+    /** What a hit without a card is worth, in right answers: it's much easier to lose it all then. */
+    private static final int PER_HIT = 2;
     /** Turns without a card (or a fight) until it starts to fade. */
     private static final int PATIENCE = 20;
 
@@ -53,7 +56,7 @@ public class Untouched extends Buff {
     static void answered(Hero hero, Char other, boolean right) {
         if (!KitsuneHooks.counts(hero, other, 0)) return;
         if (right) {
-            more(hero);
+            more(hero, 1);
         } else {
             gone(hero);
         }
@@ -63,7 +66,7 @@ public class Untouched extends Buff {
 
     /** She hit {@code enemy}. */
     static void hit(Hero hero, Char enemy) {
-        if (KitsuneHooks.counts(hero, enemy, 0)) more(hero);
+        if (KitsuneHooks.counts(hero, enemy, 0)) more(hero, PER_HIT);
     }
 
     /** She didn't dodge an attack. It doesn't matter whose. */
@@ -86,12 +89,12 @@ public class Untouched extends Buff {
         buff.detach();
     }
 
-    private static void more(Hero hero) {
+    private static void more(Hero hero, int answers) {
         Untouched buff = of(hero);
         if (buff == null) buff = Buff.affect(hero, Untouched.class);
         buff.idle = 0;
         if (buff.answers < max(hero)) {
-            buff.answers++;
+            buff.answers = Math.min(buff.answers + answers, max(hero));
             buff.shine();
             BuffIndicator.refreshHero();
         }
@@ -206,13 +209,17 @@ public class Untouched extends Buff {
 
     @Override
     public String iconTextDisplay() {
-        return Integer.toString(answers);
+        return Integer.toString(AnkiCheck.withoutCards() ? percent(answers) : answers);
+    }
+
+    private static int percent(int answers) {
+        return Math.round(PER_ANSWER * 100 * answers);
     }
 
     @Override
     public String desc() {
         final Hero hero = (Hero) target;
-        String text = Messages.get(this, "desc", answers, Math.round(PER_ANSWER * 100 * answers), max(hero));
+        String text = Messages.get(this, "desc", answers, percent(answers), max(hero), percent(max(hero)));
         return text + "\n\n" + Messages.get(this, answers >= LIT ? "is_lit" : "not_lit");
     }
 
