@@ -26,6 +26,10 @@ settings). Tap **Show answer**, then grade yourself honestly with **Again** or
 clock runs out the card counts as Again. Grades and times are written back to
 AnkiDroid, so playing is reviewing. The game waits while a card is up.
 
+With a keyboard, the keys are the same as in Anki: **space** or **Enter** shows the answer and then
+stands for Good, and **1**, **2**, **3**, **4** are Again, Hard, Good, Easy. With *Only Again / Good*,
+2 to 4 all mean Good.
+
 Buttons ignore taps for a moment after a card appears or flips, against
 accidental clicks. A grey row above the card has **Bury** and **Suspend**, which
 swap in another card with a fresh clock, and **Back**: on the answer side it
@@ -243,7 +247,7 @@ test key in `android/ci-debug.keystore`, which is not meant for Play Store relea
 For a computer, `./gradlew :desktop:debug` starts the game (needs Java 17 or newer), and
 `./gradlew :desktop:jpackageImage` makes a folder with the game and its own Java in
 `desktop/build/jpackage/`, for the system it is built on. The *Desktop build* workflow does that for
-Linux and Windows on every push, and then answers a card in both (`desktop/check-package.sh`).
+Linux and Windows on every push, and then answers cards in both (`desktop/check-package.sh`).
 `python3 anki-addon/build.py` packs the add-on. Its tests need Anki's library:
 `pip install anki pytest`, then `pytest anki-addon`.
 

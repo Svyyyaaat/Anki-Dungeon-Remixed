@@ -1,6 +1,8 @@
 package com.cramdungeon.desktop;
 
+import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.scenes.scene2d.utils.UIUtils;
 import com.watabou.noosa.Game;
 
 import org.json.JSONArray;
@@ -249,6 +251,30 @@ final class CardScreen {
         done.onGraded(timedOut ? 1 : ease, thinkMs, total, timedOut);
     }
 
+    /** What the page calls this key, or null if it has no use for it. */
+    private static String hotkey(int keycode) {
+        switch (keycode) {
+            case Keys.SPACE:
+            case Keys.ENTER:
+            case Keys.NUMPAD_ENTER:
+                return " ";
+            case Keys.NUM_1:
+            case Keys.NUMPAD_1:
+                return "1";
+            case Keys.NUM_2:
+            case Keys.NUMPAD_2:
+                return "2";
+            case Keys.NUM_3:
+            case Keys.NUMPAD_3:
+                return "3";
+            case Keys.NUM_4:
+            case Keys.NUMPAD_4:
+                return "4";
+            default:
+                return null;
+        }
+    }
+
     /**
      * Keeps the mouse and keys from the game while a card is up. Only what was already held down
      * when the card came still gets its release through, or the game would think it is held for good.
@@ -306,6 +332,11 @@ final class CardScreen {
         @Override
         public boolean keyDown(int keycode) {
             keys.add(keycode);
+            String key = hotkey(keycode);
+            // the page can't take any before it is there
+            if (key != null && !loading && !UIUtils.ctrl() && !UIUtils.alt()) {
+                web.run("hotkey('" + key + "')");
+            }
             return true;
         }
 

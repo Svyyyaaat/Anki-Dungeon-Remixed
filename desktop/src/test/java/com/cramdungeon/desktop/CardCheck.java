@@ -1,6 +1,7 @@
 package com.cramdungeon.desktop;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -23,12 +24,14 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.concurrent.Callable;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Starts the real game with a stand-in for Anki, answers one card with the mouse and checks that
- * "Anki" got the answer. Leaves screenshots and a log in the folder given as the first argument.
+ * Starts the real game with a stand-in for Anki, answers one card with the mouse and one with the
+ * keyboard, and checks that "Anki" got the answers. Leaves screenshots and a log in the folder given as the first argument.
  * See desktop/check-package.sh, which runs it in the packaged game.
  */
 public final class CardCheck {
@@ -52,8 +55,8 @@ public final class CardCheck {
             + "  document.write('<div style=\"width:60px;height:20px;background:#f0f\"></div>');"
             + "})()</script>";
 
-    private static final CompletableFuture<JSONObject> finished = new CompletableFuture<>();
-    private static final CompletableFuture<CardOutcome> outcome = new CompletableFuture<>();
+    private static final BlockingQueue<JSONObject> finished = new LinkedBlockingQueue<>();
+    private static final BlockingQueue<CardOutcome> outcomes = new LinkedBlockingQueue<>();
     private static File out, media;
     private static volatile String failure = "the game closed too early";
 
@@ -118,7 +121,7 @@ public final class CardCheck {
             case "stay":
                 return true;
             case "finish":
-                finished.complete(request.getJSONObject("params"));
+                finished.add(request.getJSONObject("params"));
                 return new JSONObject().put("saved", true);
             default:
                 throw new IllegalArgumentException(request.toString());
@@ -144,7 +147,7 @@ public final class CardCheck {
             picture.fill();
             PixmapIO.writePNG(new FileHandle(new File(media, "sun 日.png")), picture);
             picture.dispose();
-            AnkiCheck.platform().presentCard(1, new CardRequest("Checking", 60_000, true), outcome::complete);
+            AnkiCheck.platform().presentCard(1, new CardRequest("Checking", 60_000, true), outcomes::add);
             return Gdx.graphics.getWidth() + "x" + Gdx.graphics.getHeight() + " window, "
                     + Gdx.graphics.getBackBufferWidth() + "x" + Gdx.graphics.getBackBufferHeight() + " pixels, "
                     + Gdx.gl.glGetString(GL20.GL_RENDERER) + (GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_WAYLAND
@@ -164,12 +167,33 @@ public final class CardCheck {
         // the last button is Good
         click(answer.right - (answer.right - answer.left) / 10, answer.middle());
 
-        JSONObject graded = finished.get(10, TimeUnit.SECONDS).getJSONObject("answer");
-        System.out.println("Anki got " + graded);
-        require(graded.getLong("id") == CARD && graded.getInt("ease") == 3, "Anki got Good for this card");
-        require(outcome.get(5, TimeUnit.SECONDS) != null, "the game goes on");
+        requireGrade(3, "Good");
         Thread.sleep(500);
         new Shot("afterwards");
+
+        // all four grades this time
+        onGame(() -> {
+            AnkiCheck.platform().presentCard(1, new CardRequest("Checking", 60_000, false), outcomes::add);
+            return null;
+        });
+        waitForButtons("keys-question");
+        press(Keys.NUM_3);
+        Thread.sleep(1000);
+        require(finished.isEmpty() && new Shot("keys-question").count(CYAN) == 0, "a number does nothing yet");
+        press(Keys.SPACE);
+        Thread.sleep(2000);
+        require(waitForButtons("keys-answer").count(CYAN) > 1000, "the space bar shows the answer");
+        press(Keys.NUM_2);
+        requireGrade(2, "Hard");
+    }
+
+    private static void requireGrade(int ease, String name) throws Exception {
+        JSONObject params = finished.poll(10, TimeUnit.SECONDS);
+        give(params != null, "Anki got an answer");
+        JSONObject graded = params.getJSONObject("answer");
+        System.out.println("Anki got " + graded);
+        require(graded.getLong("id") == CARD && graded.getInt("ease") == ease, "Anki got " + name + " for this card");
+        require(outcomes.poll(5, TimeUnit.SECONDS) != null, "the game goes on");
     }
 
     private static void give(boolean moreTime, String what) {
@@ -219,6 +243,12 @@ public final class CardCheck {
         onGame(() -> Gdx.input.getInputProcessor().touchDown(x, y, 0, 0));
         Thread.sleep(80);
         onGame(() -> Gdx.input.getInputProcessor().touchUp(x, y, 0, 0));
+    }
+
+    private static void press(int key) throws Exception {
+        onGame(() -> Gdx.input.getInputProcessor().keyDown(key));
+        Thread.sleep(80);
+        onGame(() -> Gdx.input.getInputProcessor().keyUp(key));
     }
 
     /** A screenshot, and where its red buttons are. */

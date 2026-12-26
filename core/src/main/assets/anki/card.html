@@ -453,9 +453,12 @@ function isLocked() {
     return el("panel").classList.contains("locked");
 }
 
-function button(label, sub, onClick) {
+/* keys: what presses it on a keyboard, see hotkey() */
+function button(label, sub, onClick, keys) {
     var b = document.createElement("button");
     b.className = "btn";
+    b.keys = keys;
+    b.press = onClick;
     b.textContent = label;
     if (sub) {
         var s = document.createElement("small");
@@ -480,6 +483,49 @@ function setButtons(list) {
     box.innerHTML = "";
     list.forEach(function (b) { box.appendChild(b); });
 }
+
+/*
+ * The keys of Anki: space (or Enter) shows the answer and then stands for Good, 1 to 4 are the grades.
+ * With only Again and Good, everything from 2 up is Good. key is " " or a digit.
+ * On a computer the game calls this: the page gets no keys there.
+ */
+function hotkey(key) {
+    // the second half of a double press must not grade; a number does nothing before the answer is up
+    if (key === " " && isLocked()) {
+        return;
+    }
+    Array.prototype.some.call(el("buttons").children, function (b) {
+        if (b.keys.indexOf(key) >= 0) {
+            b.press();
+            return true;
+        }
+    });
+}
+
+document.addEventListener("keydown", function (ev) {
+    var at = ev.target;
+    if (ev.ctrlKey || ev.altKey || ev.metaKey || at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) {
+        return;
+    }
+    // the code for keyboards that need shift for digits
+    var digit = /^[1-4]$/.exec(ev.key) || /[1-4]$/.exec(/^Digit/.test(ev.code) ? ev.code : "");
+    var key = ev.key === "Enter" || ev.key === " " ? " " : digit && digit[0];
+    // something chosen with Tab or the arrows gets its own space and Enter
+    if (!key || (key === " " && at !== document.body)) {
+        return;
+    }
+    ev.preventDefault();
+    if (!ev.repeat) {
+        hotkey(key);
+    }
+});
+
+/* a tapped button doesn't keep the focus, or space would press it again */
+document.addEventListener("mousedown", function (ev) {
+    if (ev.target.closest && ev.target.closest("button")) {
+        ev.preventDefault();
+    }
+});
 
 function updateTools() {
     // back: answer side -> question; question side -> undo the last bury/suspend
@@ -520,15 +566,15 @@ function freezeClock() {
 function gradeButtons() {
     if (CONFIG.simple) {
         setButtons([
-            button(T("again", "Again"), T("again_sub", "I missed it"), function () { grade(1); }),
-            button(T("good", "Good"), T("good_sub", "I knew it"), function () { grade(3); })
+            button(T("again", "Again"), T("again_sub", "I missed it"), function () { grade(1); }, "1"),
+            button(T("good", "Good"), T("good_sub", "I knew it"), function () { grade(3); }, " 234")
         ]);
     } else {
         setButtons([
-            button(T("again", "Again"), null, function () { grade(1); }),
-            button(T("hard", "Hard"), null, function () { grade(2); }),
-            button(T("good", "Good"), null, function () { grade(3); }),
-            button(T("easy", "Easy"), null, function () { grade(4); })
+            button(T("again", "Again"), null, function () { grade(1); }, "1"),
+            button(T("hard", "Hard"), null, function () { grade(2); }, "2"),
+            button(T("good", "Good"), null, function () { grade(3); }, " 3"),
+            button(T("easy", "Easy"), null, function () { grade(4); }, "4")
         ]);
     }
 }
@@ -537,7 +583,7 @@ function questionButtons() {
     if (DRAW) {
         drawQuestionButtons();
     } else {
-        setButtons([button(T("show_answer", "Show answer"), null, reveal)]);
+        setButtons([button(T("show_answer", "Show answer"), null, reveal, " ")]);
     }
 }
 
@@ -695,7 +741,7 @@ function timeUp() {
     title.className = "bad";
     title.textContent = T("times_up", "Time's up!");
     play(answerOnlySounds());
-    setButtons([button(T("continue", "Continue"), T("continue_sub", "counts as Again"), function () { grade(1); })]);
+    setButtons([button(T("continue", "Continue"), T("continue_sub", "counts as Again"), function () { grade(1); }, " 1")]);
 }
 
 /* called by the game when a bury/suspend had no other card to switch to */
@@ -953,12 +999,12 @@ function showResult(text, good) {
 
 function correctButtons() {
     if (CONFIG.simple) {
-        setButtons([button(T("continue", "Continue"), T("counts_good", "counts as Good"), function () { grade(3); })]);
+        setButtons([button(T("continue", "Continue"), T("counts_good", "counts as Good"), function () { grade(3); }, " 234")]);
     } else {
         setButtons([
-            button(T("hard", "Hard"), null, function () { grade(2); }),
-            button(T("good", "Good"), null, function () { grade(3); }),
-            button(T("easy", "Easy"), null, function () { grade(4); })
+            button(T("hard", "Hard"), null, function () { grade(2); }, "2"),
+            button(T("good", "Good"), null, function () { grade(3); }, " 3"),
+            button(T("easy", "Easy"), null, function () { grade(4); }, "4")
         ]);
     }
 }
@@ -986,20 +1032,20 @@ function check() {
         showResult(T("draw_wrong", "Not quite") + (strokes.length !== DRAW.strokes.length
                 ? " (" + strokes.length + " / " + DRAW.strokes.length + ")" : ""), false);
         setButtons([
-            button(T("continue", "Continue"), T("continue_sub", "counts as Again"), function () { grade(1); }),
+            button(T("continue", "Continue"), T("continue_sub", "counts as Again"), function () { grade(1); }, " 1"),
             button(T("disagree", "Disagree"), T("disagree_sub", "count it correct"), function () {
                 verdict = {correct: true, perStroke: null};
                 renderInk();
                 showResult(T("draw_accepted", "Counted as correct"), true);
                 correctButtons();
                 lock(CHECK_LOCK_MS);
-            })
+            }, "234")
         ]);
     }
 }
 
 function drawQuestionButtons() {
-    setButtons([button(T("check", "Check"), null, check)]);
+    setButtons([button(T("check", "Check"), null, check, " ")]);
 }
 
 (function init() {
