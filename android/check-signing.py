@@ -39,9 +39,15 @@ def runs(game, name):
 
 
 def main():
-    adb("root")
-    time.sleep(2)
-    adb("wait-for-device")
+    # adb starts again for this, which can take a while
+    for _ in range(20):
+        adb("root")
+        time.sleep(2)
+        adb("wait-for-device")
+        if shell("id -u") == "0":
+            break
+    else:
+        sys.exit("no root: " + shell("id"))
     sdk = int(shell("getprop ro.build.version.sdk"))
     print("Android", shell("getprop ro.build.version.release"), flush=True)
     if not install("public"):
@@ -50,8 +56,9 @@ def main():
     runs(game, "public")
     save = f"/data/data/{game}/files/game1/kept"
     shell(f"mkdir -p {save[:-5]}; echo yes > {save}; chown -R $(stat -c %u:%g /data/data/{game}) {save[:-5]}")
-    if shell(f"cat {save}") != "yes":
-        sys.exit("can't write a saved game")
+    written = shell(f"cat {save}")
+    if written != "yes":
+        sys.exit(f"can't write a saved game: {written}")
 
     for name in ("release", "next"):
         if not install(name):
