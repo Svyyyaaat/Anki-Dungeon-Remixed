@@ -27,6 +27,7 @@ import com.watabou.noosa.Game;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.DeviceCompat;
 
+import java.io.IOException;
 import java.util.Locale;
 
 import javax.net.ssl.SSLProtocolException;
@@ -81,6 +82,9 @@ public class GitHubUpdates extends UpdateService {
 						callback.onNoUpdateFound();
 						return;
 					} else if (status != 200){
+						//e.g. 403: only 60 requests an hour are answered per address, and many phones can share one
+						Game.reportException( new IOException("GitHub answered " + status + ", requests left: "
+								+ httpResponse.getHeader("X-RateLimit-Remaining")) );
 						callback.onConnectionFailed();
 						return;
 					}
